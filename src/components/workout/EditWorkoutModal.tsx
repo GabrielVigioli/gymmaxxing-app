@@ -1,0 +1,220 @@
+import { Workout } from "@/types/workout";
+import { Modal, View, Text, Pressable } from "react-native";
+import WorkoutBasicInfo from "./WorkoutBasicInfo";
+import { useEffect, useState } from "react";
+import { WorkoutExercise } from "@/types/workoutExercise";
+import WorkoutExercises from "./WorkoutExercises";
+import WorkoutReview from "./WorkoutReview";
+import { supabase } from "@/lib/supabase";
+import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+
+type EditWorkoutModalProps = {
+  visible: boolean;
+  onClose: () => void;
+  workout: Workout;
+  setWorkouts: React.Dispatch<React.SetStateAction<Workout[]>>;
+  setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+};
+
+export default function EditWorkoutModal({
+  visible,
+  onClose,
+  workout,
+  setWorkouts,
+  setLoading,
+}: EditWorkoutModalProps) {
+  const [name, setName] = useState<string>(workout.name);
+  const [visible1, setVisible1] = useState(false);
+  const [steps, setSteps] = useState(0);
+
+  const [selectedMuscles, setSelectedMuscles] = useState<string[]>(
+    workout.muscleGroups,
+  );
+
+  const [exercisesAdded, setExercisesAdded] = useState<WorkoutExercise[]>(
+    workout.exercises,
+  );
+
+  useEffect(() => {
+    setName(workout.name);
+    setSelectedMuscles(workout.muscleGroups);
+    setExercisesAdded(workout.exercises);
+    setSteps(0);
+  }, [workout]);
+
+  const handleEditWorkout = async () => {
+    setLoading(true);
+    const oldIdsSet = new Set(
+      workout.exercises.map((exercises) => exercises.id),
+    );
+    const newIdsSet = new Set(exercisesAdded.map((exercise) => exercise.id));
+
+    const toInsert = exercisesAdded.filter(
+      (exercise) => !oldIdsSet.has(exercise.id),
+    );
+    const toUpdate = exercisesAdded.filter((exercise) =>
+      oldIdsSet.has(exercise.id),
+    );
+
+    const toDelete = workout.exercises.filter(
+      (exercise) => !newIdsSet.has(exercise.id),
+    );
+
+    const { data: updateWorkout, error: updateWorkoutError } = await supabase
+      .from("workouts")
+      .update({
+        name,
+        muscle_groups: selectedMuscles,
+        estimated_time: calculateEstimateTime(exercisesAdded),
+      })
+      .eq("id", workout.id);
+
+    if (updateWorkoutError) {
+      console.log("Erro Atualizando Workout", updateWorkoutError);
+      return;
+    }
+
+    const exercisesToInsert = toInsert.map((exercise) => ({
+      workout_id: workout.id,
+      name: exercise.name,
+      muscle_group: exercise.muscleGroup,
+      target_sets: exercise.targetSets,
+      target_reps: exercise.targetReps,
+      target_weight: exercise.targetWeight,
+    }));
+
+    const { data: insertedExercises, error: exerciseError } = await supabase
+      .from("workout_exercises")
+      .insert(exercisesToInsert)
+      .select();
+
+    if (exerciseError) {
+      console.log("erro adicionando novos exercicios ao", workout.id);
+      return;
+    }
+
+    const newExercises: WorkoutExercise[] = (insertedExercises ?? []).map(
+      (exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        muscleGroup: exercise.muscle_group,
+        targetSets: exercise.target_sets,
+        targetReps: exercise.target_reps,
+        targetWeight: exercise.target_weight ?? undefined,
+      }),
+    );
+
+    const { data: deleteExerciseData, error: deleteExerciseError } =
+      await supabase
+        .from("workout_exercises")
+        .delete()
+        .in(
+          "id",
+          toDelete.map((exercises) => {
+            return exercises.id;
+          }),
+        );
+
+    if (deleteExerciseError) {
+      console.log("erro ao deletar exercicio", deleteExerciseError);
+      return;
+    }
+
+    const updateResults = await Promise.all(
+      toUpdate.map((exercise) => {
+        return supabase
+          .from("workout_exercises")
+          .update({
+            target_reps: exercise.targetReps,
+            target_sets: exercise.targetSets,
+            target_weight: exercise.targetWeight,
+          })
+          .eq("id", exercise.id);
+      }),
+    );
+    const updatedWorkout: Workout = {
+      ...workout,
+      name,
+      muscleGroups: selectedMuscles,
+      estimatedTime: calculateEstimateTime(exercisesAdded),
+      exercises: [...toUpdate, ...newExercises],
+    };
+    const hasError = updateResults.some((result) => result.error);
+
+    if (hasError) {
+      console.log("Erro atualizando exercícios");
+      console.log(updateResults.filter((r) => r.error));
+      return;
+    }
+
+    setWorkouts((prev) =>
+      prev.map((item) => (item.id === workout.id ? updatedWorkout : item)),
+    );
+
+    onClose();
+    setLoading(false);
+  };
+
+  const handleCancel = () => {
+    setName(workout.name);
+    setSelectedMuscles(workout.muscleGroups);
+    setExercisesAdded(workout.exercises);
+    setSteps(0);
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide">
+      <View className="flex-1 pt-20 bg-[#0A0A0A]">
+        <View className="px-5 pt-6 pb-4">
+          <Text className="text-3xl font-bold text-white">Edit Workout</Text>
+
+          <Text className="mt-1 text-sm text-gray-400">
+            Update your workout
+          </Text>
+        </View>
+
+        {steps === 0 && (
+          <View className="p-4 flex-1">
+            <WorkoutBasicInfo
+              hide={handleCancel}
+              onNext={() => setSteps(1)}
+              name={name}
+              setName={setName}
+              selectedMuscles={selectedMuscles}
+              setSelectedMuscles={setSelectedMuscles}
+            />
+          </View>
+        )}
+
+        {steps === 1 && (
+          <WorkoutExercises
+            visible1={visible1}
+            onNext={() => setSteps(2)}
+            onBack={() => setSteps(0)}
+            hide={handleCancel}
+            onClose={() => setVisible1(false)}
+            onOpen={() => setVisible1(true)}
+            selectedMuscles={selectedMuscles}
+            name={name}
+            exercisesAdded={exercisesAdded}
+            setExercisesAdded={setExercisesAdded}
+            setName={setName}
+          />
+        )}
+
+        {steps === 2 && (
+          <WorkoutReview
+            onBack={() => setSteps(1)}
+            hide={handleCancel}
+            name={name}
+            selectedMuscles={selectedMuscles}
+            exercisesAdded={exercisesAdded}
+            createWorkout={handleEditWorkout}
+            buttonText="Save Workout"
+          />
+        )}
+      </View>
+    </Modal>
+  );
+}
