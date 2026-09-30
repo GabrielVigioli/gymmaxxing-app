@@ -104,6 +104,13 @@ export const computeWeeklyVolume = (
   return starts.map((weekStart) => byWeek.get(weekStart)!);
 };
 
+// Tira as semanas vazias antes do primeiro treino registrado, para o gráfico
+// começar na primeira semana de verdade (sempre sobra ao menos a atual)
+export const trimLeadingEmptyWeeks = (weeks: WeekVolume[]) => {
+  const first = weeks.findIndex((week) => week.workouts > 0);
+  return first === -1 ? weeks.slice(-1) : weeks.slice(first);
+};
+
 // Variação em %, ou null quando não há base para comparar
 export const percentChange = (current: number, previous: number) =>
   previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;

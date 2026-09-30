@@ -1,10 +1,15 @@
 import { View, Text } from "react-native";
 import { useState } from "react";
 import Svg, { Rect } from "react-native-svg";
-import { WeekVolume, percentChange } from "@/utils/progressStats";
+import {
+  WeekVolume,
+  percentChange,
+  trimLeadingEmptyWeeks,
+} from "@/utils/progressStats";
 import { formatVolume, UnitSystem } from "@/utils/units";
 
 type WeeklyVolumeChartProps = {
+  // A janela toda (ex.: 8 semanas); as vazias antes do primeiro treino somem
   weeks: WeekVolume[];
   unitSystem: UnitSystem;
 };
@@ -14,6 +19,7 @@ const BAR_GAP = 8;
 const ACTIVE_COLOR = "#22c55e";
 const BAR_COLOR = "#14532d";
 const EMPTY_COLOR = "#262626";
+const LABEL_WIDTH = 80;
 
 const months = [
   "Jan",
@@ -36,9 +42,13 @@ const formatWeek = (weekStart: number) => {
 };
 
 export default function WeeklyVolumeChart({
-  weeks,
+  weeks: allWeeks,
   unitSystem,
 }: WeeklyVolumeChartProps) {
+  // As barras mantêm a largura da janela toda e crescem da esquerda,
+  // então a primeira semana registrada fica no começo, não no fim
+  const slots = allWeeks.length;
+  const weeks = trimLeadingEmptyWeeks(allWeeks);
   const [width, setWidth] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -54,8 +64,19 @@ export default function WeeklyVolumeChart({
     : null;
 
   const maxVolume = Math.max(...weeks.map((week) => week.volume), 1);
-  const barWidth =
-    width > 0 ? (width - BAR_GAP * (weeks.length - 1)) / weeks.length : 0;
+  const barWidth = width > 0 ? (width - BAR_GAP * (slots - 1)) / slots : 0;
+  const barCenter = (index: number) =>
+    index * (barWidth + BAR_GAP) + barWidth / 2;
+
+  // "This week" fica embaixo da barra da semana atual, sem sair do card
+  const currentLabelLeft = Math.min(
+    Math.max(0, barCenter(currentIndex) - LABEL_WIDTH / 2),
+    Math.max(0, width - LABEL_WIDTH),
+  );
+  const currentLabelAlign =
+    currentLabelLeft === 0 ? "left"
+    : currentLabelLeft === width - LABEL_WIDTH ? "right"
+    : "center";
 
   return (
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
@@ -151,11 +172,25 @@ export default function WeeklyVolumeChart({
         )}
       </View>
 
-      <View className="mt-2 flex-row justify-between">
-        <Text className="text-xs text-neutral-500">
-          {formatWeek(weeks[0].weekStart)}
-        </Text>
-        <Text className="text-xs text-neutral-500">This week</Text>
+      <View className="mt-2 h-4">
+        {/* Com 2 barras os dois rótulos ficariam um em cima do outro */}
+        {weeks.length > 2 && (
+          <Text className="absolute left-0 text-xs text-neutral-500">
+            {formatWeek(weeks[0].weekStart)}
+          </Text>
+        )}
+        {width > 0 && (
+          <Text
+            className="absolute text-xs text-neutral-500"
+            style={{
+              left: currentLabelLeft,
+              width: LABEL_WIDTH,
+              textAlign: currentLabelAlign,
+            }}
+          >
+            This week
+          </Text>
+        )}
       </View>
     </View>
   );
