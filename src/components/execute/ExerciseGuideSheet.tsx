@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Modal, View, Text, Pressable, ScrollView } from "react-native";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import { getMuscleInvolvement, toIntensityLevels } from "@/utils/muscleWork";
@@ -115,11 +116,14 @@ export default function ExerciseGuideSheet({
               </View>
             </View>
 
-            <View className="mt-5 aspect-video items-center justify-center rounded-2xl border border-neutral-800 bg-[#0A0A0A]">
+            <View
+              className="mt-5 w-full items-center justify-center self-center rounded-2xl border border-neutral-800 bg-[#0A0A0A]"
+              style={{ aspectRatio: 16 / 9 }}
+            >
               <View className="h-14 w-14 items-center justify-center rounded-full bg-neutral-800">
-                <Text className="ml-1 text-xl text-neutral-400">▶</Text>
+                <Ionicons name="play" size={24} color="#a3a3a3" />
               </View>
-              <Text className="mt-3 text-sm text-neutral-500">
+              <Text className="mt-3 text-center text-sm text-neutral-500">
                 {t.execute.guide.videoSoon}
               </Text>
             </View>
