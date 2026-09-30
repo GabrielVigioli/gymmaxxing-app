@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { supabase } from "@/lib/supabase";
@@ -58,6 +59,22 @@ export async function createSessionFromUrl(url: string): Promise<boolean> {
   return false;
 }
 
+// O Firefox não devolve o link exp:// / gymmaxxing:// para o app no fim do
+// login, então no Android abre no Chrome quando ele está instalado
+const CHROME_PACKAGE = "com.android.chrome";
+
+async function authBrowserPackage() {
+  if (Platform.OS !== "android") return undefined;
+
+  try {
+    const { browserPackages } =
+      await WebBrowser.getCustomTabsSupportingBrowsersAsync();
+    return browserPackages.includes(CHROME_PACKAGE) ? CHROME_PACKAGE : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type GoogleSignInResult = "success" | "cancelled" | "failed";
 
 export async function signInWithGoogle(): Promise<GoogleSignInResult> {
@@ -74,6 +91,7 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
   const result = await WebBrowser.openAuthSessionAsync(
     data.url,
     authRedirectUrl,
+    { browserPackage: await authBrowserPackage() },
   );
 
   if (result.type !== "success") return "cancelled";
