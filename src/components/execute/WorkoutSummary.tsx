@@ -18,7 +18,7 @@ import {
 import { PreviousWorkout } from "@/lib/workoutContext";
 import {
   BeatenRecord,
-  RECORD_LABELS,
+  recordLabel,
 } from "@/utils/personalRecords";
 import { Week } from "@/types/week";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
@@ -28,6 +28,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
+import { muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
   workoutName: string;
@@ -39,13 +40,6 @@ type WorkoutSummaryProps = {
   previous: PreviousWorkout | null;
   week: Week;
   onDone: () => void;
-};
-
-const ordinal = (n: number) => {
-  const lastTwo = n % 100;
-  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
-  const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
-  return `${n}${suffix}`;
 };
 
 function DeltaStat({
@@ -80,15 +74,15 @@ const COUNT_UP_MS = 1400;
 const comparisons = [
   { name: "elephant", kg: 6000 },
   { name: "car", kg: 1500 },
-  { name: "grand piano", kg: 400 },
-];
+  { name: "piano", kg: 400 },
+] as const;
 
 const getComparison = (volume: number) => {
   const match = comparisons.find((item) => volume >= item.kg);
   if (!match) return null;
 
   const count = Math.round(volume / match.kg);
-  return `That's like lifting ${count} ${match.name}${count === 1 ? "" : "s"}.`;
+  return tr().execute.summary.comparison(count, match.name);
 };
 
 function useCountUp(target: number, animate: boolean) {
@@ -145,6 +139,7 @@ export default function WorkoutSummary({
   week,
   onDone,
 }: WorkoutSummaryProps) {
+  const { t } = useI18n();
   const reduceMotion = useReducedMotion();
   const { unitSystem } = usePreferences();
   const volumeInUnit =
@@ -236,12 +231,12 @@ export default function WorkoutSummary({
           </Animated.View>
 
           <Text className="text-center text-2xl font-bold text-white">
-            {workoutName} complete
+            {t.execute.summary.complete(workoutName)}
           </Text>
           <Text className="mt-2 text-center text-base text-neutral-400">
             {allSetsDone ?
-              "Every set done. That's how progress is built."
-            : "You showed up and put in the work."}
+              t.execute.summary.allDone
+            : t.execute.summary.showedUp}
           </Text>
         </View>
 
@@ -253,7 +248,7 @@ export default function WorkoutSummary({
             {displayedVolume.toLocaleString()}
           </Text>
           <Text className="mt-1 text-lg font-semibold text-white">
-            {weightUnit(unitSystem)} lifted
+            {t.execute.summary.lifted(weightUnit(unitSystem))}
           </Text>
           {comparison && (
             <Text className="mt-2 text-sm text-neutral-500">{comparison}</Text>
@@ -275,20 +270,25 @@ export default function WorkoutSummary({
                 }
               >
                 {volumeDelta >= 0 ? "↑" : "↓"}{" "}
-                {formatVolume(Math.abs(volumeDelta), unitSystem)} vs last time
+                {t.execute.summary.vsLastTime(
+                  formatVolume(Math.abs(volumeDelta), unitSystem),
+                )}
               </Text>
             </View>
           : <Text className="mt-4 text-center text-sm text-neutral-400">
-              Your first {workoutName}. This is your baseline to beat.
+              {t.execute.summary.firstTime(workoutName)}
             </Text>
           }
         </View>
 
         <View className="mt-10 flex-row gap-3">
-          <StatTile label="Duration" value={formatTime(durationSeconds)} />
-          <StatTile label="Sets" value={String(totalSets)} />
           <StatTile
-            label="Exercises"
+            label={t.execute.summary.duration}
+            value={formatTime(durationSeconds)}
+          />
+          <StatTile label={t.execute.summary.sets} value={String(totalSets)} />
+          <StatTile
+            label={t.execute.summary.exercises}
             value={`${completedExercises}/${exercises.length}`}
           />
         </View>
@@ -296,24 +296,28 @@ export default function WorkoutSummary({
         {previous && (
           <View className="mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
             <Text className="mb-3 text-xs text-neutral-500">
-              Compared to your last {workoutName}
+              {t.execute.summary.comparedTo(workoutName)}
             </Text>
             <View className="flex-row">
               <DeltaStat
-                label="Volume"
+                label={t.execute.summary.volume}
                 text={`${volumeDelta >= 0 ? "+" : "−"}${formatVolume(Math.abs(volumeDelta), unitSystem)}`}
                 positive={volumeDelta > 0 ? true : volumeDelta < 0 ? false : null}
               />
               <DeltaStat
-                label="Sets"
+                label={t.execute.summary.sets}
                 text={`${setsDelta >= 0 ? "+" : "−"}${Math.abs(setsDelta)}`}
                 positive={setsDelta > 0 ? true : setsDelta < 0 ? false : null}
               />
               <DeltaStat
-                label="Time"
+                label={t.execute.summary.time}
                 text={
-                  minutesDelta === 0 ? "Same"
-                  : `${Math.abs(minutesDelta)} min ${minutesDelta < 0 ? "faster" : "longer"}`
+                  minutesDelta === 0 ?
+                    t.execute.summary.same
+                  : t.execute.summary.minutes(
+                      Math.abs(minutesDelta),
+                      minutesDelta < 0,
+                    )
                 }
                 positive={null}
               />
@@ -324,7 +328,7 @@ export default function WorkoutSummary({
         {personalRecords.length > 0 && (
           <View className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
             <Text className="mb-3 text-base font-bold text-white">
-              🏆 {recordCount === 1 ? "New PR!" : `${recordCount} new PRs!`}
+              🏆 {t.execute.summary.newPrs(recordCount)}
             </Text>
             {personalRecords.map((item) => (
               <View key={item.name} className="mb-3">
@@ -337,7 +341,7 @@ export default function WorkoutSummary({
                     className="mt-1 flex-row items-center justify-between"
                   >
                     <Text className="text-sm text-neutral-500">
-                      {RECORD_LABELS[record.kind]}
+                      {recordLabel(record.kind)}
                     </Text>
                     <Text
                       className="text-sm text-neutral-400"
@@ -359,12 +363,12 @@ export default function WorkoutSummary({
           <Text className="mr-3 text-3xl">🔥</Text>
           <View className="flex-1">
             <Text className="text-base font-bold text-white">
-              {ordinal(week.workoutsThisWeek)} workout this week
+              {t.execute.summary.workoutThisWeek(week.workoutsThisWeek)}
             </Text>
             <Text className="mt-0.5 text-sm text-neutral-400">
               {week.streak <= 1 ?
-                "Train again next week to start a streak."
-              : `${week.streak}-week streak. Keep it going!`}
+                t.execute.summary.startStreak
+              : t.execute.summary.streak(week.streak)}
             </Text>
           </View>
         </View>
@@ -373,7 +377,9 @@ export default function WorkoutSummary({
           <View className="mt-4 flex-row items-center rounded-2xl border border-green-500/40 bg-green-500/10 p-4">
             <Text className="mr-3 text-2xl">🏆</Text>
             <View className="flex-1">
-              <Text className="text-sm text-green-400">Best set</Text>
+              <Text className="text-sm text-green-400">
+                {t.execute.summary.bestSet}
+              </Text>
               <Text className="mt-0.5 text-base font-bold text-white">
                 {bestSet.exerciseName}
               </Text>
@@ -390,7 +396,7 @@ export default function WorkoutSummary({
         {workedGroups.length > 0 && (
           <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
             <Text className="mb-4 text-lg font-bold text-white">
-              Muscles worked
+              {t.execute.summary.musclesWorked}
             </Text>
             <MuscleBody
               intensityByGroup={muscleIntensity}
@@ -410,7 +416,7 @@ export default function WorkoutSummary({
                       : "text-xs font-semibold text-neutral-500"
                     }
                   >
-                    {group}, {formatMuscleSets(sets)}
+                    {muscleLabel(group)}, {formatMuscleSets(sets)}
                   </Text>
                 </View>
               ))}
@@ -419,7 +425,7 @@ export default function WorkoutSummary({
         )}
 
         <Text className="mt-8 mb-3 text-lg font-bold text-white">
-          Exercises
+          {t.execute.summary.exercises}
         </Text>
 
         {exercises.map((exercise) => (
@@ -439,8 +445,11 @@ export default function WorkoutSummary({
                 }
               >
                 {exercise.sets.length > 0 ?
-                  `${exercise.sets.length}/${exercise.targetSets} sets`
-                : "Skipped"}
+                  t.progress.session.setsDone(
+                    exercise.sets.length,
+                    exercise.targetSets,
+                  )
+                : t.progress.session.skipped}
               </Text>
             </View>
 
@@ -450,7 +459,7 @@ export default function WorkoutSummary({
                 className="mt-2 flex-row items-center justify-between"
               >
                 <Text className="text-sm text-neutral-500">
-                  Set {set.setNumber}
+                  {t.progress.session.set(set.setNumber)}
                 </Text>
                 <Text
                   className="text-sm font-semibold text-neutral-300"
@@ -470,7 +479,9 @@ export default function WorkoutSummary({
           onPress={onDone}
           className="rounded-2xl bg-green-500 py-4 active:opacity-80"
         >
-          <Text className="text-center text-lg font-bold text-white">Done</Text>
+          <Text className="text-center text-lg font-bold text-white">
+            {t.common.done}
+          </Text>
         </Pressable>
       </View>
     </View>

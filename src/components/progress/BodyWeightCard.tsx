@@ -25,6 +25,7 @@ import {
   toDisplayWeight,
   weightUnit,
 } from "@/utils/units";
+import { tr, useI18n } from "@/i18n";
 
 type BodyWeightCardProps = {
   entries: BodyWeightEntry[];
@@ -33,29 +34,19 @@ type BodyWeightCardProps = {
 };
 
 const RECENT_SHOWN = 5;
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const months = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 // Meio-dia local, para a data não voltar um dia por causa do fuso
 const toIso = (date: string) => `${date}T12:00:00`;
 
 const formatDay = (iso: string) => {
   const date = new Date(iso);
-  if (iso.startsWith(todayKey())) return "Today";
-  return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`;
+  const { dates, progress } = tr();
+  if (iso.startsWith(todayKey())) return progress.bodyWeight.today;
+  return dates.dayMonth(
+    dates.weekdaysShort[date.getDay()],
+    date.getDate(),
+    dates.monthsShort[date.getMonth()],
+  );
 };
 
 const cleanDecimal = (text: string) => {
@@ -69,6 +60,7 @@ export default function BodyWeightCard({
   unitSystem,
   onChanged,
 }: BodyWeightCardProps) {
+  const { t } = useI18n();
   const [logVisible, setLogVisible] = useState(false);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -120,9 +112,13 @@ export default function BodyWeightCard({
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
       <View className="mb-4 flex-row items-center justify-between">
         <View className="flex-1 pr-3">
-          <Text className="text-lg font-bold text-white">Body weight</Text>
+          <Text className="text-lg font-bold text-white">
+            {t.progress.bodyWeight.title}
+          </Text>
           <Text className="mt-1 text-sm text-neutral-400">
-            {loggedToday ? "Logged today" : "Weigh in to track your trend"}
+            {loggedToday ?
+              t.progress.bodyWeight.loggedToday
+            : t.progress.bodyWeight.weighIn}
           </Text>
         </View>
         <Pressable
@@ -131,14 +127,16 @@ export default function BodyWeightCard({
         >
           <Ionicons name="add" size={16} color="#fff" />
           <Text className="ml-1 text-sm font-bold text-white">
-            {loggedToday ? "Update" : "Log"}
+            {loggedToday ?
+              t.progress.bodyWeight.update
+            : t.progress.bodyWeight.log}
           </Text>
         </Pressable>
       </View>
 
       {points.length === 0 ?
         <Text className="py-4 text-center text-sm text-neutral-500">
-          No weigh-ins yet.
+          {t.progress.bodyWeight.empty}
         </Text>
       : <ExerciseProgressChart
           key={`${points.length}-${latest?.id}-${unitSystem}`}
@@ -146,8 +144,8 @@ export default function BodyWeightCard({
           unit={weightUnit(unitSystem)}
           highlightBest={false}
           formatDate={formatDay}
-          countLabel="weigh-ins"
-          singlePointHint="Weigh in again on another day to see your trend."
+          countLabel={t.progress.bodyWeight.weighIns}
+          singlePointHint={t.progress.bodyWeight.againForTrend}
         />
       }
 
@@ -198,10 +196,12 @@ export default function BodyWeightCard({
               className="w-full rounded-3xl bg-[#151515] p-6"
             >
               <Text className="text-2xl font-bold text-white">
-                {loggedToday ? "Update today's weight" : "Log your weight"}
+                {loggedToday ?
+                  t.progress.bodyWeight.updateToday
+                : t.progress.bodyWeight.logTitle}
               </Text>
               <Text className="mt-1 text-sm text-neutral-400">
-                Best first thing in the morning, before eating.
+                {t.progress.bodyWeight.tip}
               </Text>
 
               <View className="mt-5 flex-row items-center rounded-2xl border border-neutral-800 bg-[#0A0A0A] px-4">
@@ -223,7 +223,7 @@ export default function BodyWeightCard({
 
               {saveFailed && (
                 <Text className="mt-3 text-sm text-red-400">
-                  Couldn't save. Check your connection and try again.
+                  {t.progress.bodyWeight.saveFailed}
                 </Text>
               )}
 
@@ -234,7 +234,7 @@ export default function BodyWeightCard({
                   className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
                 >
                   <Text className="text-center text-base font-bold text-white">
-                    Cancel
+                    {t.common.cancel}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -253,7 +253,7 @@ export default function BodyWeightCard({
                       : "text-center text-base font-bold text-neutral-500"
                     }
                   >
-                    {saving ? "Saving..." : "Save"}
+                    {saving ? t.common.saving : t.common.save}
                   </Text>
                 </Pressable>
               </View>

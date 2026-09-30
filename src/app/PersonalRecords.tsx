@@ -13,16 +13,18 @@ import { formatVolume, formatWeight } from "@/utils/units";
 import { formatSessionDate } from "@/utils/formatSessionDate";
 import {
   ExerciseRecords,
-  RECORD_LABELS,
+  RECORD_KINDS,
+  recordLabel,
   RecordEvent,
   RecordKind,
   buildRecordBoard,
 } from "@/utils/personalRecords";
+import { useI18n } from "@/i18n";
 
 const RECENT_SHOWN = 10;
-const KINDS = Object.keys(RECORD_LABELS) as RecordKind[];
 
 export default function PersonalRecordsScreen() {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -86,9 +88,11 @@ export default function PersonalRecordsScreen() {
           <Text className="text-lg font-bold text-white">‹</Text>
         </Pressable>
 
-        <Text className="text-3xl font-bold text-white">PRs</Text>
+        <Text className="text-3xl font-bold text-white">
+          {t.progress.records.title}
+        </Text>
         <Text className="mt-2 text-base text-neutral-400">
-          Your best heaviest weight, estimated 1RM and volume for each lift.
+          {t.progress.records.subtitle}
         </Text>
 
         {loading ?
@@ -104,28 +108,27 @@ export default function PersonalRecordsScreen() {
             className="mt-8 rounded-3xl border border-red-600/40 bg-red-600/10 p-5 active:opacity-80"
           >
             <Text className="text-lg font-bold text-white">
-              Couldn't load your PRs
+              {t.progress.records.loadFailed}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Check your connection. Tap to try again.
+              {t.common.loadFailedTap}
             </Text>
           </Pressable>
         : exercises.length === 0 ?
           <View className="mt-8 items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-12">
             <Text className="text-4xl">🏆</Text>
             <Text className="mt-4 text-center text-xl font-bold text-white">
-              No PRs yet
+              {t.progress.records.emptyTitle}
             </Text>
             <Text className="mt-2 max-w-[280px] text-center text-sm leading-5 text-neutral-400">
-              Finish a workout to set your baseline. Beat it next time for your
-              first PR.
+              {t.progress.records.emptyText}
             </Text>
           </View>
         : <>
             {events.length > 0 && (
               <View className="mt-8">
                 <Text className="mb-3 text-xl font-bold text-white">
-                  Recent PRs
+                  {t.progress.records.recent}
                 </Text>
                 {events.slice(0, RECENT_SHOWN).map((event, index) => (
                   <Pressable
@@ -139,7 +142,7 @@ export default function PersonalRecordsScreen() {
                         {event.name}
                       </Text>
                       <Text className="mt-0.5 text-xs text-neutral-500">
-                        {RECORD_LABELS[event.kind]} ·{" "}
+                        {recordLabel(event.kind)} ·{" "}
                         {formatSessionDate(event.date)}
                       </Text>
                     </View>
@@ -158,7 +161,7 @@ export default function PersonalRecordsScreen() {
             )}
 
             <Text className="mb-3 mt-8 text-xl font-bold text-white">
-              All lifts
+              {t.progress.records.allLifts}
             </Text>
             {exercises.map((exercise) => (
               <View
@@ -169,7 +172,7 @@ export default function PersonalRecordsScreen() {
                   {exercise.name}
                 </Text>
                 <View className="flex-row gap-2">
-                  {KINDS.map((kind) => {
+                  {RECORD_KINDS.map((kind) => {
                     const mark = exercise.marks[kind];
 
                     return (
@@ -180,7 +183,7 @@ export default function PersonalRecordsScreen() {
                         className="flex-1 rounded-xl bg-[#0A0A0A] px-3 py-2 active:opacity-70"
                       >
                         <Text className="text-xs text-neutral-500">
-                          {RECORD_LABELS[kind]}
+                          {recordLabel(kind)}
                         </Text>
                         <Text
                           className="mt-1 text-sm font-bold text-white"

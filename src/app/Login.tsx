@@ -11,8 +11,11 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getPostLoginRoute } from "@/lib/profile";
 import GoogleButton, { OrDivider } from "@/components/auth/GoogleButton";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useI18n } from "@/i18n";
 
 export default function Login() {
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
@@ -37,11 +40,9 @@ export default function Login() {
       console.log("Erro no login:", error.message);
       if (error.code === "email_not_confirmed") {
         setNotConfirmed(true);
-        setErrorMessage("Confirm your email before logging in.");
+        setErrorMessage(t.auth.login.notConfirmed);
       } else {
-        setErrorMessage(
-          "Wrong email or password. If you signed up with Google, use Continue with Google.",
-        );
+        setErrorMessage(t.auth.login.wrongCredentials);
       }
       return;
     }
@@ -58,20 +59,25 @@ export default function Login() {
         keyboardShouldPersistTaps="handled"
       >
         <View className="flex-1 justify-center px-6 py-12">
+          <LanguageToggle />
           <View className="mb-10">
-            <Text className="text-4xl font-bold text-white">Welcome back</Text>
+            <Text className="text-4xl font-bold text-white">
+              {t.auth.login.title}
+            </Text>
             <Text className="mt-2 text-base text-[#A1A1AA]">
-              Login to continue tracking your workouts.
+              {t.auth.login.subtitle}
             </Text>
           </View>
           <GoogleButton disabled={loading} onError={setErrorMessage} />
           <OrDivider />
 
           <View>
-            <Text className="mb-2 text-sm font-semibold text-white">Email</Text>
+            <Text className="mb-2 text-sm font-semibold text-white">
+              {t.auth.email}
+            </Text>
             <TextInput
               value={email}
-              placeholder="you@example.com"
+              placeholder={t.auth.emailPlaceholder}
               placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -79,7 +85,7 @@ export default function Login() {
               onChangeText={(text) => setEmail(text)}
             />
             <Text className="mb-2 mt-5 text-sm font-semibold text-white">
-              Password
+              {t.auth.password}
             </Text>
             <TextInput
               placeholder="••••••••"
@@ -105,7 +111,7 @@ export default function Login() {
               className="mt-2 py-2 active:opacity-70"
             >
               <Text className="text-center text-sm font-bold text-green-500">
-                Resend confirmation email
+                {t.auth.login.resendConfirmation}
               </Text>
             </Pressable>
           )}
@@ -121,13 +127,16 @@ export default function Login() {
           >
             {loading && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-base font-bold text-white">
-              {loading ? "Logging in..." : "Login"}
+              {loading ? t.auth.login.submitting : t.auth.login.submit}
             </Text>
           </Pressable>
           <View className="mt-6 flex-row justify-center">
-            <Text className="text-[#A1A1AA]">Don't have an account?</Text>
+            <Text className="text-[#A1A1AA]">{t.auth.login.noAccount}</Text>
             <Pressable onPress={() => router.replace("/Register")}>
-              <Text className="font-bold text-green-500"> Create account</Text>
+              <Text className="font-bold text-green-500">
+                {" "}
+                {t.auth.login.createAccount}
+              </Text>
             </Pressable>
           </View>
         </View>

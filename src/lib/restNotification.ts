@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
+import { tr } from "@/i18n";
 
 type NotificationsModule = typeof import("expo-notifications");
 
@@ -35,7 +36,7 @@ export function setupRestNotifications() {
 
   if (Platform.OS === "android") {
     Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: "Rest timer",
+      name: tr().stats.notification.channel,
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 400, 200, 400],
     }).catch((error) => console.log("Erro ao criar canal:", error));
@@ -64,7 +65,7 @@ export async function scheduleRestEnd(
 
     return await Notifications.scheduleNotificationAsync({
       content: {
-        title: "Rest is over",
+        title: tr().stats.notification.restOver,
         body: nextLabel,
         sound: true,
       },

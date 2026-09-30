@@ -16,6 +16,7 @@ import RestStepper from "./RestStepper";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutExerciseProps = {
   visible1: boolean;
@@ -43,13 +44,14 @@ export default function WorkoutExercises({
   exercisesAdded,
   setExercisesAdded,
 }: WorkoutExerciseProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
   const incomplete = exercisesAdded.find(
     (exercise) => !(exercise.targetSets > 0) || !(exercise.targetReps > 0),
   );
   const validationMessage =
-    exercisesAdded.length === 0 ? "Add at least one exercise to continue."
-    : incomplete ? `Set sets and reps for ${incomplete.name} to continue.`
+    exercisesAdded.length === 0 ? t.workout.builder.addAtLeastOne
+    : incomplete ? t.workout.builder.setSetsReps(incomplete.name)
     : null;
   const canContinue = validationMessage === null;
 
@@ -64,7 +66,7 @@ export default function WorkoutExercises({
         <Text className="mb-6 text-3xl font-bold text-white">{name}</Text>
 
         <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
-          Muscle Groups
+          {t.workout.builder.muscleGroups}
         </Text>
 
         <View className="mb-6 flex-row flex-wrap gap-2">
@@ -74,18 +76,22 @@ export default function WorkoutExercises({
                 key={muscle}
                 className="rounded-full border border-green-500 bg-green-500/10 px-4 py-2"
               >
-                <Text className="font-semibold text-green-500">{muscle}</Text>
+                <Text className="font-semibold text-green-500">
+                  {muscleLabel(muscle)}
+                </Text>
               </View>
             ))
           : <Text className="font-semibold text-neutral-500">
-              No muscle groups added 💪
+              {t.workout.noMusclesAdded} 💪
             </Text>
           }
         </View>
 
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="text-lg font-bold text-white">Exercises</Text>
+            <Text className="text-lg font-bold text-white">
+              {t.workout.builder.exercises}
+            </Text>
 
             <View className="rounded-full bg-green-500/10 px-3 py-1">
               <Text className="font-bold text-green-500">
@@ -99,11 +105,11 @@ export default function WorkoutExercises({
               <Text className="text-3xl">🏋️</Text>
 
               <Text className="mt-3 text-base font-semibold text-white">
-                No exercises yet
+                {t.workout.builder.noExercises}
               </Text>
 
               <Text className="mt-1 text-center text-sm text-neutral-500">
-                Add exercises to build your workout
+                {t.workout.builder.addToBuild}
               </Text>
             </View>
           : <WithReorderPan>
@@ -156,7 +162,9 @@ export default function WorkoutExercises({
           }
         >
           <Text className="text-center text-lg font-bold text-white">
-            {exercisesAdded.length > 0 ? "Change Exercises" : "Add Exercises"}
+            {exercisesAdded.length > 0 ?
+              t.workout.builder.changeExercises
+            : t.workout.builder.addExercises}
           </Text>
         </Pressable>
 
@@ -166,7 +174,7 @@ export default function WorkoutExercises({
             className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
           >
             <Text className="text-center text-lg font-bold text-white">
-              Back
+              {t.common.back}
             </Text>
           </Pressable>
 
@@ -186,14 +194,14 @@ export default function WorkoutExercises({
                 : "text-center text-lg font-bold text-neutral-500"
               }
             >
-              Next
+              {t.common.next}
             </Text>
           </Pressable>
         </View>
 
         <Pressable onPress={hide} className="py-2 active:opacity-70">
           <Text className="text-center text-base font-semibold text-neutral-500">
-            Cancel
+            {t.common.cancel}
           </Text>
         </Pressable>
       </View>
@@ -220,6 +228,7 @@ function ExerciseRow({
   panGesture: PanGesture;
   onRestChange: (restSeconds?: number) => void;
 }) {
+  const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);
 
   return (
@@ -235,7 +244,7 @@ function ExerciseRow({
               {exercise.name}
             </Text>
             <Text className="mt-1 text-xs text-neutral-500">
-              {exercise.muscleGroup}
+              {muscleLabel(exercise.muscleGroup)}
             </Text>
           </View>
 

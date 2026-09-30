@@ -8,6 +8,7 @@ import ReorderableList, { reorderItems } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
 import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseListSheetProps = {
   visible: boolean;
@@ -26,6 +27,7 @@ export default function ExerciseListSheet({
   onReorder,
   onClose,
 }: ExerciseListSheetProps) {
+  const { t } = useI18n();
   return (
     <Modal visible={visible} animationType="slide" transparent>
       {/* Dentro de um Modal no Android os gestos precisam de um root próprio */}
@@ -39,10 +41,11 @@ export default function ExerciseListSheet({
             </View>
 
             <View className="px-5 pb-3 pt-4">
-              <Text className="text-2xl font-bold text-white">Exercises</Text>
+              <Text className="text-2xl font-bold text-white">
+                {t.execute.list.title}
+              </Text>
               <Text className="mt-1 text-sm text-neutral-400">
-                Machine taken? Hold and drag to change the order, or tap to
-                jump.
+                {t.execute.list.hint}
               </Text>
             </View>
 
@@ -79,7 +82,7 @@ export default function ExerciseListSheet({
                 className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  Done
+                  {t.common.done}
                 </Text>
               </Pressable>
             </View>
@@ -101,6 +104,7 @@ function ExerciseListRow({
   panGesture: PanGesture;
   onPress: () => void;
 }) {
+  const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);
   const done = exercise.sets.length >= exercise.targetSets;
 
@@ -129,8 +133,8 @@ function ExerciseListRow({
             {exercise.name}
           </Text>
           <Text className="mt-1 text-xs text-neutral-500">
-            {isCurrent ? "Now, " : ""}
-            {exercise.muscleGroup}
+            {isCurrent ? t.execute.list.now : ""}
+            {muscleLabel(exercise.muscleGroup)}
           </Text>
         </View>
 

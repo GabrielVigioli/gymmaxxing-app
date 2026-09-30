@@ -1,6 +1,11 @@
 import { View, Text } from "react-native";
-import { STRENGTH_LEVELS, StrengthResult } from "@/utils/strengthLevels";
+import {
+  STRENGTH_LEVELS,
+  StrengthResult,
+  strengthLevelName,
+} from "@/utils/strengthLevels";
 import { formatWeight, UnitSystem } from "@/utils/units";
+import { useI18n } from "@/i18n";
 
 type StrengthLevelRowProps = {
   lift: string;
@@ -13,6 +18,7 @@ export default function StrengthLevelRow({
   result,
   unitSystem,
 }: StrengthLevelRowProps) {
+  const { t } = useI18n();
   const level = STRENGTH_LEVELS[result.levelIndex];
   const nextLevel = STRENGTH_LEVELS[result.levelIndex + 1];
 
@@ -28,7 +34,7 @@ export default function StrengthLevelRow({
             {formatWeight(result.oneRepMax, unitSystem)}
           </Text>
           <Text className="text-xs text-neutral-500">
-            Est. 1RM, {result.bodyweightRatio.toFixed(2)}× bodyweight
+            {t.profile.strength.ratio(result.bodyweightRatio.toFixed(2))}
           </Text>
         </View>
 
@@ -41,7 +47,7 @@ export default function StrengthLevelRow({
             style={{ backgroundColor: level.color }}
           />
           <Text className="text-xs font-bold" style={{ color: level.color }}>
-            {level.name}
+            {strengthLevelName(result.levelIndex)}
           </Text>
         </View>
       </View>
@@ -73,8 +79,11 @@ export default function StrengthLevelRow({
 
       <Text className="mt-2 text-xs text-neutral-400">
         {result.nextLevelWeight && nextLevel ?
-          `${formatWeight(result.nextLevelWeight - result.oneRepMax, unitSystem)} more to reach ${nextLevel.name}`
-        : "Top level reached. Incredible."}
+          t.profile.strength.moreToReach(
+            formatWeight(result.nextLevelWeight - result.oneRepMax, unitSystem),
+            strengthLevelName(result.levelIndex + 1),
+          )
+        : t.profile.strength.top}
       </Text>
     </View>
   );

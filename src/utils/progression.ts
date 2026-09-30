@@ -1,5 +1,6 @@
 import { PastSet } from "@/lib/exerciseHistory";
 import { KG_PER_LB, UnitSystem, formatWeight } from "@/utils/units";
+import { tr } from "@/i18n";
 
 export type SuggestionKind = "increase" | "repeat" | "reps";
 
@@ -46,6 +47,8 @@ export const suggestProgression = (
 ): Suggestion | null => {
   if (!lastSets || lastSets.length === 0 || targetReps <= 0) return null;
 
+  const text = tr().stats.suggestion;
+
   const topWeight = Math.max(...lastSets.map((set) => set.weight));
   const working = lastSets.filter((set) => set.weight === topWeight);
   const hitAll = working.every((set) => set.reps >= targetReps);
@@ -58,13 +61,13 @@ export const suggestProgression = (
           kind: "reps",
           weight: 0,
           reps: bestReps + 1,
-          reason: `Best set last time was ${bestReps} reps. Go for one more.`,
+          reason: text.bodyweightMore(bestReps),
         }
       : {
           kind: "reps",
           weight: 0,
           reps: targetReps,
-          reason: `Last time: ${joinReps(working)} reps. Aim for ${targetReps} on every set.`,
+          reason: text.bodyweightTarget(joinReps(working), targetReps),
         };
   }
 
@@ -75,7 +78,7 @@ export const suggestProgression = (
       kind: "reps",
       weight: topWeight,
       reps: targetReps,
-      reason: `Last time: ${joinReps(working)} reps at ${last}. Stay here until every set hits ${targetReps}.`,
+      reason: text.stayUntil(joinReps(working), last, targetReps),
     };
   }
 
@@ -84,7 +87,7 @@ export const suggestProgression = (
       kind: "repeat",
       weight: topWeight,
       reps: targetReps,
-      reason: `You hit every set at ${last}, but it was hard (RPE ${hardestRpe}). Repeat it and make it feel easier.`,
+      reason: text.repeatHard(last, hardestRpe),
     };
   }
 
@@ -93,6 +96,11 @@ export const suggestProgression = (
     kind: "increase",
     weight: topWeight + increment,
     reps: targetReps,
-    reason: `You hit ${targetReps}+ reps on every set at ${last} (RPE ${hardestRpe} or less). Add ${formatWeight(increment, unitSystem)}.`,
+    reason: text.increase(
+      targetReps,
+      last,
+      hardestRpe,
+      formatWeight(increment, unitSystem),
+    ),
   };
 };

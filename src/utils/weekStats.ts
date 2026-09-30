@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { Week } from "@/types/week";
 
 type SessionForStats = {
@@ -57,9 +58,10 @@ export const formatDaysAgo = (iso: string, now = new Date()) => {
     (getDayStart(now) - getDayStart(new Date(iso))) / DAY_MS,
   );
 
-  if (days <= 0) return "Done today";
-  if (days === 1) return "Done yesterday";
-  return `Last done ${days} days ago`;
+  const { dates } = tr();
+  if (days <= 0) return dates.doneToday;
+  if (days === 1) return dates.doneYesterday;
+  return dates.doneDaysAgo(days);
 };
 
 const getDayStart = (date: Date) => {

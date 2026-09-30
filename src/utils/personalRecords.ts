@@ -1,4 +1,5 @@
 import { estimateOneRepMax } from "@/utils/strengthLevels";
+import { tr } from "@/i18n";
 
 type SetRow = { weight: number; reps: number };
 
@@ -12,11 +13,9 @@ export type BeatenRecord = {
   current: number;
 };
 
-export const RECORD_LABELS: Record<RecordKind, string> = {
-  weight: "Heaviest",
-  oneRepMax: "Est. 1RM",
-  volume: "Volume",
-};
+export const RECORD_KINDS: RecordKind[] = ["weight", "oneRepMax", "volume"];
+
+export const recordLabel = (kind: RecordKind) => tr().stats.records[kind];
 
 // Diferenças menores que isso são arredondamento, não recorde
 const EPSILON = 0.01;
@@ -53,7 +52,7 @@ export const beatenRecords = (
   if (!previous || sets.length === 0) return [];
 
   const current = bestsOf(sets);
-  return (Object.keys(RECORD_LABELS) as RecordKind[])
+  return RECORD_KINDS
     .filter((kind) => beats(current[kind], previous[kind]))
     .map((kind) => ({ kind, previous: previous[kind], current: current[kind] }));
 };
@@ -158,7 +157,7 @@ export const buildRecordBoard = (
           lastRecordAt: session.startedAt,
         };
 
-        (Object.keys(RECORD_LABELS) as RecordKind[]).forEach((kind) => {
+        RECORD_KINDS.forEach((kind) => {
           const mark = entry.marks[kind];
           if (current[kind] > 0 && (!mark || beats(current[kind], mark.value))) {
             entry.marks[kind] = {

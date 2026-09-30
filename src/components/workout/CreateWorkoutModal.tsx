@@ -8,6 +8,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { Workout } from "@/types/workout";
 import { supabase } from "@/lib/supabase";
 import { createWorkout, fetchWorkout } from "@/lib/workouts";
+import { useI18n } from "@/i18n";
 
 type CreateWorkoutModalProps = {
   visible: boolean;
@@ -24,6 +25,7 @@ export default function CreateWorkoutModal({
   setLoading,
   nextPosition,
 }: CreateWorkoutModalProps) {
+  const { t } = useI18n();
   const [steps, setSteps] = useState(0);
   const hide = () => {
     onClose();
@@ -78,10 +80,10 @@ export default function CreateWorkoutModal({
         <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
           <View>
             <Text className="text-3xl font-bold text-white">
-              Create Workout
+              {t.workout.builder.createTitle}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Build a new routine
+              {t.workout.builder.createSubtitle}
             </Text>
           </View>
 
@@ -122,7 +124,7 @@ export default function CreateWorkoutModal({
             exercisesAdded={exercisesAdded}
             name={name}
             createWorkout={handleCreateWorkout}
-            buttonText="Create Workout"
+            buttonText={t.workout.builder.createTitle}
           />
         )}
       </View>

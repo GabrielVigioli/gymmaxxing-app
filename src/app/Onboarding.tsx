@@ -20,6 +20,7 @@ import {
   cmToFeetInches,
   kgToLbs,
 } from "@/utils/units";
+import { useI18n } from "@/i18n";
 
 type Sex = "male" | "female";
 
@@ -30,28 +31,6 @@ const WEIGHT_KG_RANGE = { min: 30, max: 250 };
 const clamp = (value: number, range: { min: number; max: number }) =>
   Math.min(range.max, Math.max(range.min, value));
 
-const wizardSteps = [
-  {
-    title: "Which units do you use?",
-    helper: "You can switch anytime in your profile.",
-  },
-  {
-    title: "What's your sex?",
-    helper: "Strength standards differ, so this keeps comparisons fair.",
-  },
-  {
-    title: "How old are you?",
-    helper: "Age changes how fast you recover and progress.",
-  },
-  {
-    title: "How tall are you?",
-    helper: "Used together with your weight for strength levels.",
-  },
-  {
-    title: "How much do you weigh?",
-    helper: "Strength levels compare what you lift to your bodyweight.",
-  },
-];
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -98,6 +77,7 @@ function SegmentedControl<T extends string>({
 }
 
 export default function OnboardingScreen() {
+  const { t } = useI18n();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const isEdit = mode === "edit";
   const { profile, refresh } = usePreferences();
@@ -158,7 +138,7 @@ export default function OnboardingScreen() {
       if (nameError) {
         console.log("Erro ao salvar nome:", nameError);
         setSaving(false);
-        setErrorMessage("Couldn't save your profile. Check your connection.");
+        setErrorMessage(t.onboarding.saveFailed);
         return;
       }
     }
@@ -176,7 +156,7 @@ export default function OnboardingScreen() {
     if (error) {
       console.log("Erro ao salvar perfil:", error);
       setSaving(false);
-      setErrorMessage("Couldn't save your profile. Check your connection.");
+      setErrorMessage(t.onboarding.saveFailed);
       return;
     }
 
@@ -200,6 +180,7 @@ export default function OnboardingScreen() {
   const canContinue = sex !== null && (!isEdit || name.trim() !== "");
 
   if (!isEdit) {
+    const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
     const canGoNext = step !== 1 || sex !== null;
 
@@ -250,13 +231,13 @@ export default function OnboardingScreen() {
             className="py-2 active:opacity-70"
           >
             <Text className="text-base font-semibold text-neutral-500">
-              Skip
+              {t.common.skip}
             </Text>
           </Pressable>
         </View>
 
         <Text className="mt-10 text-sm text-neutral-500">
-          Step {step + 1} of {wizardSteps.length}
+          {t.onboarding.stepOf(step + 1, wizardSteps.length)}
         </Text>
         <Text className="mt-2 text-3xl font-bold text-white">
           {wizardSteps[step].title}
@@ -270,14 +251,14 @@ export default function OnboardingScreen() {
             <>
               <ChoiceCard
                 icon="🌍"
-                title="Kilograms & centimeters"
+                title={t.onboarding.metric}
                 subtitle="kg, cm"
                 selected={unitSystem === "metric"}
                 onPress={() => setUnitSystem("metric")}
               />
               <ChoiceCard
                 icon="🇺🇸"
-                title="Pounds & feet"
+                title={t.onboarding.imperial}
                 subtitle="lbs, ft, in"
                 selected={unitSystem === "imperial"}
                 onPress={() => setUnitSystem("imperial")}
@@ -289,13 +270,13 @@ export default function OnboardingScreen() {
             <>
               <ChoiceCard
                 icon="♂️"
-                title="Male"
+                title={t.onboarding.male}
                 selected={sex === "male"}
                 onPress={() => setSex("male")}
               />
               <ChoiceCard
                 icon="♀️"
-                title="Female"
+                title={t.onboarding.female}
                 selected={sex === "female"}
                 onPress={() => setSex("female")}
               />
@@ -306,7 +287,7 @@ export default function OnboardingScreen() {
             <SetStepper
               label=""
               value={age}
-              unit="years"
+              unit={t.onboarding.years}
               onIncrease={() => setAge((prev) => clamp(prev + 1, AGE_RANGE))}
               onDecrease={() => setAge((prev) => clamp(prev - 1, AGE_RANGE))}
             />
@@ -330,7 +311,7 @@ export default function OnboardingScreen() {
 
           {step >= 2 && (
             <Text className="mt-6 text-center text-sm text-neutral-500">
-              Hold − or + to change faster
+              {t.common.holdToChangeFaster}
             </Text>
           )}
         </View>
@@ -350,7 +331,7 @@ export default function OnboardingScreen() {
                 className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  Back
+                  {t.common.back}
                 </Text>
               </Pressable>
             )}
@@ -375,10 +356,10 @@ export default function OnboardingScreen() {
                 }
               >
                 {saving ?
-                  "Saving..."
+                  t.common.saving
                 : isLastStep ?
-                  "Finish"
-                : "Next"}
+                  t.common.finish
+                : t.common.next}
               </Text>
             </Pressable>
           </View>
@@ -395,22 +376,22 @@ export default function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-3xl font-bold text-white">
-          {isEdit ? "Edit profile" : "Tell us about you"}
+          {isEdit ? t.onboarding.editTitle : t.onboarding.aboutYou}
         </Text>
         <Text className="mt-2 mb-8 text-base text-neutral-400">
           {isEdit ?
-            "Changes to units apply to the whole app."
-          : "We use this to estimate your strength level and track your progress. You can change it later in your profile."
+            t.onboarding.editHint
+          : t.onboarding.aboutHint
           }
         </Text>
 
         {isEdit && (
           <View className="mb-8">
-            <SectionLabel>Name</SectionLabel>
+            <SectionLabel>{t.onboarding.name}</SectionLabel>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Your name"
+              placeholder={t.onboarding.namePlaceholder}
               placeholderTextColor="#71717A"
               maxLength={40}
               className="rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
@@ -418,7 +399,7 @@ export default function OnboardingScreen() {
           </View>
         )}
 
-        <SectionLabel>Units</SectionLabel>
+        <SectionLabel>{t.onboarding.units}</SectionLabel>
         <SegmentedControl
           options={[
             ["metric", "kg / cm"],
@@ -429,11 +410,11 @@ export default function OnboardingScreen() {
         />
 
         <View className="mt-8">
-          <SectionLabel>Sex</SectionLabel>
+          <SectionLabel>{t.onboarding.sex}</SectionLabel>
           <SegmentedControl
             options={[
-              ["male", "Male"],
-              ["female", "Female"],
+              ["male", t.onboarding.male],
+              ["female", t.onboarding.female],
             ] as const}
             value={sex}
             onChange={setSex}
@@ -442,9 +423,9 @@ export default function OnboardingScreen() {
 
         <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <SetStepper
-            label="Age"
+            label={t.onboarding.age}
             value={age}
-            unit="years"
+            unit={t.onboarding.years}
             onIncrease={() => setAge((prev) => clamp(prev + 1, AGE_RANGE))}
             onDecrease={() => setAge((prev) => clamp(prev - 1, AGE_RANGE))}
           />
@@ -453,7 +434,7 @@ export default function OnboardingScreen() {
 
           {unitSystem === "metric" ?
             <SetStepper
-              label="Height"
+              label={t.onboarding.height}
               value={Math.round(heightCm)}
               unit="cm"
               onIncrease={() => adjustHeight(1)}
@@ -461,7 +442,7 @@ export default function OnboardingScreen() {
             />
           : <>
               <SetStepper
-                label="Height"
+                label={t.onboarding.height}
                 value={imperialHeight.feet}
                 unit="ft"
                 onIncrease={() => adjustHeight(12 * CM_PER_INCH)}
@@ -481,7 +462,7 @@ export default function OnboardingScreen() {
           <View className="my-5 h-px bg-neutral-800" />
 
           <SetStepper
-            label="Weight"
+            label={t.onboarding.weight}
             value={
               unitSystem === "imperial" ?
                 Math.round(kgToLbs(weightKg))
@@ -503,8 +484,8 @@ export default function OnboardingScreen() {
         {!canContinue && !errorMessage && (
           <Text className="text-center text-sm text-neutral-400">
             {sex === null ?
-              "Pick your sex to continue."
-            : "Enter your name to continue."}
+              t.onboarding.pickSex
+            : t.onboarding.enterName}
           </Text>
         )}
 
@@ -526,10 +507,10 @@ export default function OnboardingScreen() {
             }
           >
             {saving ?
-              "Saving..."
+              t.common.saving
             : isEdit ?
-              "Save"
-            : "Continue"}
+              t.common.save
+            : t.onboarding.continue}
           </Text>
         </Pressable>
 
@@ -539,7 +520,7 @@ export default function OnboardingScreen() {
           className="py-2 active:opacity-70"
         >
           <Text className="text-center text-base font-semibold text-neutral-500">
-            {isEdit ? "Cancel" : "Skip for now"}
+            {isEdit ? t.common.cancel : t.onboarding.skipForNow}
           </Text>
         </Pressable>
       </View>

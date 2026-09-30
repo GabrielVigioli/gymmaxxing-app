@@ -3,17 +3,13 @@ import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { resendConfirmationEmail } from "@/lib/auth";
+import { useI18n } from "@/i18n";
 
 // O Supabase aceita um reenvio por minuto para o mesmo email
 const RESEND_COOLDOWN_SECONDS = 60;
 
-const steps = [
-  "Open the email from Gymmaxxing",
-  'Tap "Confirm your mail"',
-  "The app opens and signs you in",
-];
-
 export default function CheckEmail() {
+  const { t } = useI18n();
   const { email = "" } = useLocalSearchParams<{ email?: string }>();
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
   const [sending, setSending] = useState(false);
@@ -39,12 +35,12 @@ export default function CheckEmail() {
     if (error) {
       setStatus({
         kind: "error",
-        text: "Couldn't send the email. Wait a minute and try again.",
+        text: t.auth.checkEmail.sendFailed,
       });
       return;
     }
 
-    setStatus({ kind: "sent", text: "New email sent. Check your inbox." });
+    setStatus({ kind: "sent", text: t.auth.checkEmail.sent });
     setCooldown(RESEND_COOLDOWN_SECONDS);
   };
 
@@ -57,10 +53,10 @@ export default function CheckEmail() {
               <Ionicons name="mail-unread-outline" size={44} color="#22c55e" />
             </View>
             <Text className="text-center text-3xl font-bold text-white">
-              Check your email
+              {t.auth.checkEmail.title}
             </Text>
             <Text className="mt-3 text-center text-base leading-6 text-neutral-400">
-              We sent a confirmation link to
+              {t.auth.checkEmail.sentTo}
             </Text>
             <Text className="mt-1 text-center text-base font-bold text-white">
               {email}
@@ -68,7 +64,7 @@ export default function CheckEmail() {
           </View>
 
           <View className="mt-10 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-            {steps.map((step, index) => (
+            {t.auth.checkEmail.steps.map((step, index) => (
               <View
                 key={step}
                 className={
@@ -88,7 +84,7 @@ export default function CheckEmail() {
           </View>
 
           <Text className="mt-4 text-center text-sm text-neutral-500">
-            Can't find it? Check your spam or promotions folder.
+            {t.auth.checkEmail.spamTip}
           </Text>
 
           {status && (
@@ -121,10 +117,10 @@ export default function CheckEmail() {
               style={{ fontVariant: ["tabular-nums"] }}
             >
               {sending ?
-                "Sending..."
+                t.auth.checkEmail.sending
               : cooldown > 0 ?
-                `Resend email in ${cooldown}s`
-              : "Resend email"}
+                t.auth.checkEmail.resendIn(cooldown)
+              : t.auth.checkEmail.resend}
             </Text>
           </Pressable>
 
@@ -135,7 +131,7 @@ export default function CheckEmail() {
             className="mt-3 rounded-2xl bg-green-500 py-4 active:opacity-80"
           >
             <Text className="text-center text-base font-bold text-white">
-              I confirmed, log in
+              {t.auth.checkEmail.confirmedLogin}
             </Text>
           </Pressable>
 
@@ -144,7 +140,7 @@ export default function CheckEmail() {
             className="mt-4 py-2 active:opacity-70"
           >
             <Text className="text-center text-sm font-semibold text-neutral-400">
-              Wrong email? Sign up again
+              {t.auth.checkEmail.wrongEmail}
             </Text>
           </Pressable>
         </View>

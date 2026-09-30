@@ -1,4 +1,5 @@
 import { exercises } from "@/data/exercises";
+import { tr } from "@/i18n";
 
 const catalogByName = new Map(
   exercises.map((exercise) => [exercise.name.toLowerCase(), exercise]),
@@ -73,11 +74,11 @@ export const toIntensityLevels = (
 const formatCount = (value: number) => String(Math.round(value * 10) / 10);
 
 export const formatMuscleSets = ({ direct, indirect }: MuscleSets) => {
-  const setsLabel = `${direct} ${direct === 1 ? "set" : "sets"}`;
+  const t = tr();
+  const setsLabel = t.common.sets(direct);
+  const indirectLabel = t.stats.muscleSets.indirect(formatCount(indirect));
 
-  if (direct > 0 && indirect >= 0.5) {
-    return `${setsLabel} + ${formatCount(indirect)} indirect`;
-  }
+  if (direct > 0 && indirect >= 0.5) return `${setsLabel} + ${indirectLabel}`;
   if (direct > 0) return setsLabel;
-  return `${formatCount(indirect)} indirect`;
+  return indirectLabel;
 };

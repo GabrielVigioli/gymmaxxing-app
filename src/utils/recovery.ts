@@ -1,4 +1,5 @@
 import { MUSCLE_GROUPS } from "@/data/muscleGroups";
+import { tr } from "@/i18n";
 import { ExerciseSets, getMuscleInvolvement } from "@/utils/muscleWork";
 
 export type SessionMuscleWork = {
@@ -66,10 +67,11 @@ export const computeRecovery = (
 };
 
 export const getRecoveryLabel = (percent: number) => {
-  if (percent >= 100) return "Ready";
-  if (percent >= 70) return "Almost ready";
-  if (percent >= 40) return "Recovering";
-  return "Fatigued";
+  const { recovery } = tr().stats;
+  if (percent >= 100) return recovery.ready;
+  if (percent >= 70) return recovery.almostReady;
+  if (percent >= 40) return recovery.recovering;
+  return recovery.fatigued;
 };
 
 const DAY_MS = 24 * HOUR_MS;

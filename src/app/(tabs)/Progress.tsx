@@ -26,26 +26,11 @@ import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 import { countRecordsBySession } from "@/utils/personalRecords";
+import { useI18n } from "@/i18n";
 
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
-const metrics: { value: Metric; label: string; hint: string }[] = [
-  {
-    value: "oneRepMax",
-    label: "Est. 1RM",
-    hint: "Estimated 1-rep max of your best set, so more reps count too.",
-  },
-  {
-    value: "heaviest",
-    label: "Heaviest",
-    hint: "The heaviest weight you lifted, whatever the reps.",
-  },
-  {
-    value: "volume",
-    label: "Volume",
-    hint: "Weight × reps of every set, added up.",
-  },
-];
+const METRICS: Metric[] = ["oneRepMax", "heaviest", "volume"];
 
 const WEEKS_SHOWN = 8;
 const HISTORY_PAGE_SIZE = 10;
@@ -62,6 +47,7 @@ type HistoryItem = {
 };
 
 export default function ProgressScreen() {
+  const { t } = useI18n();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -163,7 +149,7 @@ export default function ProgressScreen() {
       date: point.date,
       value: toUnit(point[metric]),
     }));
-  const activeMetric = metrics.find((item) => item.value === metric)!;
+  const activeMetric = t.progress.metrics[metric];
 
   const weeklyMuscleSets = computeWeeklyMuscleSets(history);
 
@@ -201,9 +187,11 @@ export default function ProgressScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="mb-8">
-          <Text className="text-3xl font-bold text-white">Progress</Text>
+          <Text className="text-3xl font-bold text-white">
+            {t.progress.title}
+          </Text>
           <Text className="mt-2 text-base text-neutral-400">
-            See how your lifts are moving over time.
+            {t.progress.subtitle}
           </Text>
         </View>
 
@@ -213,7 +201,7 @@ export default function ProgressScreen() {
               <ActivityIndicator size="small" color="#22c55e" />
             </View>
             <Text className="text-lg font-bold text-white">
-              Loading your history
+              {t.progress.loading}
             </Text>
           </View>
         : loadFailed ?
@@ -225,10 +213,10 @@ export default function ProgressScreen() {
             className="rounded-3xl border border-red-600/40 bg-red-600/10 p-5 active:opacity-80"
           >
             <Text className="text-lg font-bold text-white">
-              Couldn't load your progress
+              {t.progress.loadFailed}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Check your connection. Tap to try again.
+              {t.common.loadFailedTap}
             </Text>
           </Pressable>
         : history.length === 0 ?
@@ -238,10 +226,10 @@ export default function ProgressScreen() {
                 <Text className="text-4xl">📈</Text>
               </View>
               <Text className="text-center text-2xl font-bold text-white">
-                No workouts yet
+                {t.progress.emptyTitle}
               </Text>
               <Text className="mt-3 max-w-[300px] text-center text-base leading-6 text-neutral-400">
-                Finish a workout and your progress will show up here.
+                {t.progress.emptyText}
               </Text>
             </View>
             <View className="mt-8">{bodyWeightCard}</View>
@@ -257,9 +245,11 @@ export default function ProgressScreen() {
 
             {exerciseSeries.length > 0 && (
               <View className="mb-8">
-                <Text className="mb-1 text-xl font-bold text-white">Lifts</Text>
+                <Text className="mb-1 text-xl font-bold text-white">
+                  {t.progress.lifts}
+                </Text>
                 <Text className="mb-4 text-sm text-neutral-400">
-                  Most trained first, with how many workouts had each
+                  {t.progress.liftsHint}
                 </Text>
 
                 <ScrollView
@@ -296,7 +286,7 @@ export default function ProgressScreen() {
 
                 <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
                   <View className="flex-row rounded-xl bg-[#0A0A0A] p-1">
-                    {metrics.map(({ value, label }) => (
+                    {METRICS.map((value) => (
                       <Pressable
                         key={value}
                         onPress={() => setMetric(value)}
@@ -313,7 +303,7 @@ export default function ProgressScreen() {
                             : "text-center text-sm font-semibold text-neutral-500"
                           }
                         >
-                          {label}
+                          {t.progress.metrics[value].label}
                         </Text>
                       </Pressable>
                     ))}
@@ -330,8 +320,7 @@ export default function ProgressScreen() {
                       onOpenSession={openSession}
                     />
                   : <Text className="py-6 text-center text-sm text-neutral-500">
-                      Needs a set of 12 reps or fewer to estimate. Try Heaviest
-                      instead.
+                      {t.progress.needsLowReps}
                     </Text>
                   }
                 </View>
@@ -347,9 +336,11 @@ export default function ProgressScreen() {
             <View className="mb-8">{bodyWeightCard}</View>
 
             <View className="mb-4 flex-row items-center justify-between">
-              <Text className="text-xl font-bold text-white">History</Text>
+              <Text className="text-xl font-bold text-white">
+                {t.progress.history}
+              </Text>
               <Text className="text-sm text-neutral-500">
-                {history.length} {history.length === 1 ? "workout" : "workouts"}
+                {t.common.workouts(history.length)}
               </Text>
             </View>
 
@@ -371,14 +362,16 @@ export default function ProgressScreen() {
                 {item.records > 0 && (
                   <View className="mt-2 self-start rounded-full bg-amber-500/15 px-3 py-1">
                     <Text className="text-xs font-bold text-amber-400">
-                      🏆 {item.records} {item.records === 1 ? "PR" : "PRs"}
+                      🏆 {t.progress.prCount(item.records)}
                     </Text>
                   </View>
                 )}
 
                 <View className="mt-5 flex-row border-t border-neutral-800 pt-4">
                   <View className="mr-8">
-                    <Text className="text-xs text-neutral-500">DURATION</Text>
+                    <Text className="text-xs text-neutral-500">
+                      {t.progress.duration}
+                    </Text>
                     <Text
                       className="mt-1 text-base font-semibold text-white"
                       style={{ fontVariant: ["tabular-nums"] }}
@@ -388,14 +381,18 @@ export default function ProgressScreen() {
                   </View>
 
                   <View className="mr-8">
-                    <Text className="text-xs text-neutral-500">SETS</Text>
+                    <Text className="text-xs text-neutral-500">
+                      {t.progress.setsCaps}
+                    </Text>
                     <Text className="mt-1 text-base font-semibold text-white">
                       {item.totalSets}
                     </Text>
                   </View>
 
                   <View>
-                    <Text className="text-xs text-neutral-500">VOLUME</Text>
+                    <Text className="text-xs text-neutral-500">
+                      {t.progress.volumeCaps}
+                    </Text>
                     <Text
                       className="mt-1 text-base font-semibold text-green-500"
                       style={{ fontVariant: ["tabular-nums"] }}
@@ -415,7 +412,7 @@ export default function ProgressScreen() {
                 className="rounded-2xl border border-neutral-800 py-4 active:opacity-70"
               >
                 <Text className="text-center text-base font-semibold text-neutral-300">
-                  Show more ({history.length - visibleHistory} older)
+                  {t.progress.showMore(history.length - visibleHistory)}
                 </Text>
               </Pressable>
             )}

@@ -2,6 +2,7 @@ import { Modal, View, Text, Pressable, ActivityIndicator } from "react-native";
 import { formatTime } from "@/utils/formatTime";
 import { formatVolume } from "@/utils/units";
 import { usePreferences } from "@/lib/preferences";
+import { useI18n } from "@/i18n";
 
 type FinishWorkoutSheetProps = {
   visible: boolean;
@@ -40,6 +41,7 @@ export default function FinishWorkoutSheet({
   onFinish,
   onKeepGoing,
 }: FinishWorkoutSheetProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
   const allDone = remainingSets === 0;
 
@@ -61,32 +63,38 @@ export default function FinishWorkoutSheet({
           </View>
 
           <Text className="text-2xl font-bold text-white">
-            {allDone ? "Nice work! Ready to finish?" : "Finish early?"}
+            {allDone ?
+              t.execute.finishSheet.doneTitle
+            : t.execute.finishSheet.earlyTitle}
           </Text>
 
           {allDone ?
             <Text className="mt-2 text-base text-neutral-400">
-              Every planned set is done. Save it to your history.
+              {t.execute.finishSheet.doneText}
             </Text>
           : <View className="mt-3 flex-row items-center rounded-xl bg-amber-500/10 px-3 py-2">
               <Text className="mr-2 text-base">⚠️</Text>
               <Text className="flex-1 text-sm text-amber-300">
-                {remainingSets} {remainingSets === 1 ? "set" : "sets"} left in
-                this workout. Only the sets you did will be saved.
+                {t.execute.finishSheet.earlyText(remainingSets)}
               </Text>
             </View>
           }
 
           <View className="mt-5 flex-row gap-3">
-            <Stat label="Time" value={formatTime(durationSeconds)} />
-            <Stat label="Sets" value={String(totalSets)} />
-            <Stat label="Volume" value={formatVolume(totalVolume, unitSystem)} />
+            <Stat
+              label={t.execute.finishSheet.time}
+              value={formatTime(durationSeconds)}
+            />
+            <Stat label={t.execute.finishSheet.sets} value={String(totalSets)} />
+            <Stat
+              label={t.execute.finishSheet.volume}
+              value={formatVolume(totalVolume, unitSystem)}
+            />
           </View>
 
           {saveFailed && (
             <Text className="mt-4 text-center text-sm font-semibold text-red-500">
-              Couldn't save your workout. Check your connection and try again.
-              Your sets are still here.
+              {t.execute.finishSheet.saveFailed}
             </Text>
           )}
 
@@ -102,10 +110,10 @@ export default function FinishWorkoutSheet({
             {saving && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-lg font-bold text-white">
               {saving ?
-                "Saving..."
+                t.common.saving
               : saveFailed ?
-                "Try again"
-              : "Finish workout"}
+                t.common.tryAgain
+              : t.execute.finishWorkout}
             </Text>
           </Pressable>
 
@@ -115,7 +123,9 @@ export default function FinishWorkoutSheet({
             className="mt-3 py-2 active:opacity-70"
           >
             <Text className="text-center text-base font-semibold text-neutral-400">
-              {allDone ? "Not yet" : "Keep training"}
+              {allDone ?
+                t.execute.finishSheet.notYet
+              : t.execute.finishSheet.keepTraining}
             </Text>
           </Pressable>
         </View>

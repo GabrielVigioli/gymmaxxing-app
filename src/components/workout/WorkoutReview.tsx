@@ -4,6 +4,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight } from "@/utils/units";
 import { formatRest, getRestSeconds } from "@/utils/restTime";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutReviewProps = {
   hide: () => void;
@@ -24,30 +25,35 @@ export default function WorkoutReview({
   createWorkout,
   buttonText,
 }: WorkoutReviewProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
 
   return (
     <View className="flex-1 px-5">
-      <Text className="mb-6 text-3xl font-bold text-white">Review Workout</Text>
+      <Text className="mb-6 text-3xl font-bold text-white">
+        {t.workout.builder.review}
+      </Text>
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <Text className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">
-            Workout
+            {t.workout.builder.workout}
           </Text>
 
           <Text className="text-2xl font-bold text-white">{name}</Text>
 
           <Text className="mt-3 text-base text-neutral-400">
             {selectedMuscles.length > 0 ?
-              selectedMuscles.join(" • ")
-            : "No muscle groups added"}
+              selectedMuscles.map(muscleLabel).join(" • ")
+            : t.workout.noMusclesAdded}
           </Text>
         </View>
 
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="text-lg font-bold text-white">Exercises</Text>
+            <Text className="text-lg font-bold text-white">
+              {t.workout.builder.exercises}
+            </Text>
 
             <View className="rounded-full bg-green-500/10 px-3 py-1">
               <Text className="text-sm font-bold text-green-500">
@@ -58,7 +64,7 @@ export default function WorkoutReview({
 
           {exercisesAdded.length === 0 ?
             <Text className="text-base font-semibold text-white">
-              No exercises added yet 🏋️
+              {t.workout.builder.noExercisesAdded}
             </Text>
           : exercisesAdded.map((exercise, index) => (
               <View
@@ -76,11 +82,14 @@ export default function WorkoutReview({
                 </View>
 
                 <Text className="mt-2 ml-8 text-sm text-neutral-400">
-                  {exercise.targetSets} sets × {exercise.targetReps} reps
+                  {t.workout.exerciseLine(
+                    exercise.targetSets,
+                    exercise.targetReps,
+                  )}
                   {exercise.targetWeight ?
                     ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
                   : ""}
-                  {` • ${formatRest(getRestSeconds(exercise))} rest`}
+                  {` • ${t.workout.restSuffix(formatRest(getRestSeconds(exercise)))}`}
                 </Text>
               </View>
             ))
@@ -107,7 +116,7 @@ export default function WorkoutReview({
             className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
           >
             <Text className="text-center text-lg font-bold text-white">
-              Back
+              {t.common.back}
             </Text>
           </Pressable>
 
@@ -116,7 +125,7 @@ export default function WorkoutReview({
             className="flex-1 rounded-2xl border border-neutral-700 py-4 active:opacity-80"
           >
             <Text className="text-center text-lg font-bold text-white">
-              Cancel
+              {t.common.cancel}
             </Text>
           </Pressable>
         </View>

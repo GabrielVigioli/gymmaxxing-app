@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { formatTime } from "@/utils/formatTime";
 import { formatSessionDate } from "@/utils/formatSessionDate";
+import { useI18n } from "@/i18n";
 
 export type RecentWorkout = {
   id: string;
@@ -20,6 +21,8 @@ export default function RecentWorkoutCard({
   recent,
   onPress,
 }: RecentWorkoutCardProps) {
+  const { t } = useI18n();
+
   return (
     <Pressable
       onPress={onPress}
@@ -37,8 +40,10 @@ export default function RecentWorkoutCard({
           {formatSessionDate(recent.startedAt)}
         </Text>
         <Text className="mt-2 text-xs text-neutral-500">
-          {recent.totalSets} {recent.totalSets === 1 ? "set" : "sets"} in{" "}
-          {formatTime(recent.durationSeconds)}
+          {t.home.recent.setsIn(
+            recent.totalSets,
+            formatTime(recent.durationSeconds),
+          )}
         </Text>
       </View>
 

@@ -5,6 +5,7 @@ import * as Linking from "expo-linking";
 import { supabase } from "@/lib/supabase";
 import { createSessionFromUrl } from "@/lib/auth";
 import { getPostLoginRoute } from "@/lib/profile";
+import { useI18n } from "@/i18n";
 
 // Sem link com login depois disso, segue com a sessão que existir
 const FALLBACK_MS = 3000;
@@ -13,6 +14,7 @@ const FALLBACK_MS = 3000;
 // No login com Google a tela de Login também cria a sessão; criar duas
 // vezes com os mesmos tokens não tem problema
 export default function AuthCallback() {
+  const { t } = useI18n();
   const url = Linking.useLinkingURL();
   const done = useRef(false);
 
@@ -45,7 +47,9 @@ export default function AuthCallback() {
   return (
     <View className="flex-1 items-center justify-center bg-[#0A0A0A]">
       <ActivityIndicator size="large" color="#22c55e" />
-      <Text className="mt-4 text-base text-neutral-400">Signing you in...</Text>
+      <Text className="mt-4 text-base text-neutral-400">
+        {t.auth.signingIn}
+      </Text>
     </View>
   );
 }

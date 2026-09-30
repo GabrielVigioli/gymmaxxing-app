@@ -2,6 +2,7 @@ import { DarkTheme, ThemeProvider, Tabs } from "expo-router";
 import { ColorValue } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import "../../global.css";
+import { useI18n } from "@/i18n";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -20,6 +21,8 @@ const tabIcon =
   );
 
 export default function TabLayout() {
+  const { t } = useI18n();
+
   return (
     <ThemeProvider value={DarkTheme}>
       <Tabs
@@ -36,19 +39,31 @@ export default function TabLayout() {
       >
         <Tabs.Screen
           name="Home"
-          options={{ tabBarIcon: tabIcon("home", "home-outline") }}
+          options={{
+            title: t.tabs.Home,
+            tabBarIcon: tabIcon("home", "home-outline"),
+          }}
         />
         <Tabs.Screen
           name="Workout"
-          options={{ tabBarIcon: tabIcon("barbell", "barbell-outline") }}
+          options={{
+            title: t.tabs.Workout,
+            tabBarIcon: tabIcon("barbell", "barbell-outline"),
+          }}
         />
         <Tabs.Screen
           name="Progress"
-          options={{ tabBarIcon: tabIcon("stats-chart", "stats-chart-outline") }}
+          options={{
+            title: t.tabs.Progress,
+            tabBarIcon: tabIcon("stats-chart", "stats-chart-outline"),
+          }}
         />
         <Tabs.Screen
           name="Profile"
-          options={{ tabBarIcon: tabIcon("person", "person-outline") }}
+          options={{
+            title: t.tabs.Profile,
+            tabBarIcon: tabIcon("person", "person-outline"),
+          }}
         />
       </Tabs>
     </ThemeProvider>

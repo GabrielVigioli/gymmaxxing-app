@@ -2,6 +2,7 @@ import { Week } from "@/types/week";
 import { View, Text } from "react-native";
 import { usePreferences } from "@/lib/preferences";
 import { kgToLbs, weightUnit } from "@/utils/units";
+import { useI18n } from "@/i18n";
 
 type WeekProps = {
   week: Week;
@@ -9,6 +10,7 @@ type WeekProps = {
 
 export default function YourWeek({ week }: WeekProps) {
   const { unitSystem } = usePreferences();
+  const { t } = useI18n();
   const volume = Math.round(
     unitSystem === "imperial" ? kgToLbs(week.totalVolume) : week.totalVolume,
   );
@@ -25,7 +27,7 @@ export default function YourWeek({ week }: WeekProps) {
         </Text>
 
         <Text className="mt-1 text-center text-xs text-neutral-500">
-          {week.workoutsThisWeek === 1 ? "Workout" : "Workouts"}
+          {t.home.week.workouts(week.workoutsThisWeek)}
         </Text>
       </View>
 
@@ -39,7 +41,7 @@ export default function YourWeek({ week }: WeekProps) {
         </Text>
 
         <Text className="mt-1 text-center text-xs text-neutral-500">
-          {weightUnit(unitSystem) === "kg" ? "Kg" : "Lbs"} volume
+          {t.home.week.volume(weightUnit(unitSystem))}
         </Text>
       </View>
 
@@ -50,7 +52,9 @@ export default function YourWeek({ week }: WeekProps) {
 
         <Text className="text-xl font-bold text-white">{week.streak}</Text>
 
-        <Text className="mt-1 text-center text-xs text-neutral-500">Week streak</Text>
+        <Text className="mt-1 text-center text-xs text-neutral-500">
+          {t.home.week.streak}
+        </Text>
       </View>
     </View>
   );

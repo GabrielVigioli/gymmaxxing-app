@@ -18,6 +18,7 @@ import {
   SESSION_MINUTES,
   generatePlan,
 } from "@/utils/workoutPlan";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type Step =
   | "choice"
@@ -28,36 +29,6 @@ type Step =
   | "equipment"
   | "preview";
 
-const stepText: Record<Step, { title: string; helper: string }> = {
-  choice: {
-    title: "How do you want to start?",
-    helper: "You can always edit, add or delete workouts later.",
-  },
-  goal: {
-    title: "What's your main goal?",
-    helper: "This sets your reps and sets.",
-  },
-  experience: {
-    title: "How long have you been lifting?",
-    helper: "More experience means a bit more volume.",
-  },
-  days: {
-    title: "How many days a week can you train?",
-    helper: "Pick what you can keep up, not the most you could do.",
-  },
-  minutes: {
-    title: "How long is each workout?",
-    helper: "Shorter workouts get fewer exercises.",
-  },
-  equipment: {
-    title: "What equipment do you have?",
-    helper: "Every exercise will match it.",
-  },
-  preview: {
-    title: "Your plan",
-    helper: "Weights start empty. After your first workout the app suggests them.",
-  },
-};
 
 // Pausa curta para o usuário ver que o plano está sendo montado
 const GENERATING_MS = 1200;
@@ -68,6 +39,7 @@ const days = Array.from(
 );
 
 export default function PlanSetupScreen() {
+  const { t } = useI18n();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const fromOnboarding = from === "onboarding";
   const steps: Step[] = [
@@ -166,7 +138,7 @@ export default function PlanSetupScreen() {
       if (!id) {
         setSaving(false);
         setErrorMessage(
-          "Couldn't save your plan. Check your connection and try again.",
+          t.plan.saveFailed,
         );
         return;
       }
@@ -196,12 +168,15 @@ export default function PlanSetupScreen() {
           <ActivityIndicator size="large" color="#22c55e" />
         </View>
         <Text className="text-center text-2xl font-bold text-white">
-          {generating ? "Building your plan" : "Saving your workouts"}
+          {generating ? t.plan.building : t.plan.savingTitle}
         </Text>
         <Text className="mt-2 text-center text-base text-neutral-400">
           {generating ?
-            "Picking exercises for your goal and equipment..."
-          : `Workout ${Math.min(savedCount + 1, plan.length)} of ${plan.length}`}
+            t.plan.buildingHint
+          : t.plan.savingProgress(
+              Math.min(savedCount + 1, plan.length),
+              plan.length,
+            )}
         </Text>
       </View>
     );
@@ -228,16 +203,16 @@ export default function PlanSetupScreen() {
           className="py-2 active:opacity-70"
         >
           <Text className="text-base font-semibold text-neutral-500">
-            {fromOnboarding ? "Skip" : "Cancel"}
+            {fromOnboarding ? t.common.skip : t.common.cancel}
           </Text>
         </Pressable>
       </View>
 
       <Text className="mt-10 text-3xl font-bold text-white">
-        {stepText[step].title}
+        {t.plan.steps[step].title}
       </Text>
       <Text className="mt-2 text-base text-neutral-400">
-        {stepText[step].helper}
+        {t.plan.steps[step].helper}
       </Text>
 
       <ScrollView
@@ -249,15 +224,15 @@ export default function PlanSetupScreen() {
           <>
             <ChoiceCard
               icon="✨"
-              title="Get a plan for me"
-              subtitle="Answer 5 quick questions"
+              title={t.plan.choice.plan}
+              subtitle={t.plan.choice.planHint}
               selected={false}
               onPress={() => setStepIndex((prev) => prev + 1)}
             />
             <ChoiceCard
               icon="🛠️"
-              title="Build my own workouts"
-              subtitle="Pick every exercise yourself"
+              title={t.plan.choice.own}
+              subtitle={t.plan.choice.ownHint}
               selected={false}
               onPress={buildOwn}
             />
@@ -268,22 +243,22 @@ export default function PlanSetupScreen() {
           <>
             <ChoiceCard
               icon="💪"
-              title="Build muscle"
-              subtitle="Moderate weight, 8 to 12 reps"
+              title={t.plan.goal.muscle}
+              subtitle={t.plan.goal.muscleHint}
               selected={goal === "muscle"}
               onPress={() => setGoal("muscle")}
             />
             <ChoiceCard
               icon="🏋️"
-              title="Get stronger"
-              subtitle="Heavy weight, 5 reps on the big lifts"
+              title={t.plan.goal.strength}
+              subtitle={t.plan.goal.strengthHint}
               selected={goal === "strength"}
               onPress={() => setGoal("strength")}
             />
             <ChoiceCard
               icon="❤️"
-              title="Stay fit"
-              subtitle="Lighter weight, 10 to 12 reps"
+              title={t.plan.goal.general}
+              subtitle={t.plan.goal.generalHint}
               selected={goal === "general"}
               onPress={() => setGoal("general")}
             />
@@ -294,22 +269,22 @@ export default function PlanSetupScreen() {
           <>
             <ChoiceCard
               icon="🌱"
-              title="Just starting"
-              subtitle="Less than 6 months"
+              title={t.plan.experience.beginner}
+              subtitle={t.plan.experience.beginnerHint}
               selected={experience === "beginner"}
               onPress={() => setExperience("beginner")}
             />
             <ChoiceCard
               icon="📈"
-              title="Some experience"
-              subtitle="6 months to 2 years"
+              title={t.plan.experience.intermediate}
+              subtitle={t.plan.experience.intermediateHint}
               selected={experience === "intermediate"}
               onPress={() => setExperience("intermediate")}
             />
             <ChoiceCard
               icon="🔥"
-              title="Experienced"
-              subtitle="More than 2 years"
+              title={t.plan.experience.advanced}
+              subtitle={t.plan.experience.advancedHint}
               selected={experience === "advanced"}
               onPress={() => setExperience("advanced")}
             />
@@ -335,10 +310,10 @@ export default function PlanSetupScreen() {
             </View>
             <Text className="mt-4 text-center text-sm text-neutral-400">
               {daysPerWeek <= 3 ?
-                "Full body workouts"
+                t.plan.split.fullBody
               : daysPerWeek === 4 ?
-                "Upper and lower body split"
-              : "Push, pull and legs split"}
+                t.plan.split.upperLower
+              : t.plan.split.ppl}
             </Text>
           </>
         )}
@@ -349,9 +324,10 @@ export default function PlanSetupScreen() {
               key={value}
               icon="⏱️"
               title={
-                value === SESSION_MINUTES[SESSION_MINUTES.length - 1] ?
-                  `${value}+ min`
-                : `${value} min`
+                t.plan.minutes(
+                  value,
+                  value === SESSION_MINUTES[SESSION_MINUTES.length - 1],
+                )
               }
               selected={minutesPerSession === value}
               onPress={() => setMinutesPerSession(value)}
@@ -362,22 +338,22 @@ export default function PlanSetupScreen() {
           <>
             <ChoiceCard
               icon="🏢"
-              title="Full gym"
-              subtitle="Barbells, machines and cables"
+              title={t.plan.equipment.gym}
+              subtitle={t.plan.equipment.gymHint}
               selected={equipment === "gym"}
               onPress={() => setEquipment("gym")}
             />
             <ChoiceCard
               icon="🏠"
-              title="Dumbbells"
-              subtitle="Dumbbells and a bench at home"
+              title={t.plan.equipment.dumbbells}
+              subtitle={t.plan.equipment.dumbbellsHint}
               selected={equipment === "dumbbells"}
               onPress={() => setEquipment("dumbbells")}
             />
             <ChoiceCard
               icon="🤸"
-              title="Bodyweight"
-              subtitle="A pull-up bar and dip bars at most"
+              title={t.plan.equipment.bodyweight}
+              subtitle={t.plan.equipment.bodyweightHint}
               selected={equipment === "bodyweight"}
               onPress={() => setEquipment("bodyweight")}
             />
@@ -394,7 +370,7 @@ export default function PlanSetupScreen() {
                 {workout.name}
               </Text>
               <Text className="mt-1 text-sm text-neutral-400">
-                {workout.muscleGroups.join(" • ")}
+                {workout.muscleGroups.map(muscleLabel).join(" • ")}
               </Text>
               <View className="mt-4 border-t border-neutral-800 pt-3">
                 {workout.exercises.map((exercise) => (
@@ -435,7 +411,7 @@ export default function PlanSetupScreen() {
                 className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  Back
+                  {t.common.back}
                 </Text>
               </Pressable>
             )}
@@ -458,10 +434,10 @@ export default function PlanSetupScreen() {
                 }
               >
                 {saving ?
-                  "Saving..."
+                  t.common.saving
                 : step === "preview" ?
-                  `Save ${plan.length} workouts`
-                : "Next"}
+                  t.plan.save(plan.length)
+                : t.common.next}
               </Text>
             </Pressable>
           </View>

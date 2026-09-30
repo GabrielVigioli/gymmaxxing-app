@@ -23,6 +23,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutDetailModalProps = {
   visible: boolean;
@@ -41,6 +42,7 @@ export default function WorkoutDetailModal({
   onReorder,
   workout,
 }: WorkoutDetailModalProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
 
   const muscleSets = Object.entries(
@@ -71,8 +73,8 @@ export default function WorkoutDetailModal({
               </Text>
               <Text className="mt-2 text-sm text-neutral-400">
                 {workout.muscleGroups.length > 0 ?
-                  workout.muscleGroups.join(" • ")
-                : "No muscle groups selected"}
+                  workout.muscleGroups.map(muscleLabel).join(" • ")
+                : t.workout.noMuscles}
               </Text>
             </View>
 
@@ -89,15 +91,17 @@ export default function WorkoutDetailModal({
               <Text className="text-lg font-bold text-white">
                 {workout.exercises.length}
               </Text>
-              <Text className="mt-1 text-xs text-neutral-500">Exercises</Text>
+              <Text className="mt-1 text-xs text-neutral-500">
+                {t.workout.detail.exercises}
+              </Text>
             </View>
 
             <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
               <Text className="text-lg font-bold text-white">
-                {workout.estimatedTime} min
+                {workout.estimatedTime} {t.common.min}
               </Text>
               <Text className="mt-1 text-xs text-neutral-500">
-                Estimated Time
+                {t.workout.detail.estimatedTime}
               </Text>
             </View>
           </View>
@@ -109,11 +113,11 @@ export default function WorkoutDetailModal({
           >
             <View className="mb-3 flex-row items-baseline justify-between">
               <Text className="text-sm font-bold uppercase tracking-wider text-neutral-400">
-                Exercises
+                {t.workout.detail.exercises}
               </Text>
               {workout.exercises.length > 1 && (
                 <Text className="text-xs text-neutral-500">
-                  Hold and drag to reorder
+                  {t.workout.detail.dragHint}
                 </Text>
               )}
             </View>
@@ -122,7 +126,7 @@ export default function WorkoutDetailModal({
               <View className="items-center justify-center rounded-2xl border border-neutral-800 bg-[#151515] py-10">
                 <Text className="text-3xl">🏋️</Text>
                 <Text className="mt-3 text-base font-semibold text-white">
-                  No exercises yet
+                  {t.workout.detail.noExercises}
                 </Text>
               </View>
             : <WithReorderPan>
@@ -152,10 +156,10 @@ export default function WorkoutDetailModal({
             {muscleSets.length > 0 && (
               <View className="mb-6 mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
                 <Text className="mb-1 text-base font-bold text-white">
-                  Muscles worked
+                  {t.workout.detail.musclesWorked}
                 </Text>
                 <Text className="mb-4 text-xs text-neutral-500">
-                  Planned sets. Muscles that only help show dimmer.
+                  {t.workout.detail.musclesHint}
                 </Text>
                 <MuscleBody
                   intensityByGroup={muscleIntensity}
@@ -175,7 +179,7 @@ export default function WorkoutDetailModal({
                           : "text-xs font-semibold text-neutral-500"
                         }
                       >
-                        {group}, {formatMuscleSets(sets)}
+                        {muscleLabel(group)}, {formatMuscleSets(sets)}
                       </Text>
                     </View>
                   ))}
@@ -190,7 +194,7 @@ export default function WorkoutDetailModal({
               className="rounded-2xl bg-green-500 py-4 active:opacity-80"
             >
               <Text className="text-center text-lg font-bold text-white">
-                Start Workout
+                {t.workout.detail.start}
               </Text>
             </Pressable>
 
@@ -199,7 +203,7 @@ export default function WorkoutDetailModal({
               className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
             >
               <Text className="text-center text-lg font-bold text-white">
-                Edit Workout
+                {t.workout.detail.edit}
               </Text>
             </Pressable>
           </View>
@@ -220,6 +224,7 @@ function DetailExerciseRow({
   unitSystem: UnitSystem;
   panGesture: PanGesture;
 }) {
+  const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);
 
   return (
@@ -241,11 +246,11 @@ function DetailExerciseRow({
           </View>
 
           <Text className="ml-8 mt-2 text-sm text-neutral-400">
-            {exercise.targetSets} sets × {exercise.targetReps} reps
+            {t.workout.exerciseLine(exercise.targetSets, exercise.targetReps)}
             {exercise.targetWeight ?
               ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
             : ""}
-            {` • ${formatRest(getRestSeconds(exercise))} rest`}
+            {` • ${t.workout.restSuffix(formatRest(getRestSeconds(exercise)))}`}
           </Text>
         </View>
       </Pressable>

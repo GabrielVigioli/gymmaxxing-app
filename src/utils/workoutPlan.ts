@@ -1,5 +1,6 @@
 import { exercises as catalog } from "@/data/exercises";
 import { WorkoutExercise } from "@/types/workoutExercise";
+import { tr } from "@/i18n";
 
 export type PlanGoal = "muscle" | "strength" | "general";
 export type PlanExperience = "beginner" | "intermediate" | "advanced";
@@ -296,6 +297,13 @@ const setsFor = (answers: PlanAnswers, compound: boolean) => {
 const muscleGroupOf = (name: string) =>
   catalog.find((exercise) => exercise.name === name)?.muscleGroup ?? "Other";
 
+// "Upper A" vira "Superior A" em português; o sufixo A/B/C fica igual
+const translateDayName = (name: string) => {
+  const match = name.match(/^(.*?)( [A-C])?$/);
+  const base = match?.[1] ?? name;
+  return (tr().plan.days[base] ?? base) + (match?.[2] ?? "");
+};
+
 export const generatePlan = (answers: PlanAnswers): PlannedWorkout[] => {
   const limit = exercisesPerSession(answers.minutesPerSession);
 
@@ -323,7 +331,7 @@ export const generatePlan = (answers: PlanAnswers): PlannedWorkout[] => {
     }
 
     return {
-      name: day.name,
+      name: translateDayName(day.name),
       muscleGroups: [...new Set(chosen.map((exercise) => exercise.muscleGroup))],
       exercises: chosen,
     };

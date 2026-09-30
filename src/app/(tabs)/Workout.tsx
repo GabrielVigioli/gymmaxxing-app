@@ -23,8 +23,10 @@ import { Workout } from "@/types/workout";
 import EditWorkoutModal from "@/components/workout/EditWorkoutModal";
 import YouSureModal from "@/components/workout/YouSureModal";
 import WorkoutDetailModal from "@/components/workout/WorkoutDetailModal";
+import { muscleLabel, useI18n } from "@/i18n";
 
 export default function WorkoutScreen() {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
   const [visibleEdit, setVisibleEdit] = useState(false);
   const [visibleDetail, setVisibleDetail] = useState(false);
@@ -167,10 +169,10 @@ export default function WorkoutScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="mb-8">
-          <Text className="text-3xl font-bold text-white">My Workouts</Text>
+          <Text className="text-3xl font-bold text-white">{t.workout.title}</Text>
 
           <Text className="mt-2 text-base text-neutral-400">
-            Create and manage your workout routines.
+            {t.workout.subtitle}
           </Text>
         </View>
 
@@ -181,11 +183,11 @@ export default function WorkoutScreen() {
             </View>
 
             <Text className="text-lg font-bold text-white">
-              Loading workouts
+              {t.workout.loading}
             </Text>
 
             <Text className="mt-2 text-sm text-neutral-500">
-              Getting your routines ready...
+              {t.workout.loadingHint}
             </Text>
           </View>
         : workouts.length === 0 ?
@@ -195,11 +197,11 @@ export default function WorkoutScreen() {
             </View>
 
             <Text className="text-center text-2xl font-bold text-white">
-              No workouts yet
+              {t.workout.emptyTitle}
             </Text>
 
             <Text className="mt-3 max-w-[300px] text-center text-base leading-6 text-neutral-400">
-              Create your first workout and start building your routine.
+              {t.workout.emptyText}
             </Text>
 
             <Pressable
@@ -207,7 +209,7 @@ export default function WorkoutScreen() {
               className="mt-8 w-full rounded-2xl bg-green-500 py-4 active:opacity-80"
             >
               <Text className="text-center text-lg font-bold text-white">
-                + Create Workout
+                {t.workout.create}
               </Text>
             </Pressable>
 
@@ -216,24 +218,23 @@ export default function WorkoutScreen() {
               className="mt-3 w-full rounded-2xl border border-green-500 bg-green-500/10 py-4 active:opacity-70"
             >
               <Text className="text-center text-lg font-bold text-green-500">
-                ✨ Get a plan for me
+                {t.workout.getPlan}
               </Text>
             </Pressable>
           </View>
         : <View>
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="text-xl font-bold text-white">
-                Your Workouts
+                {t.workout.yourWorkouts}
               </Text>
 
               <Text className="text-sm text-neutral-500">
-                {workouts.length}{" "}
-                {workouts.length === 1 ? "workout" : "workouts"}
+                {t.common.workouts(workouts.length)}
               </Text>
             </View>
 
             <Text className="mb-3 text-xs text-neutral-500">
-              Hold and drag a workout to change the order.
+              {t.workout.dragHint}
             </Text>
 
             <WithReorderPan>
@@ -275,7 +276,7 @@ export default function WorkoutScreen() {
               onPress={() => setVisible(true)}
             >
               <Text className="text-center text-base font-bold text-green-500">
-                + Create Another Workout
+                {t.workout.createAnother}
               </Text>
             </Pressable>
 
@@ -284,7 +285,7 @@ export default function WorkoutScreen() {
               onPress={() => router.push("/PlanSetup")}
             >
               <Text className="text-center text-sm font-semibold text-neutral-400">
-                ✨ Get a plan from a few questions
+                {t.workout.getPlanLink}
               </Text>
             </Pressable>
           </View>
@@ -305,6 +306,7 @@ function WorkoutListCard({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);
 
   return (
@@ -323,14 +325,14 @@ function WorkoutListCard({
 
               <Text className="mt-2 text-sm text-neutral-400">
                 {workout.muscleGroups.length > 0 ?
-                  workout.muscleGroups.join(" • ")
-                : "No muscle groups selected"}
+                  workout.muscleGroups.map(muscleLabel).join(" • ")
+                : t.workout.noMuscles}
               </Text>
             </View>
 
             <View className="rounded-xl bg-green-500/10 px-3 py-2">
               <Text className="font-bold text-green-500">
-                {workout.estimatedTime} min
+                {workout.estimatedTime} {t.common.min}
               </Text>
             </View>
           </View>
@@ -338,7 +340,9 @@ function WorkoutListCard({
 
         <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
           <View>
-            <Text className="text-xs text-neutral-500">EXERCISES</Text>
+            <Text className="text-xs text-neutral-500">
+              {t.workout.exercisesCaps}
+            </Text>
 
             <Text className="mt-1 text-base font-semibold text-white">
               {workout.exercises.length}

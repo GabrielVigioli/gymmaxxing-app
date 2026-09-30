@@ -3,6 +3,7 @@ import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import { getMuscleInvolvement, toIntensityLevels } from "@/utils/muscleWork";
 
 import { ExerciseGuide } from "@/types/exerciseGuide";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseGuideSheetProps = {
   visible: boolean;
@@ -56,11 +57,12 @@ export default function ExerciseGuideSheet({
   muscleGroup,
   guide,
 }: ExerciseGuideSheetProps) {
+  const { t } = useI18n();
   const involvement = getMuscleInvolvement(name, muscleGroup);
   const secondary = Object.entries(involvement)
     .filter(([group]) => group !== muscleGroup)
     .sort((a, b) => b[1] - a[1])
-    .map(([group]) => group.toLowerCase());
+    .map(([group]) => muscleLabel(group).toLowerCase());
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -78,9 +80,10 @@ export default function ExerciseGuideSheet({
           >
             <Text className="text-2xl font-bold text-white">{name}</Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Targets {muscleGroup.toLowerCase()}
+              {t.execute.guide.targets}{" "}
+              {muscleLabel(muscleGroup).toLowerCase()}
               {secondary.length > 0 ?
-                `, also works ${secondary.join(", ")}`
+                t.execute.guide.alsoWorks(secondary.join(", "))
               : ""}
             </Text>
 
@@ -94,7 +97,9 @@ export default function ExerciseGuideSheet({
                 scale={0.55}
               />
               <View className="mt-3 flex-row items-center justify-center gap-2">
-                <Text className="text-xs text-neutral-500">Helps</Text>
+                <Text className="text-xs text-neutral-500">
+                  {t.execute.guide.helps}
+                </Text>
                 {TRAINED_COLORS.map((color) => (
                   <View
                     key={color}
@@ -102,7 +107,9 @@ export default function ExerciseGuideSheet({
                     style={{ backgroundColor: color }}
                   />
                 ))}
-                <Text className="text-xs text-neutral-500">Main</Text>
+                <Text className="text-xs text-neutral-500">
+                  {t.execute.guide.main}
+                </Text>
               </View>
             </View>
 
@@ -111,22 +118,29 @@ export default function ExerciseGuideSheet({
                 <Text className="ml-1 text-xl text-neutral-400">▶</Text>
               </View>
               <Text className="mt-3 text-sm text-neutral-500">
-                Video coming soon
+                {t.execute.guide.videoSoon}
               </Text>
             </View>
 
             {guide ?
               <>
-                <GuideSection title="Setup" items={guide.setup} numbered />
                 <GuideSection
-                  title="Movement"
+                  title={t.execute.guide.setup}
+                  items={guide.setup}
+                  numbered
+                />
+                <GuideSection
+                  title={t.execute.guide.movement}
                   items={guide.movement}
                   numbered
                 />
-                <GuideSection title="Common mistakes" items={guide.mistakes} />
+                <GuideSection
+                  title={t.execute.guide.mistakes}
+                  items={guide.mistakes}
+                />
               </>
             : <Text className="mt-6 text-sm text-neutral-500">
-                Step-by-step instructions for this exercise are coming soon.
+                {t.execute.guide.comingSoon}
               </Text>
             }
           </ScrollView>
@@ -137,7 +151,7 @@ export default function ExerciseGuideSheet({
               className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
             >
               <Text className="text-center text-lg font-bold text-white">
-                Got it
+                {t.execute.guide.gotIt}
               </Text>
             </Pressable>
           </View>

@@ -16,10 +16,11 @@ import { formatVolume, formatWeight } from "@/utils/units";
 import { loadExerciseHistory } from "@/lib/exerciseHistory";
 import {
   BeatenRecord,
-  RECORD_LABELS,
+  recordLabel,
   beatenRecords,
   recordSetIndexes,
 } from "@/utils/personalRecords";
+import { useI18n } from "@/i18n";
 
 type DetailSet = {
   id: string;
@@ -60,6 +61,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
 }
 
 export default function SessionDetailScreen() {
+  const { t } = useI18n();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const { unitSystem } = usePreferences();
@@ -166,10 +168,11 @@ export default function SessionDetailScreen() {
     return (
       <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
         {header}
-        <Text className="text-2xl font-bold text-white">Workout not found</Text>
+        <Text className="text-2xl font-bold text-white">
+          {t.progress.session.notFound}
+        </Text>
         <Text className="mt-2 text-base text-neutral-400">
-          It may have been deleted, or your connection dropped. Go back and try
-          again.
+          {t.progress.session.notFoundHint}
         </Text>
       </View>
     );
@@ -210,18 +213,21 @@ export default function SessionDetailScreen() {
 
         <View className="mt-6 flex-row gap-3">
           <StatTile
-            label="Duration"
+            label={t.progress.session.duration}
             value={formatTime(detail.durationSeconds)}
           />
-          <StatTile label="Sets" value={String(allSets.length)} />
           <StatTile
-            label="Volume"
+            label={t.progress.session.sets}
+            value={String(allSets.length)}
+          />
+          <StatTile
+            label={t.progress.session.volume}
             value={formatVolume(totalVolume, unitSystem)}
           />
         </View>
 
         <Text className="mt-8 mb-3 text-lg font-bold text-white">
-          Exercises
+          {t.progress.session.exercises}
         </Text>
 
         {detail.exercises.map((exercise) => (
@@ -241,8 +247,11 @@ export default function SessionDetailScreen() {
                 }
               >
                 {exercise.sets.length > 0 ?
-                  `${exercise.sets.length}/${exercise.targetSets} sets`
-                : "Skipped"}
+                  t.progress.session.setsDone(
+                    exercise.sets.length,
+                    exercise.targetSets,
+                  )
+                : t.progress.session.skipped}
               </Text>
             </View>
 
@@ -254,10 +263,12 @@ export default function SessionDetailScreen() {
                     className="rounded-full bg-amber-500/15 px-3 py-1"
                   >
                     <Text className="text-xs font-bold text-amber-400">
-                      🏆 {RECORD_LABELS[record.kind]} PR,{" "}
-                      {record.kind === "volume" ?
-                        formatVolume(record.current, unitSystem)
-                      : formatWeight(record.current, unitSystem)}
+                      {t.progress.session.recordBadge(
+                        recordLabel(record.kind),
+                        record.kind === "volume" ?
+                          formatVolume(record.current, unitSystem)
+                        : formatWeight(record.current, unitSystem),
+                      )}
                     </Text>
                   </View>
                 ))}
@@ -270,9 +281,11 @@ export default function SessionDetailScreen() {
                 className="mt-2 flex-row items-center justify-between"
               >
                 <Text className="text-sm text-neutral-500">
-                  Set {set.setNumber}
+                  {t.progress.session.set(set.setNumber)}
                   {exercise.recordSets.has(index) && (
-                    <Text className="font-bold text-amber-400"> · PR</Text>
+                    <Text className="font-bold text-amber-400">
+                      {t.progress.session.pr}
+                    </Text>
                   )}
                 </Text>
                 <Text
@@ -292,26 +305,33 @@ export default function SessionDetailScreen() {
           className="mt-6 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
         >
           <Text className="text-center text-base font-bold text-red-500">
-            Delete workout
+            {t.progress.session.delete}
           </Text>
         </Pressable>
       </ScrollView>
 
       <ConfirmDialog
         visible={deleteDialogVisible}
-        title={deleteFailed ? "Couldn't delete workout" : "Delete workout?"}
+        title={
+          deleteFailed ?
+            t.progress.session.deleteFailedTitle
+          : t.progress.session.deleteTitle
+        }
         message={
           deleteFailed ?
-            "Check your internet connection and try again."
-          : `This removes ${detail.workoutName} from ${formatSessionDate(detail.startedAt)} and all its sets from your history. This can't be undone.`
+            t.common.connectionError
+          : t.progress.session.deleteMessage(
+              detail.workoutName,
+              formatSessionDate(detail.startedAt),
+            )
         }
         confirmLabel={
-          deleting ? "Deleting..."
+          deleting ? t.common.deleting
           : deleteFailed ?
-            "Try again"
-          : "Delete"
+            t.common.tryAgain
+          : t.common.delete
         }
-        cancelLabel="Cancel"
+        cancelLabel={t.common.cancel}
         destructive
         onConfirm={deleteSession}
         onCancel={() => {

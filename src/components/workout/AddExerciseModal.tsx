@@ -8,6 +8,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { ExerciseAdd } from "@/types/exerciseAdd";
 import AddExerciseSearch, { ExerciseOptionRow } from "./AddExerciseSearch";
 import AddedExercises, { ExerciseField } from "./AddedExercises";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
   visible1: boolean;
@@ -27,6 +28,7 @@ export default function AddExerciseModal({
   exercisesAdded,
   setExercisesAdded,
 }: AddExerciseModalProps) {
+  const { t } = useI18n();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -107,9 +109,11 @@ export default function AddExerciseModal({
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View className="flex-1 bg-[#0A0A0A] pt-20">
           <View className="mb-6 px-5">
-            <Text className="text-3xl font-bold text-white">Add Exercises</Text>
+            <Text className="text-3xl font-bold text-white">
+              {t.workout.builder.addExercises}
+            </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Search and add exercises to your workout
+              {t.workout.builder.addSubtitle}
             </Text>
           </View>
 
@@ -137,16 +141,16 @@ export default function AddExerciseModal({
             {!searching && recommendedByMuscle.length > 0 && (
               <View className="mt-4 px-5">
                 <Text className="mb-1 text-lg font-bold text-white">
-                  Recommended
+                  {t.workout.builder.recommended}
                 </Text>
                 <Text className="mb-4 text-sm text-neutral-400">
-                  For the muscle groups you picked
+                  {t.workout.builder.recommendedHint}
                 </Text>
 
                 {recommendedByMuscle.map(({ muscle, options }) => (
                   <View key={muscle} className="mb-2">
                     <Text className="mb-2 text-sm font-semibold text-green-500">
-                      {muscle}
+                      {muscleLabel(muscle)}
                     </Text>
                     {options.map((exercise) => (
                       <ExerciseOptionRow
@@ -170,8 +174,8 @@ export default function AddExerciseModal({
                 >
                   <Text className="text-center text-lg font-bold text-white">
                     {exercisesAdded.length <= 1 ?
-                      "Add Exercise"
-                    : "Add Exercises"}
+                      t.workout.builder.addExercise
+                    : t.workout.builder.addExercises}
                   </Text>
                 </Pressable>
               )}
@@ -181,7 +185,7 @@ export default function AddExerciseModal({
                 className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  Cancel
+                  {t.common.cancel}
                 </Text>
               </Pressable>
             </View>

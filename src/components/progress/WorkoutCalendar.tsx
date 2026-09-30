@@ -1,5 +1,6 @@
 import { View, Text, Pressable } from "react-native";
 import { useState } from "react";
+import { useI18n } from "@/i18n";
 
 type CalendarSession = {
   id: string;
@@ -13,21 +14,6 @@ type WorkoutCalendarProps = {
 
 const MAX_CELL_SIZE = 36;
 
-const weekdayLabels = ["M", "T", "W", "T", "F", "S", "S"];
-const monthNames = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 const dayKey = (date: Date) =>
   `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -36,6 +22,12 @@ export default function WorkoutCalendar({
   sessions,
   onDayPress,
 }: WorkoutCalendarProps) {
+  const { t } = useI18n();
+  // A grade começa na segunda-feira
+  const weekdayLabels = [
+    ...t.dates.weekdaysNarrow.slice(1),
+    t.dates.weekdaysNarrow[0],
+  ];
   const today = new Date();
   const [monthOffset, setMonthOffset] = useState(0);
   const [gridWidth, setGridWidth] = useState(0);
@@ -79,11 +71,10 @@ export default function WorkoutCalendar({
 
         <View className="items-center">
           <Text className="text-base font-bold text-white">
-            {monthNames[month]} {year}
+            {t.dates.months[month]} {year}
           </Text>
           <Text className="mt-0.5 text-xs text-neutral-500">
-            {workoutsThisMonth}{" "}
-            {workoutsThisMonth === 1 ? "workout" : "workouts"}
+            {t.common.workouts(workoutsThisMonth)}
           </Text>
         </View>
 

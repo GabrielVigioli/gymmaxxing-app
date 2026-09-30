@@ -1,0 +1,277 @@
+const en = {
+  defaultName: "Workout",
+  notFound: "Workout not found",
+  loading: "Getting your workout ready",
+  loadingHint: "Loading your exercises and targets",
+  pending: {
+    title: "Workout in progress",
+    message: (name: string | undefined) =>
+      `You haven't finished ${name ?? "your last workout"}. Starting a new one will discard its sets.`,
+    startNew: "Start new",
+    resume: (name: string | undefined) => (name ? `Resume ${name}` : "Resume"),
+  },
+  notification: {
+    nextSet: (name: string, set: number) => `Next: ${name}, set ${set}`,
+    nextSetGeneric: "Time for your next set.",
+  },
+  rpeHints: {
+    6: "Easy, 4+ reps left",
+    7: "Solid, about 3 reps left",
+    8: "Hard, about 2 reps left",
+    9: "Very hard, 1 rep left",
+    10: "Max effort, nothing left",
+  } as Record<number, string>,
+  header: {
+    setsProgress: (done: number, planned: number) => `${done} of ${planned} sets`,
+    finish: "Finish",
+    exerciseOf: (index: number, total: number) => `Exercise ${index} of ${total}`,
+    allExercises: "All exercises",
+    howTo: "How to do it",
+  },
+  target: (muscle: string, sets: number, reps: number) =>
+    `${muscle}, target ${sets} sets of ${reps}`,
+  targetAt: (weight: string) => ` at ${weight}`,
+  targetRest: (rest: string) => `, rest ${rest}`,
+  setChip: (number: number) => `Set ${number}`,
+  repsChip: (reps: number) => `${reps} reps`,
+  newPr: "New PR!",
+  rest: {
+    title: "Rest",
+    skip: "Skip",
+    next: (name: string) => `Next: ${name}`,
+    lastSetDone: "Last set done",
+    nextSet: (set: number, weight: string, reps: number) =>
+      `Next: set ${set} · ${weight} × ${reps}`,
+  },
+  use: "Use",
+  allSetsDone: "All sets done, tap + to add one",
+  setOf: (set: number, total: number) => `Set ${set} of ${total}`,
+  lastTime: (weight: string, reps: number) => `Last time: ${weight} × ${reps}`,
+  firstTime: "First time doing this exercise",
+  weight: "Weight",
+  reps: "Reps",
+  effort: "Effort (RPE)",
+  completedSets: "Completed sets",
+  undoLast: "Undo last",
+  upNext: "Up next",
+  finishWorkout: "Finish workout",
+  nextExercise: "Next exercise",
+  completeSet: (weight: string | null, reps: number) =>
+    weight ? `Complete set · ${weight} × ${reps}` : `Complete set · ${reps} reps`,
+  skipExercise: "Skip exercise",
+  discard: {
+    title: "Discard workout?",
+    message: "Your sets from this workout won't be saved.",
+    confirm: "Discard",
+    cancel: "Keep going",
+  },
+  guide: {
+    targets: "Targets",
+    alsoWorks: (muscles: string) => `, also works ${muscles}`,
+    helps: "Helps",
+    main: "Main",
+    videoSoon: "Video coming soon",
+    setup: "Setup",
+    movement: "Movement",
+    mistakes: "Common mistakes",
+    comingSoon: "Step-by-step instructions for this exercise are coming soon.",
+    gotIt: "Got it",
+  },
+  list: {
+    title: "Exercises",
+    hint: "Machine taken? Hold and drag to change the order, or tap to jump.",
+    now: "Now, ",
+  },
+  finishSheet: {
+    doneTitle: "Nice work! Ready to finish?",
+    earlyTitle: "Finish early?",
+    doneText: "Every planned set is done. Save it to your history.",
+    earlyText: (sets: number) =>
+      `${sets} ${sets === 1 ? "set" : "sets"} left in this workout. Only the sets you did will be saved.`,
+    time: "Time",
+    sets: "Sets",
+    volume: "Volume",
+    saveFailed:
+      "Couldn't save your workout. Check your connection and try again. Your sets are still here.",
+    notYet: "Not yet",
+    keepTraining: "Keep training",
+  },
+  summary: {
+    complete: (name: string) => `${name} complete`,
+    allDone: "Every set done. That's how progress is built.",
+    showedUp: "You showed up and put in the work.",
+    lifted: (unit: string) => `${unit} lifted`,
+    comparison: (count: number, thing: "elephant" | "car" | "piano") => {
+      const names = {
+        elephant: ["elephant", "elephants"],
+        car: ["car", "cars"],
+        piano: ["grand piano", "grand pianos"],
+      }[thing];
+      return `That's like lifting ${count} ${count === 1 ? names[0] : names[1]}.`;
+    },
+    vsLastTime: (value: string) => `${value} vs last time`,
+    firstTime: (name: string) =>
+      `Your first ${name}. This is your baseline to beat.`,
+    duration: "Duration",
+    sets: "Sets",
+    exercises: "Exercises",
+    comparedTo: (name: string) => `Compared to your last ${name}`,
+    volume: "Volume",
+    time: "Time",
+    same: "Same",
+    minutes: (minutes: number, faster: boolean) =>
+      `${minutes} min ${faster ? "faster" : "longer"}`,
+    newPrs: (count: number) => (count === 1 ? "New PR!" : `${count} new PRs!`),
+    workoutThisWeek: (n: number) => {
+      const lastTwo = n % 100;
+      const suffix =
+        lastTwo >= 11 && lastTwo <= 13 ? "th"
+        : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ??
+          "th";
+      return `${n}${suffix} workout this week`;
+    },
+    startStreak: "Train again next week to start a streak.",
+    streak: (weeks: number) => `${weeks}-week streak. Keep it going!`,
+    bestSet: "Best set",
+    musclesWorked: "Muscles worked",
+  },
+};
+
+const pt: typeof en = {
+  defaultName: "Treino",
+  notFound: "Treino não encontrado",
+  loading: "Preparando seu treino",
+  loadingHint: "Carregando seus exercícios e metas",
+  pending: {
+    title: "Treino em andamento",
+    message: (name: string | undefined) =>
+      `Você não terminou ${name ?? "seu último treino"}. Começar um novo vai descartar as séries dele.`,
+    startNew: "Começar novo",
+    resume: (name: string | undefined) =>
+      name ? `Continuar ${name}` : "Continuar",
+  },
+  notification: {
+    nextSet: (name: string, set: number) => `Próximo: ${name}, série ${set}`,
+    nextSetGeneric: "Hora da próxima série.",
+  },
+  rpeHints: {
+    6: "Fácil, sobram 4+ reps",
+    7: "Firme, sobram umas 3 reps",
+    8: "Pesado, sobram umas 2 reps",
+    9: "Muito pesado, sobra 1 rep",
+    10: "Esforço máximo, não sobra nada",
+  },
+  header: {
+    setsProgress: (done: number, planned: number) =>
+      `${done} de ${planned} séries`,
+    finish: "Concluir",
+    exerciseOf: (index: number, total: number) =>
+      `Exercício ${index} de ${total}`,
+    allExercises: "Todos os exercícios",
+    howTo: "Como fazer",
+  },
+  target: (muscle: string, sets: number, reps: number) =>
+    `${muscle}, meta de ${sets} séries de ${reps}`,
+  targetAt: (weight: string) => ` com ${weight}`,
+  targetRest: (rest: string) => `, descanso ${rest}`,
+  setChip: (number: number) => `Série ${number}`,
+  repsChip: (reps: number) => `${reps} reps`,
+  newPr: "Novo PR!",
+  rest: {
+    title: "Descanso",
+    skip: "Pular",
+    next: (name: string) => `Próximo: ${name}`,
+    lastSetDone: "Última série feita",
+    nextSet: (set: number, weight: string, reps: number) =>
+      `Próxima: série ${set} · ${weight} × ${reps}`,
+  },
+  use: "Usar",
+  allSetsDone: "Todas as séries feitas, toque em + para adicionar",
+  setOf: (set: number, total: number) => `Série ${set} de ${total}`,
+  lastTime: (weight: string, reps: number) =>
+    `Última vez: ${weight} × ${reps}`,
+  firstTime: "Primeira vez fazendo este exercício",
+  weight: "Carga",
+  reps: "Reps",
+  effort: "Esforço (RPE)",
+  completedSets: "Séries feitas",
+  undoLast: "Desfazer última",
+  upNext: "A seguir",
+  finishWorkout: "Concluir treino",
+  nextExercise: "Próximo exercício",
+  completeSet: (weight: string | null, reps: number) =>
+    weight ? `Concluir série · ${weight} × ${reps}` : `Concluir série · ${reps} reps`,
+  skipExercise: "Pular exercício",
+  discard: {
+    title: "Descartar treino?",
+    message: "As séries deste treino não serão salvas.",
+    confirm: "Descartar",
+    cancel: "Continuar treinando",
+  },
+  guide: {
+    targets: "Trabalha",
+    alsoWorks: (muscles: string) => `, também trabalha ${muscles}`,
+    helps: "Ajuda",
+    main: "Principal",
+    videoSoon: "Vídeo em breve",
+    setup: "Preparação",
+    movement: "Movimento",
+    mistakes: "Erros comuns",
+    comingSoon: "O passo a passo deste exercício chega em breve.",
+    gotIt: "Entendi",
+  },
+  list: {
+    title: "Exercícios",
+    hint: "Aparelho ocupado? Segure e arraste para mudar a ordem, ou toque para pular.",
+    now: "Agora, ",
+  },
+  finishSheet: {
+    doneTitle: "Mandou bem! Pronto para concluir?",
+    earlyTitle: "Concluir antes?",
+    doneText: "Todas as séries planejadas foram feitas. Salve no seu histórico.",
+    earlyText: (sets: number) =>
+      `${sets === 1 ? "Falta 1 série" : `Faltam ${sets} séries`} neste treino. Só as séries que você fez serão salvas.`,
+    time: "Tempo",
+    sets: "Séries",
+    volume: "Volume",
+    saveFailed:
+      "Não foi possível salvar seu treino. Confira sua conexão e tente de novo. Suas séries continuam aqui.",
+    notYet: "Ainda não",
+    keepTraining: "Continuar treinando",
+  },
+  summary: {
+    complete: (name: string) => `${name} concluído`,
+    allDone: "Todas as séries feitas. É assim que se evolui.",
+    showedUp: "Você apareceu e fez o trabalho.",
+    lifted: (unit: string) => `${unit} levantados`,
+    comparison: (count: number, thing: "elephant" | "car" | "piano") => {
+      const names = {
+        elephant: ["elefante", "elefantes"],
+        car: ["carro", "carros"],
+        piano: ["piano de cauda", "pianos de cauda"],
+      }[thing];
+      return `É como levantar ${count} ${count === 1 ? names[0] : names[1]}.`;
+    },
+    vsLastTime: (value: string) => `${value} vs última vez`,
+    firstTime: (name: string) =>
+      `Seu primeiro ${name}. Esta é a sua base para superar.`,
+    duration: "Duração",
+    sets: "Séries",
+    exercises: "Exercícios",
+    comparedTo: (name: string) => `Comparado ao seu último ${name}`,
+    volume: "Volume",
+    time: "Tempo",
+    same: "Igual",
+    minutes: (minutes: number, faster: boolean) =>
+      `${minutes} min ${faster ? "mais rápido" : "mais longo"}`,
+    newPrs: (count: number) => (count === 1 ? "Novo PR!" : `${count} novos PRs!`),
+    workoutThisWeek: (n: number) => `${n}º treino da semana`,
+    startStreak: "Treine de novo na próxima semana para começar uma sequência.",
+    streak: (weeks: number) =>
+      `${weeks} semanas seguidas. Continue assim!`,
+    bestSet: "Melhor série",
+    musclesWorked: "Músculos trabalhados",
+  },
+};
+
+export default { en, pt };

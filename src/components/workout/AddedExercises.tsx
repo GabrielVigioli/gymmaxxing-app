@@ -16,6 +16,7 @@ import {
   UnitSystem,
   weightUnit,
 } from "@/utils/units";
+import { muscleLabel, useI18n } from "@/i18n";
 
 export type ExerciseField =
   "targetSets" | "targetReps" | "targetWeight" | "restSeconds";
@@ -33,6 +34,7 @@ export default function AddedExercises({
   onChange,
   onReorder,
 }: AddedExercisesProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
   const panGesture = useReorderPanGesture();
 
@@ -40,7 +42,7 @@ export default function AddedExercises({
     <View className="px-5">
       {exercises.length > 1 && (
         <Text className="mb-2 text-xs text-neutral-500">
-          Hold ≡ and drag to change the order.
+          {t.workout.builder.reorderHint}
         </Text>
       )}
       <NestedReorderableList
@@ -86,6 +88,7 @@ function AddedExerciseRow({
   onDelete: () => void;
   onChange: (field: ExerciseField, value?: number) => void;
 }) {
+  const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);
   // O texto fica local para "22." não virar "22" enquanto a pessoa digita
   const [weightText, setWeightText] = useState(
@@ -109,7 +112,7 @@ function AddedExerciseRow({
             {exercise.name}
           </Text>
           <Text className="mt-1 text-sm text-neutral-500">
-            {exercise.muscleGroup}
+            {muscleLabel(exercise.muscleGroup)}
           </Text>
         </View>
 
@@ -124,7 +127,7 @@ function AddedExerciseRow({
       <View className="mt-4 flex-row gap-3">
         <View className="flex-1">
           <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
-            Sets
+            {t.workout.builder.sets}
           </Text>
           <TextInput
             placeholder="3"
@@ -139,7 +142,7 @@ function AddedExerciseRow({
 
         <View className="flex-1">
           <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
-            Reps
+            {t.workout.builder.reps}
           </Text>
           <TextInput
             placeholder="12"
@@ -154,7 +157,7 @@ function AddedExerciseRow({
 
         <View className="flex-1">
           <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
-            Weight ({weightUnit(unitSystem)})
+            {t.workout.builder.weight(weightUnit(unitSystem))}
           </Text>
           <TextInput
             placeholder="0"

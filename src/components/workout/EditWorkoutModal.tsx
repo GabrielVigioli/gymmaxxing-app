@@ -9,6 +9,7 @@ import StepIndicator from "./StepIndicator";
 import { supabase } from "@/lib/supabase";
 import { fetchWorkout } from "@/lib/workouts";
 import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+import { useI18n } from "@/i18n";
 
 type EditWorkoutModalProps = {
   visible: boolean;
@@ -25,6 +26,7 @@ export default function EditWorkoutModal({
   setWorkouts,
   setLoading,
 }: EditWorkoutModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState<string>(workout.name);
   const [visible1, setVisible1] = useState(false);
   const [steps, setSteps] = useState(0);
@@ -121,9 +123,11 @@ export default function EditWorkoutModal({
       <View className="flex-1 bg-[#0A0A0A] pt-20">
         <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
           <View>
-            <Text className="text-3xl font-bold text-white">Edit Workout</Text>
+            <Text className="text-3xl font-bold text-white">
+              {t.workout.builder.editTitle}
+            </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Update your routine
+              {t.workout.builder.editSubtitle}
             </Text>
           </View>
 
@@ -165,7 +169,7 @@ export default function EditWorkoutModal({
             selectedMuscles={selectedMuscles}
             exercisesAdded={exercisesAdded}
             createWorkout={handleEditWorkout}
-            buttonText="Save Workout"
+            buttonText={t.workout.builder.save}
           />
         )}
       </View>

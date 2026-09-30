@@ -12,8 +12,11 @@ import { router } from "expo-router";
 import { authRedirectUrl } from "@/lib/auth";
 import { getPostLoginRoute } from "@/lib/profile";
 import GoogleButton, { OrDivider } from "@/components/auth/GoogleButton";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useI18n } from "@/i18n";
 
 export default function Register() {
+  const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -55,7 +58,14 @@ export default function Register() {
     if (error) {
       setLoading(false);
       console.log("Erro no cadastro:", error.message);
-      setErrorMessage(error.message);
+      setErrorMessage(
+        error.code === "weak_password" ? t.auth.register.weakPassword
+        : error.code === "email_address_invalid" ?
+          t.auth.register.invalidEmail
+        : error.code === "over_email_send_rate_limit" ?
+          t.auth.register.tooManyEmails
+        : t.auth.register.failed,
+      );
       return;
     }
 
@@ -85,13 +95,14 @@ export default function Register() {
         keyboardShouldPersistTaps="handled"
       >
         <View className="flex-1 justify-center px-6 py-12">
+          <LanguageToggle />
           <View className="mb-10">
             <Text className="text-4xl font-bold text-white">
-              Create account
+              {t.auth.register.title}
             </Text>
 
             <Text className="mt-2 text-base text-[#A1A1AA]">
-              Create your account to start tracking your workouts.
+              {t.auth.register.subtitle}
             </Text>
           </View>
 
@@ -99,21 +110,23 @@ export default function Register() {
           <OrDivider />
 
           <View>
-            <Text className="mb-2 text-sm font-semibold text-white">Name</Text>
+            <Text className="mb-2 text-sm font-semibold text-white">
+              {t.auth.register.name}
+            </Text>
 
             <TextInput
-              placeholder="Your name"
+              placeholder={t.auth.register.namePlaceholder}
               placeholderTextColor="#71717A"
               className="rounded-2xl bg-[#202020] px-4 py-4 text-white"
               onChangeText={(name) => setName(name)}
             />
 
             <Text className="mb-2 mt-5 text-sm font-semibold text-white">
-              Email
+              {t.auth.email}
             </Text>
 
             <TextInput
-              placeholder="you@example.com"
+              placeholder={t.auth.emailPlaceholder}
               placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -122,7 +135,7 @@ export default function Register() {
             />
 
             <Text className="mb-2 mt-5 text-sm font-semibold text-white">
-              Password
+              {t.auth.password}
             </Text>
 
             <TextInput
@@ -134,11 +147,11 @@ export default function Register() {
             />
 
             <Text className="mb-2 mt-5 text-sm font-semibold text-white">
-              Confirm password
+              {t.auth.register.confirmPassword}
             </Text>
             {differentPass && (
               <Text className=" text-center pt-5 text-sm mb-2 font-semibold text-red-600">
-                Passwords don't match
+                {t.auth.register.passwordsDontMatch}
               </Text>
             )}
 
@@ -157,11 +170,10 @@ export default function Register() {
           {accountExists && (
             <View className="mt-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
               <Text className="text-center text-sm font-semibold text-white">
-                This email already has an account.
+                {t.auth.register.accountExists}
               </Text>
               <Text className="mt-1 text-center text-sm text-neutral-400">
-                Log in with your password, or use Continue with Google if you
-                signed up with it.
+                {t.auth.register.accountExistsHint}
               </Text>
               <Pressable
                 onPress={() =>
@@ -173,7 +185,7 @@ export default function Register() {
                 className="mt-3 py-1 active:opacity-70"
               >
                 <Text className="text-center text-sm font-bold text-green-500">
-                  Go to login
+                  {t.auth.register.goToLogin}
                 </Text>
               </Pressable>
             </View>
@@ -198,19 +210,21 @@ export default function Register() {
           >
             {loading && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-base font-bold text-white">
-              {loading ? "Creating account..." : "Create Account"}
+              {loading ? t.auth.register.submitting : t.auth.register.submit}
             </Text>
           </Pressable>
 
           <View className="mt-6 flex-row justify-center">
-            <Text className="text-[#A1A1AA]">Already have an account? </Text>
+            <Text className="text-[#A1A1AA]">{t.auth.register.haveAccount} </Text>
 
             <Pressable
               onPress={() => {
                 router.replace("/Login");
               }}
             >
-              <Text className="font-bold text-green-500">Login</Text>
+              <Text className="font-bold text-green-500">
+                {t.auth.register.login}
+              </Text>
             </Pressable>
           </View>
         </View>

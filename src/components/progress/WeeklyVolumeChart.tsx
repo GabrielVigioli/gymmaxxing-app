@@ -7,6 +7,7 @@ import {
   trimLeadingEmptyWeeks,
 } from "@/utils/progressStats";
 import { formatVolume, UnitSystem } from "@/utils/units";
+import { tr, useI18n } from "@/i18n";
 
 type WeeklyVolumeChartProps = {
   // A janela toda (ex.: 8 semanas); as vazias antes do primeiro treino somem
@@ -21,30 +22,20 @@ const BAR_COLOR = "#14532d";
 const EMPTY_COLOR = "#262626";
 const LABEL_WIDTH = 80;
 
-const months = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
 const formatWeek = (weekStart: number) => {
   const date = new Date(weekStart);
-  return `${date.getDate()} ${months[date.getMonth()]}`;
+  const { dates, progress } = tr();
+  return progress.weeklyVolume.dayMonth(
+    date.getDate(),
+    dates.monthsShort[date.getMonth()],
+  );
 };
 
 export default function WeeklyVolumeChart({
   weeks: allWeeks,
   unitSystem,
 }: WeeklyVolumeChartProps) {
+  const { t } = useI18n();
   // As barras mantêm a largura da janela toda e crescem da esquerda,
   // então a primeira semana registrada fica no começo, não no fim
   const slots = allWeeks.length;
@@ -80,7 +71,9 @@ export default function WeeklyVolumeChart({
 
   return (
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-      <Text className="text-lg font-bold text-white">Weekly volume</Text>
+      <Text className="text-lg font-bold text-white">
+        {t.progress.weeklyVolume.title}
+      </Text>
 
       <View className="mt-3 flex-row items-end justify-between">
         <View className="flex-1 pr-3">
@@ -92,9 +85,9 @@ export default function WeeklyVolumeChart({
           </Text>
           <Text className="mt-1 text-sm text-neutral-500">
             {isCurrentWeek ?
-              "This week"
-            : `Week of ${formatWeek(active.weekStart)}`}
-            , {active.workouts} {active.workouts === 1 ? "workout" : "workouts"}
+              t.progress.weeklyVolume.thisWeek
+            : t.progress.weeklyVolume.weekOf(formatWeek(active.weekStart))}
+            , {t.common.workouts(active.workouts)}
           </Text>
         </View>
 
@@ -103,7 +96,9 @@ export default function WeeklyVolumeChart({
             <Text className="text-sm font-semibold text-neutral-300">
               {formatVolume(before.volume, unitSystem)}
             </Text>
-            <Text className="mt-1 text-xs text-neutral-500">last week</Text>
+            <Text className="mt-1 text-xs text-neutral-500">
+              {t.progress.weeklyVolume.lastWeek}
+            </Text>
           </View>
         : change !== null ?
           <View className="items-end">
@@ -118,7 +113,7 @@ export default function WeeklyVolumeChart({
               {Math.abs(change)}%
             </Text>
             <Text className="mt-1 text-xs text-neutral-500">
-              vs week before
+              {t.progress.weeklyVolume.vsWeekBefore}
             </Text>
           </View>
         : null}
@@ -188,7 +183,7 @@ export default function WeeklyVolumeChart({
               textAlign: currentLabelAlign,
             }}
           >
-            This week
+            {t.progress.weeklyVolume.thisWeek}
           </Text>
         )}
       </View>

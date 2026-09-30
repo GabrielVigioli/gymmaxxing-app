@@ -1,5 +1,6 @@
 import { Workout } from "@/types/workout";
 import { Modal, View, Text, Pressable } from "react-native";
+import { useI18n } from "@/i18n";
 
 type YouSureModalProps = {
   visible: boolean;
@@ -16,6 +17,7 @@ export default function YouSureModal({
   workout,
   deleting,
 }: YouSureModalProps) {
+  const { t } = useI18n();
   return (
     <Modal visible={visible} animationType="fade" transparent>
       <Pressable
@@ -26,13 +28,15 @@ export default function YouSureModal({
           onPress={() => {}}
           className="w-full rounded-3xl bg-[#151515] p-6"
         >
-          <Text className="text-2xl font-bold text-white">Delete workout?</Text>
+          <Text className="text-2xl font-bold text-white">
+            {t.workout.deleteDialog.title}
+          </Text>
 
           <Text className="mt-3 text-base text-neutral-400">
-            Are you sure you want to delete "{workout.name}"?
-            {workout.exercises.length > 0 &&
-              ` Its ${workout.exercises.length} exercise${workout.exercises.length === 1 ? "" : "s"} will be deleted too.`}{" "}
-            This action cannot be undone.
+            {t.workout.deleteDialog.message(
+              workout.name,
+              workout.exercises.length,
+            )}
           </Text>
 
           <View className="mt-6 flex-row gap-3">
@@ -41,7 +45,9 @@ export default function YouSureModal({
               disabled={deleting}
               className="flex-1 rounded-xl bg-neutral-800 py-3 active:opacity-80"
             >
-              <Text className="text-center font-bold text-white">Cancel</Text>
+              <Text className="text-center font-bold text-white">
+                {t.common.cancel}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -54,7 +60,7 @@ export default function YouSureModal({
               }
             >
               <Text className="text-center font-bold text-white">
-                {deleting ? "Deleting..." : "Delete"}
+                {deleting ? t.common.deleting : t.common.delete}
               </Text>
             </Pressable>
           </View>

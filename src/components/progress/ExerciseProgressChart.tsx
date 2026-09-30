@@ -2,6 +2,7 @@ import { View, Text, Pressable } from "react-native";
 import { useState } from "react";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { formatSessionDate } from "@/utils/formatSessionDate";
+import { useI18n } from "@/i18n";
 
 export type ChartPoint = {
   sessionId: string;
@@ -46,9 +47,10 @@ export default function ExerciseProgressChart({
   onOpenSession,
   highlightBest = true,
   formatDate = formatSessionDate,
-  countLabel = "sessions",
-  singlePointHint = "Do this exercise again to see your trend.",
+  countLabel,
+  singlePointHint,
 }: ExerciseProgressChartProps) {
+  const { t } = useI18n();
   const [width, setWidth] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -114,9 +116,9 @@ export default function ExerciseProgressChart({
           >
             <Text className="text-sm text-neutral-500">
               {formatDate(active.date)}
-              {showBest && activeIndex === bestIndex ? " · Best" : ""}
+              {showBest && activeIndex === bestIndex ? t.progress.chart.best : ""}
               {onOpenSession && (
-                <Text className="text-neutral-400"> · View ›</Text>
+                <Text className="text-neutral-400">{t.progress.chart.view}</Text>
               )}
             </Text>
           </Pressable>
@@ -134,7 +136,9 @@ export default function ExerciseProgressChart({
               {change >= 0 ? "+" : "−"}
               {formatValue(Math.abs(change), unit)}
             </Text>
-            <Text className="mt-1 text-xs text-neutral-500">since first</Text>
+            <Text className="mt-1 text-xs text-neutral-500">
+              {t.progress.chart.sinceFirst}
+            </Text>
           </View>
         )}
       </View>
@@ -227,19 +231,22 @@ export default function ExerciseProgressChart({
                 style={{ backgroundColor: BEST_COLOR }}
               />
               <Text className="text-xs text-neutral-500">
-                Best {formatValue(best.value, unit)}
+                {t.progress.chart.bestValue(formatValue(best.value, unit))}
               </Text>
             </View>
           )}
           <Text className="text-xs text-neutral-500">
-            {points.length} {countLabel} · tap a point
+            {t.progress.chart.tapPoint(
+              points.length,
+              countLabel ?? t.progress.chart.sessions,
+            )}
           </Text>
         </View>
       )}
 
       {points.length === 1 && (
         <Text className="mt-3 text-center text-sm text-neutral-500">
-          {singlePointHint}
+          {singlePointHint ?? t.progress.chart.againForTrend}
         </Text>
       )}
     </View>
