@@ -2,18 +2,14 @@ import { Modal, View, Text, Pressable, ScrollView } from "react-native";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import { getMuscleInvolvement, toIntensityLevels } from "@/utils/muscleWork";
 
-export type ExerciseGuide = {
-  setup: string[];
-  movement: string[];
-  mistakes: string[];
-};
+import { ExerciseGuide } from "@/types/exerciseGuide";
 
 type ExerciseGuideSheetProps = {
   visible: boolean;
   onClose: () => void;
   name: string;
   muscleGroup: string;
-  guide: ExerciseGuide;
+  guide: ExerciseGuide | null;
 };
 
 function GuideSection({
@@ -119,9 +115,20 @@ export default function ExerciseGuideSheet({
               </Text>
             </View>
 
-            <GuideSection title="Setup" items={guide.setup} numbered />
-            <GuideSection title="Movement" items={guide.movement} numbered />
-            <GuideSection title="Common mistakes" items={guide.mistakes} />
+            {guide ?
+              <>
+                <GuideSection title="Setup" items={guide.setup} numbered />
+                <GuideSection
+                  title="Movement"
+                  items={guide.movement}
+                  numbered
+                />
+                <GuideSection title="Common mistakes" items={guide.mistakes} />
+              </>
+            : <Text className="mt-6 text-sm text-neutral-500">
+                Step-by-step instructions for this exercise are coming soon.
+              </Text>
+            }
           </ScrollView>
 
           <View className="border-t border-neutral-800 px-5 pb-10 pt-4">

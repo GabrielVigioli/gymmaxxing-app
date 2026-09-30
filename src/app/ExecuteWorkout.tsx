@@ -28,9 +28,8 @@ import {
 import SetStepper from "@/components/execute/SetStepper";
 import RestTimer from "@/components/execute/RestTimer";
 import { supabase } from "@/lib/supabase";
-import ExerciseGuideSheet, {
-  ExerciseGuide,
-} from "@/components/execute/ExerciseGuideSheet";
+import ExerciseGuideSheet from "@/components/execute/ExerciseGuideSheet";
+import { getExerciseGuide } from "@/data/exerciseGuides";
 import { Workout } from "@/types/workout";
 import { formatTime } from "@/utils/formatTime";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
@@ -40,6 +39,7 @@ import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
 import { DEFAULT_REST_SECONDS } from "@/utils/calculateEstimatedTime";
+import { SuggestionKind, suggestProgression } from "@/utils/progression";
 import {
   WorkoutContext,
   emptyWorkoutContext,
@@ -48,28 +48,17 @@ import {
 import { computeWeekStats } from "@/utils/weekStats";
 import { usePreferences } from "@/lib/preferences";
 import {
+  UnitSystem,
   formatWeight,
   toDisplayWeight,
   weightStep,
   weightUnit,
 } from "@/utils/units";
 
-const mockGuide: ExerciseGuide = {
-  setup: [
-    "Lie on the bench with your eyes right under the bar.",
-    "Grip the bar a little wider than shoulder width.",
-    "Pull your shoulder blades back and down, feet flat on the floor.",
-  ],
-  movement: [
-    "Unrack the bar and hold it over your shoulders with arms straight.",
-    "Lower it with control to the middle of your chest.",
-    "Press back up until your arms are straight, without bouncing.",
-  ],
-  mistakes: [
-    "Flaring the elbows straight out to the sides. Keep them around 45°.",
-    "Lifting your hips off the bench to push more weight.",
-    "Bouncing the bar off your chest.",
-  ],
+const suggestionLabels: Record<SuggestionKind, string> = {
+  increase: "Go heavier today",
+  repeat: "Repeat the weight",
+  reps: "Build reps first",
 };
 
 const REST_STEP_SECONDS = 15;
@@ -85,9 +74,20 @@ const rpeHints: Record<number, string> = {
 const getStartingValues = (
   exercise: ExerciseSession,
   history: ExerciseHistory,
+  unitSystem: UnitSystem,
 ) => {
   const lastSetToday = exercise.sets[exercise.sets.length - 1];
   const lastTimeFirstSet = history.lastTime[exercise.name]?.sets[0];
+  const suggestion = suggestProgression(
+    history.lastTime[exercise.name]?.sets,
+    exercise.targetReps,
+    unitSystem,
+  );
+
+  // Primeira série do exercício hoje: começa pela carga sugerida
+  if (!lastSetToday && suggestion) {
+    return { weight: suggestion.weight, reps: suggestion.reps };
+  }
 
   return {
     weight:
@@ -208,7 +208,7 @@ export default function ExecuteWorkoutScreen() {
     setHistory(loadedHistory);
 
     if (exercises[0]) {
-      const start = getStartingValues(exercises[0], loadedHistory);
+      const start = getStartingValues(exercises[0], loadedHistory, unitSystem);
       setWeight(start.weight);
       setReps(start.reps);
     }
@@ -369,7 +369,7 @@ export default function ExecuteWorkoutScreen() {
     const target = session.exercises[index];
     if (!target || index === currentExerciseIndex) return;
 
-    const start = getStartingValues(target, history);
+    const start = getStartingValues(target, history, unitSystem);
 
     setCurrentExerciseIndex(index);
     setWeight(start.weight);
@@ -466,6 +466,15 @@ export default function ExecuteWorkoutScreen() {
     );
 
   const lastTimeForExercise = history.lastTime[exercise.name];
+  const suggestion = suggestProgression(
+    lastTimeForExercise?.sets,
+    exercise.targetReps,
+    unitSystem,
+  );
+  const usingSuggestion =
+    suggestion !== null &&
+    Math.abs(weight - suggestion.weight) < 0.01 &&
+    reps === suggestion.reps;
   const lastTimeSet =
     lastTimeForExercise?.sets.find(
       (set) => set.setNumber === currentSetNumber,
@@ -643,6 +652,41 @@ export default function ExecuteWorkoutScreen() {
           />
         )}
 
+        {/* Só antes da primeira série: depois disso a decisão já foi tomada */}
+        {suggestion && exercise.sets.length === 0 && (
+          <View className="mb-4 rounded-2xl border border-green-500/30 bg-green-500/10 p-4">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-xs font-semibold uppercase tracking-wider text-green-400">
+                  {suggestionLabels[suggestion.kind]}
+                </Text>
+                <Text
+                  className="mt-1 text-lg font-bold text-white"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {suggestion.weight > 0 ?
+                    `${formatWeight(suggestion.weight, unitSystem)} × ${suggestion.reps}`
+                  : `${suggestion.reps} reps`}
+                </Text>
+              </View>
+              {!usingSuggestion && (
+                <Pressable
+                  onPress={() => {
+                    setWeight(suggestion.weight);
+                    setReps(suggestion.reps);
+                  }}
+                  className="rounded-full bg-green-500 px-4 py-2 active:opacity-80"
+                >
+                  <Text className="text-sm font-bold text-white">Use</Text>
+                </Pressable>
+              )}
+            </View>
+            <Text className="mt-2 text-sm leading-5 text-neutral-300">
+              {suggestion.reason}
+            </Text>
+          </View>
+        )}
+
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <Text className="text-lg font-bold text-white">
             {currentSetNumber > exercise.targetSets ?
@@ -784,7 +828,7 @@ export default function ExecuteWorkoutScreen() {
         onClose={() => setGuideVisible(false)}
         name={exercise.name}
         muscleGroup={exercise.muscleGroup}
-        guide={mockGuide}
+        guide={getExerciseGuide(exercise.name)}
       />
 
       <FinishWorkoutSheet

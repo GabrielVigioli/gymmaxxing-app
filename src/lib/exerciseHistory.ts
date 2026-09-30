@@ -4,6 +4,7 @@ export type PastSet = {
   setNumber: number;
   weight: number;
   reps: number;
+  rpe: number;
 };
 
 export type ExerciseHistory = {
@@ -21,7 +22,7 @@ export async function loadExerciseHistory(
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps))",
+      "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe))",
     )
     .in("session_exercises.name", exerciseNames)
     .order("started_at", { ascending: false });
@@ -44,6 +45,7 @@ export async function loadExerciseHistory(
           setNumber: set.set_number,
           weight: set.weight,
           reps: set.reps,
+          rpe: set.rpe,
         }));
 
       if (!lastTime[exercise.name]) {
