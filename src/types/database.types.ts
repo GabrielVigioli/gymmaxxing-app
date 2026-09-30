@@ -266,6 +266,17 @@ export type Database = {
     }
     Functions: {
       delete_account: { Args: never; Returns: undefined }
+      save_workout_session: {
+        Args: {
+          p_exercises: Json
+          p_finished_at: string
+          p_session_id: string
+          p_started_at: string
+          p_workout_id: string | null
+          p_workout_name: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

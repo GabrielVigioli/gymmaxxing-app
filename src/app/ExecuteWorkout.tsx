@@ -38,6 +38,7 @@ import WorkoutSummary from "@/components/execute/WorkoutSummary";
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { createUuid, isUuid } from "@/utils/uuid";
 import {
   UNKNOWN_REST_SECONDS,
   formatRest,
@@ -219,7 +220,7 @@ export default function ExecuteWorkoutScreen() {
     }
 
     setSession({
-      id: String(Date.now()),
+      id: createUuid(),
       workoutId,
       startedAt: new Date().toISOString(),
       exercises,
@@ -437,9 +438,13 @@ export default function ExecuteWorkoutScreen() {
 
     const finishedSession = {
       ...session,
+      // Treinos em andamento de antes desta versão não têm UUID
+      id: isUuid(session.id) ? session.id : createUuid(),
       finishedAt: new Date().toISOString(),
     };
 
+    // Guarda o id antes de enviar: se falhar, tentar de novo usa o mesmo
+    setSession({ ...session, id: finishedSession.id });
     setSaving(true);
     setSaveFailed(false);
 
