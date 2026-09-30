@@ -15,6 +15,7 @@ import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
+import { formatRest, getRestSeconds } from "@/utils/restTime";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import {
   effectiveSets,
@@ -244,6 +245,7 @@ function DetailExerciseRow({
             {exercise.targetWeight ?
               ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
             : ""}
+            {` • ${formatRest(getRestSeconds(exercise))} rest`}
           </Text>
         </View>
       </Pressable>

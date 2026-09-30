@@ -17,6 +17,7 @@ const toWorkout = (row: WorkoutRow): Workout => {
       targetSets: exercise.target_sets,
       targetReps: exercise.target_reps,
       targetWeight: exercise.target_weight ?? undefined,
+      restSeconds: exercise.rest_seconds ?? undefined,
     }),
   );
 

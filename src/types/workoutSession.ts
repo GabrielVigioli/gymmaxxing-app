@@ -15,6 +15,8 @@ export type ExerciseSession = {
   targetSets: number;
   targetReps: number;
   targetWeight?: number;
+  // Descanso escolhido no treino; treinos salvos antes não têm
+  restSeconds?: number;
   sets: SetLog[];           // séries já completadas nessa sessão
 };
 

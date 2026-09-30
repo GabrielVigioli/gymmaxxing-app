@@ -74,6 +74,7 @@ export default function EditWorkoutModal({
               target_sets: exercise.targetSets,
               target_reps: exercise.targetReps,
               target_weight: exercise.targetWeight ?? null,
+              rest_seconds: exercise.restSeconds ?? null,
               position: index,
             })
             .eq("id", exercise.id)
@@ -85,6 +86,7 @@ export default function EditWorkoutModal({
             target_sets: exercise.targetSets,
             target_reps: exercise.targetReps,
             target_weight: exercise.targetWeight ?? null,
+            rest_seconds: exercise.restSeconds ?? null,
           }),
       ),
     ]);

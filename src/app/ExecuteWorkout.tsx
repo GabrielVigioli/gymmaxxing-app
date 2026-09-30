@@ -38,7 +38,11 @@ import WorkoutSummary from "@/components/execute/WorkoutSummary";
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
-import { DEFAULT_REST_SECONDS } from "@/utils/calculateEstimatedTime";
+import {
+  UNKNOWN_REST_SECONDS,
+  formatRest,
+  getRestSeconds,
+} from "@/utils/restTime";
 import { SuggestionKind, suggestProgression } from "@/utils/progression";
 import {
   WorkoutContext,
@@ -126,7 +130,7 @@ export default function ExecuteWorkoutScreen() {
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
-  const [restTotal, setRestTotal] = useState(DEFAULT_REST_SECONDS);
+  const [restTotal, setRestTotal] = useState(UNKNOWN_REST_SECONDS);
   const [finishDialogVisible, setFinishDialogVisible] = useState(false);
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -198,6 +202,7 @@ export default function ExecuteWorkoutScreen() {
         targetReps: exercise.target_reps,
         targetSets: exercise.target_sets,
         targetWeight: exercise.target_weight ?? undefined,
+        restSeconds: exercise.rest_seconds ?? undefined,
         sets: [],
       };
     });
@@ -415,7 +420,7 @@ export default function ExecuteWorkoutScreen() {
     const isWorkoutDone = isLastSet && !nextExercise;
 
     if (!isWorkoutDone) {
-      startRest(DEFAULT_REST_SECONDS);
+      startRest(getRestSeconds(exercise));
     }
 
     if (isLastSet) {
@@ -596,6 +601,7 @@ export default function ExecuteWorkoutScreen() {
           {exercise.targetWeight ?
             ` at ${formatWeight(exercise.targetWeight, unitSystem)}`
           : ""}
+          , rest {formatRest(getRestSeconds(exercise))}
         </Text>
 
         <View className="mt-5 mb-5 flex-row gap-2">

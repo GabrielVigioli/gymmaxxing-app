@@ -1,7 +1,6 @@
 import { WorkoutExercise } from "@/types/workoutExercise";
+import { getRestSeconds } from "@/utils/restTime";
 
-// O mesmo descanso que o cronômetro usa durante o treino
-export const DEFAULT_REST_SECONDS = 90;
 const SECONDS_PER_REP = 3;
 // Pegar a carga, ajustar o aparelho e respirar antes de cada série
 const SET_SETUP_SECONDS = 15;
@@ -9,15 +8,13 @@ const SET_SETUP_SECONDS = 15;
 const EXERCISE_CHANGE_SECONDS = 30;
 
 export function calculateEstimateTime(
-  exercises: Pick<WorkoutExercise, "targetSets" | "targetReps">[],
+  exercises: Pick<
+    WorkoutExercise,
+    "name" | "targetSets" | "targetReps" | "restSeconds"
+  >[],
 ) {
   const planned = exercises.filter((exercise) => exercise.targetSets > 0);
-  const totalSets = planned.reduce(
-    (acc, exercise) => acc + exercise.targetSets,
-    0,
-  );
-
-  if (totalSets === 0) return 0;
+  if (planned.length === 0) return 0;
 
   const workSeconds = planned.reduce(
     (acc, exercise) =>
@@ -27,8 +24,13 @@ export function calculateEstimateTime(
           SET_SETUP_SECONDS),
     0,
   );
-  // Descansa depois de toda série, menos a última do treino
-  const restSeconds = (totalSets - 1) * DEFAULT_REST_SECONDS;
+  // Descansa depois de toda série (o descanso de cada exercício), menos a
+  // última do treino
+  const restSeconds =
+    planned.reduce(
+      (acc, exercise) => acc + exercise.targetSets * getRestSeconds(exercise),
+      0,
+    ) - getRestSeconds(planned[planned.length - 1]);
   const changeSeconds = (planned.length - 1) * EXERCISE_CHANGE_SECONDS;
 
   return Math.ceil((workSeconds + restSeconds + changeSeconds) / 60);

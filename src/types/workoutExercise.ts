@@ -5,4 +5,6 @@ export type WorkoutExercise = {
   targetSets: number;
   targetReps: number;
   targetWeight?: number;
+  // Descanso escolhido; sem valor usa o padrão do exercício
+  restSeconds?: number;
 };

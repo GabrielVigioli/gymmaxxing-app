@@ -75,6 +75,7 @@ export default function CreateWorkoutModal({
       target_sets: exercise.targetSets,
       target_reps: exercise.targetReps,
       target_weight: exercise.targetWeight ?? null,
+      rest_seconds: exercise.restSeconds ?? null,
     }));
 
     const { error: exerciseError } = await supabase

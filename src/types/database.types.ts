@@ -152,6 +152,7 @@ export type Database = {
           muscle_group: string
           name: string
           position: number
+          rest_seconds: number | null
           target_reps: number
           target_sets: number
           target_weight: number | null
@@ -163,6 +164,7 @@ export type Database = {
           muscle_group: string
           name: string
           position?: number
+          rest_seconds?: number | null
           target_reps: number
           target_sets: number
           target_weight?: number | null
@@ -174,6 +176,7 @@ export type Database = {
           muscle_group?: string
           name?: string
           position?: number
+          rest_seconds?: number | null
           target_reps?: number
           target_sets?: number
           target_weight?: number | null
