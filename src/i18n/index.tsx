@@ -13,25 +13,16 @@ import { exerciseNamesPt } from "@/data/exerciseNamesPt";
 export type Language = "en" | "pt-BR";
 
 export const LANGUAGES: { value: Language; label: string; flag: string }[] = [
-  { value: "pt-BR", label: "Português (Brasil)", flag: "🇧🇷" },
   { value: "en", label: "English", flag: "🇺🇸" },
+  { value: "pt-BR", label: "Português (Brasil)", flag: "🇧🇷" },
 ];
 
 const dictionaries: Record<Language, Dictionary> = { en, "pt-BR": ptBR };
 
 const STORAGE_KEY = "app-language";
 
-// Idioma do celular na primeira abertura; depois vale a escolha do usuário
-const deviceLanguage = (): Language => {
-  try {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    return locale.toLowerCase().startsWith("pt") ? "pt-BR" : "en";
-  } catch {
-    return "en";
-  }
-};
-
-let currentLanguage: Language = deviceLanguage();
+// Inglês por padrão; depois vale a escolha do usuário
+let currentLanguage: Language = "en";
 
 // Para código fora de componentes (utils, notificações). Componentes usam
 // useI18n, que re-renderiza quando o idioma muda
