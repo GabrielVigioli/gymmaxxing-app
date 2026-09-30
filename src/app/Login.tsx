@@ -6,32 +6,41 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getPostLoginRoute } from "@/lib/profile";
+import GoogleButton, { OrDivider } from "@/components/auth/GoogleButton";
 
 export default function Login() {
-  const [email, setEmail] = useState("");
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [notConfirmed, setNotConfirmed] = useState(false);
 
   async function signInWithEmail(email: string, password: string) {
     if (loading) return;
 
     setLoading(true);
     setErrorMessage(null);
+    setNotConfirmed(false);
 
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
     if (error) {
       setLoading(false);
       console.log("Erro no login:", error.message);
-      setErrorMessage("Wrong email or password. Check them and try again.");
+      if (error.code === "email_not_confirmed") {
+        setNotConfirmed(true);
+        setErrorMessage("Confirm your email before logging in.");
+      } else {
+        setErrorMessage("Wrong email or password. Check them and try again.");
+      }
       return;
     }
 
@@ -53,9 +62,13 @@ export default function Login() {
               Login to continue tracking your workouts.
             </Text>
           </View>
+          <GoogleButton disabled={loading} onError={setErrorMessage} />
+          <OrDivider />
+
           <View>
             <Text className="mb-2 text-sm font-semibold text-white">Email</Text>
             <TextInput
+              value={email}
               placeholder="you@example.com"
               placeholderTextColor="#71717A"
               keyboardType="email-address"
@@ -78,6 +91,21 @@ export default function Login() {
             <Text className="mt-5 text-center text-sm font-semibold text-red-500">
               {errorMessage}
             </Text>
+          )}
+          {notConfirmed && (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/CheckEmail",
+                  params: { email: email.trim() },
+                })
+              }
+              className="mt-2 py-2 active:opacity-70"
+            >
+              <Text className="text-center text-sm font-bold text-green-500">
+                Resend confirmation email
+              </Text>
+            </Pressable>
           )}
 
           <Pressable

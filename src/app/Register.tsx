@@ -4,12 +4,14 @@ import {
   TextInput,
   Pressable,
   ScrollView,
-  Alert,
   ActivityIndicator,
 } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useState } from "react";
 import { router } from "expo-router";
+import { authRedirectUrl } from "@/lib/auth";
+import { getPostLoginRoute } from "@/lib/profile";
+import GoogleButton, { OrDivider } from "@/components/auth/GoogleButton";
 
 export default function Register() {
   const [password, setPassword] = useState("");
@@ -35,33 +37,36 @@ export default function Register() {
     setLoading(true);
     setErrorMessage(null);
 
-    const { error } = await supabase.auth.signUp({
-      email,
+    const trimmedEmail = email.trim();
+    const { data, error } = await supabase.auth.signUp({
+      email: trimmedEmail,
       password,
       options: {
         data: {
           name: name,
         },
+        // O link do email abre o app e já entra na conta
+        emailRedirectTo: authRedirectUrl,
       },
     });
 
-    setLoading(false);
-
     if (error) {
+      setLoading(false);
       console.log("Erro no cadastro:", error.message);
       setErrorMessage(error.message);
       return;
     }
-    Alert.alert(
-      "Account created!",
-      "Check your email to confirm your account before logging in.",
-      [
-        {
-          text: "OK",
-          onPress: () => router.replace("/Login"),
-        },
-      ],
-    );
+
+    // Com a confirmação de email desligada a conta já vem logada
+    if (data.session) {
+      const route = await getPostLoginRoute();
+      setLoading(false);
+      router.replace(route);
+      return;
+    }
+
+    setLoading(false);
+    router.replace({ pathname: "/CheckEmail", params: { email: trimmedEmail } });
   }
   return (
     <View className="flex-1 bg-background">
@@ -79,6 +84,9 @@ export default function Register() {
               Create your account to start tracking your workouts.
             </Text>
           </View>
+
+          <GoogleButton disabled={loading} onError={setErrorMessage} />
+          <OrDivider />
 
           <View>
             <Text className="mb-2 text-sm font-semibold text-white">Name</Text>
