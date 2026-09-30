@@ -58,8 +58,10 @@ export default function Login() {
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="flex-1 justify-center px-6 py-12">
+        <View className="flex-row justify-end px-6 pt-14">
           <LanguageToggle />
+        </View>
+        <View className="flex-1 justify-center px-6 pb-12 pt-6">
           <View className="mb-10">
             <Text className="text-4xl font-bold text-white">
               {t.auth.login.title}
