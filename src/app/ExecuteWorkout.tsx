@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Vibration } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
 import {
+  ActiveWorkout,
   clearActiveWorkout,
   loadActiveWorkout,
   saveActiveWorkout,
@@ -128,8 +129,19 @@ export default function ExecuteWorkoutScreen() {
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [name, setName] = useState<string>();
+  const [pendingActive, setPendingActive] = useState<ActiveWorkout | null>(
+    null,
+  );
 
-  const getWorkout = async () => {
+  const getWorkout = async (skipActiveCheck = false) => {
+    if (resume !== "1" && !skipActiveCheck) {
+      const active = await loadActiveWorkout();
+      if (active) {
+        setPendingActive(active);
+        return;
+      }
+    }
+
     if (resume === "1") {
       const saved = await loadActiveWorkout();
 
@@ -272,6 +284,29 @@ export default function ExecuteWorkoutScreen() {
             Loading your exercises and targets
           </Text>
         </View>
+
+        <ConfirmDialog
+          visible={pendingActive !== null}
+          title="Workout in progress"
+          message={`You haven't finished ${pendingActive?.workoutName ?? "your last workout"}. Starting a new one will discard its sets.`}
+          confirmLabel="Start new"
+          cancelLabel={`Resume ${pendingActive?.workoutName ?? ""}`.trim()}
+          destructive
+          onConfirm={async () => {
+            await clearActiveWorkout();
+            setPendingActive(null);
+            getWorkout(true);
+          }}
+          onCancel={() => {
+            if (!pendingActive) return;
+            const active = pendingActive;
+            setPendingActive(null);
+            router.replace({
+              pathname: "/ExecuteWorkout",
+              params: { workoutId: active.session.workoutId, resume: "1" },
+            });
+          }}
+        />
       </View>
     );
   }
