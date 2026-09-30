@@ -6,6 +6,7 @@ import {
   useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
+import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import {
@@ -31,15 +32,17 @@ export default function AddedExercises({
   onReorder,
 }: AddedExercisesProps) {
   const { unitSystem } = usePreferences();
+  const panGesture = useReorderPanGesture();
 
   return (
     <View className="px-5">
       {exercises.length > 1 && (
         <Text className="mb-2 text-xs text-neutral-500">
-          Drag ≡ to change the order.
+          Hold ≡ and drag to change the order.
         </Text>
       )}
       <NestedReorderableList
+        panGesture={panGesture}
         // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
         scrollEnabled={false}
         data={exercises}
@@ -89,7 +92,12 @@ function AddedExerciseRow({
   return (
     <View className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
       <View className="flex-row items-center justify-between">
-        <Pressable onPressIn={drag} hitSlop={8} className="-ml-1 mr-2 py-1">
+        <Pressable
+          onLongPress={drag}
+          delayLongPress={DRAG_DELAY_MS}
+          hitSlop={8}
+          className="-ml-1 mr-2 py-1"
+        >
           <Ionicons name="reorder-three" size={22} color="#737373" />
         </Pressable>
 

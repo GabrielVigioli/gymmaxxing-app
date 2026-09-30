@@ -8,8 +8,9 @@ export type SessionMuscleWork = {
 
 const HOUR_MS = 60 * 60 * 1000;
 const REFERENCE_SETS = 8;
-// Um pouco de trabalho indireto não deve deixar o músculo um dia inteiro cansado
-const MIN_VOLUME_FACTOR = 0.25;
+// Séries num mesmo treino que deixam o músculo totalmente cansado logo depois;
+// menos que isso cansa proporcionalmente (1 série indireta de abs quase não pesa)
+const FULL_FATIGUE_SETS = 6;
 
 const largeMuscles = [
   "Chest",
@@ -45,13 +46,12 @@ export const computeRecovery = (
   setsBySession.forEach(({ startedAt, muscleGroup, sets }) => {
     if (sets <= 0) return;
 
-    const volumeFactor = Math.min(
-      1.5,
-      Math.max(MIN_VOLUME_FACTOR, sets / REFERENCE_SETS),
-    );
+    const volumeFactor = Math.min(1.5, Math.max(0.5, sets / REFERENCE_SETS));
     const hoursNeeded = getBaseRecoveryHours(muscleGroup) * volumeFactor;
     const hoursSince = (now - new Date(startedAt).getTime()) / HOUR_MS;
-    const remaining = Math.max(0, (hoursNeeded - hoursSince) / hoursNeeded);
+    const initialFatigue = Math.min(1, sets / FULL_FATIGUE_SETS);
+    const remaining =
+      initialFatigue * Math.max(0, (hoursNeeded - hoursSince) / hoursNeeded);
 
     fatigue[muscleGroup] = Math.max(fatigue[muscleGroup] ?? 0, remaining);
   });

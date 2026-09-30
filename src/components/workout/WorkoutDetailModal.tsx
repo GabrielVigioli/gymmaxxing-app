@@ -7,6 +7,7 @@ import {
   useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
+import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
 import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -37,6 +38,7 @@ export default function WorkoutDetailModal({
   workout,
 }: WorkoutDetailModalProps) {
   const { unitSystem } = usePreferences();
+  const panGesture = useReorderPanGesture();
 
   const muscleSets = Object.entries(
     sumMuscleSets(
@@ -108,7 +110,7 @@ export default function WorkoutDetailModal({
               </Text>
               {workout.exercises.length > 1 && (
                 <Text className="text-xs text-neutral-500">
-                  Drag to reorder
+                  Hold and drag to reorder
                 </Text>
               )}
             </View>
@@ -121,6 +123,7 @@ export default function WorkoutDetailModal({
                 </Text>
               </View>
             : <NestedReorderableList
+                panGesture={panGesture}
                 // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
                 scrollEnabled={false}
                 data={workout.exercises}
@@ -212,12 +215,12 @@ function DetailExerciseRow({
   return (
     <Pressable
       onLongPress={drag}
-      delayLongPress={200}
+      delayLongPress={DRAG_DELAY_MS}
       className="mb-3 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] py-4 pl-2 pr-4"
     >
-      <Pressable onPressIn={drag} hitSlop={8} className="px-2 py-1">
+      <View className="px-2 py-1">
         <Ionicons name="reorder-three" size={22} color="#737373" />
-      </Pressable>
+      </View>
 
       <View className="flex-1">
         <View className="flex-row items-center">

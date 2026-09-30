@@ -10,6 +10,7 @@ import {
   useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
+import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
 import {
   fetchWorkouts,
   saveExerciseOrder,
@@ -37,6 +38,7 @@ export default function WorkoutScreen() {
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
+  const panGesture = useReorderPanGesture();
   const loadWorkouts = async () => {
     const {
       data: { user },
@@ -227,6 +229,7 @@ export default function WorkoutScreen() {
             </Text>
 
             <NestedReorderableList
+              panGesture={panGesture}
               // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
               scrollEnabled={false}
               data={workouts}
@@ -286,16 +289,12 @@ function WorkoutListCard({
         className="active:opacity-80"
         onPress={onOpen}
         onLongPress={drag}
-        delayLongPress={250}
+        delayLongPress={DRAG_DELAY_MS}
       >
         <View className="flex-row items-start justify-between">
-          <Pressable
-            onPressIn={drag}
-            hitSlop={8}
-            className="-ml-1 mr-2 mt-0.5 py-1"
-          >
+          <View className="-ml-1 mr-2 mt-0.5 py-1">
             <Ionicons name="reorder-three" size={24} color="#737373" />
-          </Pressable>
+          </View>
 
           <View className="flex-1 pr-4">
             <Text className="text-xl font-bold text-white">{workout.name}</Text>

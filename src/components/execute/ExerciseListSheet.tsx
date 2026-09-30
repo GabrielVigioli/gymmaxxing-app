@@ -5,6 +5,7 @@ import ReorderableList, {
   useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
+import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
 
 type ExerciseListSheetProps = {
@@ -24,6 +25,7 @@ export default function ExerciseListSheet({
   onReorder,
   onClose,
 }: ExerciseListSheetProps) {
+  const panGesture = useReorderPanGesture();
   return (
     <Modal visible={visible} animationType="slide" transparent>
       {/* Dentro de um Modal no Android os gestos precisam de um root próprio */}
@@ -39,11 +41,13 @@ export default function ExerciseListSheet({
             <View className="px-5 pb-3 pt-4">
               <Text className="text-2xl font-bold text-white">Exercises</Text>
               <Text className="mt-1 text-sm text-neutral-400">
-                Machine taken? Drag to change the order, or tap to jump.
+                Machine taken? Hold and drag to change the order, or tap to
+                jump.
               </Text>
             </View>
 
             <ReorderableList
+              panGesture={panGesture}
               data={exercises}
               keyExtractor={(exercise) => exercise.id}
               onReorder={({ from, to }) =>
@@ -97,16 +101,16 @@ function ExerciseListRow({
     <Pressable
       onPress={onPress}
       onLongPress={drag}
-      delayLongPress={200}
+      delayLongPress={DRAG_DELAY_MS}
       className={
         isCurrent ?
           "mb-2 flex-row items-center rounded-2xl border border-green-500/60 bg-green-500/10 py-3 pl-2 pr-4"
         : "mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4"
       }
     >
-      <Pressable onPressIn={drag} hitSlop={8} className="px-2 py-1">
+      <View className="px-2 py-1">
         <Ionicons name="reorder-three" size={22} color="#737373" />
-      </Pressable>
+      </View>
 
       <View className="flex-1 pr-3">
         <Text
