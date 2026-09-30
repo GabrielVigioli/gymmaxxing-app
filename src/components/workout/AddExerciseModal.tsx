@@ -6,6 +6,7 @@ import { Keyboard } from "react-native";
 type AddExerciseModalProps = {
   visible1: boolean;
   onClose: () => void;
+  selectedMuscles: string[];
   exercisesAdded: WorkoutExercise[];
   setExercisesAdded: React.Dispatch<React.SetStateAction<WorkoutExercise[]>>;
 };
@@ -18,12 +19,16 @@ export type WorkoutExercise = {
   targetWeight?: number;
 };
 import { ExerciseAdd } from "@/types/exerciseAdd";
-import AddExerciseSearch from "./AddExerciseSearch";
+import AddExerciseSearch, { ExerciseOptionRow } from "./AddExerciseSearch";
+
+const DEFAULT_SETS = 3;
+const DEFAULT_REPS = 10;
 import AddedExercises from "./AddedExercises";
 
 export default function AddExerciseModal({
   visible1,
   onClose,
+  selectedMuscles,
   exercisesAdded,
   setExercisesAdded,
 }: AddExerciseModalProps) {
@@ -62,8 +67,8 @@ export default function AddExerciseModal({
       ...prev,
       {
         ...exercise,
-        targetSets: 0,
-        targetReps: 0,
+        targetSets: DEFAULT_SETS,
+        targetReps: DEFAULT_REPS,
       },
     ]);
 
@@ -92,13 +97,28 @@ export default function AddExerciseModal({
   };
 
   const searching = search.trim().length > 0;
+
+  const recommendedByMuscle = selectedMuscles
+    .map((muscle) => ({
+      muscle,
+      options: exercises.filter(
+        (exercise) =>
+          exercise.muscleGroup === muscle &&
+          !exercisesAdded.some((added) => added.id === exercise.id),
+      ),
+    }))
+    .filter((group) => group.options.length > 0);
   return (
-    <Modal visible={visible1} animationType="fade" transparent>
-      <View className="flex bg-background flex-1 justify-center mt-20 p-4">
-        <Text className="text-3xl mb-12 font-bold text-white">
-          Add Exercises
-        </Text>
-        <ScrollView className="flex-1">
+    <Modal visible={visible1} animationType="slide">
+      <View className="flex-1 bg-[#0A0A0A] pt-20">
+        <View className="mb-6 px-5">
+          <Text className="text-3xl font-bold text-white">Add Exercises</Text>
+          <Text className="mt-1 text-sm text-neutral-400">
+            Search and add exercises to your workout
+          </Text>
+        </View>
+
+        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
           <AddExerciseSearch
             search={search}
             results={results}
@@ -113,36 +133,57 @@ export default function AddExerciseModal({
               onChange={handleChange}
             />
           )}
-        </ScrollView>
-        {!keyboardVisible && (
-          <View className="mt-auto mb-12">
-            <View className="flex flex-row justify-evenly">
-              {exercisesAdded.length > 0 && (
-                <Pressable
-                  onPress={onClose}
-                  className="rounded-xl bg-green-500 px-8 py-4 "
-                >
-                  <Text className="text-center text-xl font-bold text-white">
-                    {exercisesAdded.length <= 1 ?
-                      "Add Exercise"
-                    : "Add Exercises"}
-                  </Text>
-                </Pressable>
-              )}
 
+          {!searching && recommendedByMuscle.length > 0 && (
+            <View className="mt-4 px-5">
+              <Text className="mb-1 text-lg font-bold text-white">
+                Recommended
+              </Text>
+              <Text className="mb-4 text-sm text-neutral-400">
+                For the muscle groups you picked
+              </Text>
+
+              {recommendedByMuscle.map(({ muscle, options }) => (
+                <View key={muscle} className="mb-2">
+                  <Text className="mb-2 text-sm font-semibold text-green-500">
+                    {muscle}
+                  </Text>
+                  {options.map((exercise) => (
+                    <ExerciseOptionRow
+                      key={exercise.id}
+                      exercise={exercise}
+                      onSelect={addExercise}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+
+        {!keyboardVisible && (
+          <View className="gap-3 px-5 pb-10 pt-4">
+            {exercisesAdded.length > 0 && (
               <Pressable
                 onPress={onClose}
-                className={
-                  exercisesAdded.length > 0 ?
-                    "rounded-xl bg-red-600 px-5 py-4"
-                  : "rounded-xl bg-red-600 px-20 py-4 "
-                }
+                className="rounded-2xl bg-green-500 py-4 active:opacity-80"
               >
-                <Text className="text-center text-xl font-bold text-white">
-                  Cancel
+                <Text className="text-center text-lg font-bold text-white">
+                  {exercisesAdded.length <= 1 ?
+                    "Add Exercise"
+                  : "Add Exercises"}
                 </Text>
               </Pressable>
-            </View>
+            )}
+
+            <Pressable
+              onPress={onClose}
+              className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
+            >
+              <Text className="text-center text-lg font-bold text-white">
+                Cancel
+              </Text>
+            </Pressable>
           </View>
         )}
       </View>

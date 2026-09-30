@@ -3,9 +3,15 @@ import { Workout } from "@/types/workout";
 
 type WorkoutCardProps = {
   workout: Workout;
+  lastDoneLabel: string;
+  onStart: () => void;
 };
 
-export default function WorkoutCard({ workout }: WorkoutCardProps) {
+export default function WorkoutCard({
+  workout,
+  lastDoneLabel,
+  onStart,
+}: WorkoutCardProps) {
   return (
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
       <View className="flex-row items-start justify-between">
@@ -13,9 +19,9 @@ export default function WorkoutCard({ workout }: WorkoutCardProps) {
           <Text className="text-xl font-bold text-white">{workout.name}</Text>
 
           <Text className="mt-2 text-sm text-neutral-400">
-            {workout.muscleGroups.length > 0
-              ? workout.muscleGroups.join(" • ")
-              : "No muscle groups selected"}
+            {workout.muscleGroups.length > 0 ?
+              workout.muscleGroups.join(" • ")
+            : "No muscle groups selected"}
           </Text>
         </View>
 
@@ -36,18 +42,16 @@ export default function WorkoutCard({ workout }: WorkoutCardProps) {
         </View>
 
         <View>
-          <Text className="text-xs text-neutral-500">ESTIMATED TIME</Text>
+          <Text className="text-xs text-neutral-500">LAST TIME</Text>
 
           <Text className="mt-1 text-base font-semibold text-white">
-            {workout.estimatedTime} min
+            {lastDoneLabel}
           </Text>
         </View>
       </View>
 
       <Pressable
-        onPress={() => {
-          console.log("clicou");
-        }}
+        onPress={onStart}
         className="mt-5 rounded-2xl bg-green-500 py-4 active:opacity-80"
       >
         <Text className="text-center text-lg font-bold text-white">

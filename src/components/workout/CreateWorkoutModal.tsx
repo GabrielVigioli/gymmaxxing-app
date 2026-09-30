@@ -3,6 +3,7 @@ import { useState } from "react";
 import WorkoutBasicInfo from "./WorkoutBasicInfo";
 import WorkoutExercises from "./WorkoutExercises";
 import WorkoutReview from "./WorkoutReview";
+import StepIndicator from "./StepIndicator";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { Workout } from "@/types/workout";
 import { supabase } from "@/lib/supabase";
@@ -100,14 +101,24 @@ export default function CreateWorkoutModal({
     setLoading(false);
     setSteps(0);
   };
-  return (
-    <Modal visible={visible} animationType="fade" transparent>
-      {steps === 0 && (
-        <View className="flex bg-background flex-1 justify-center p-4">
-          <Text className="text-3xl mb-8 font-bold text-white mt-20">
-            Create Workout
-          </Text>
 
+  return (
+    <Modal visible={visible} animationType="slide">
+      <View className="flex-1 bg-[#0A0A0A] pt-20">
+        <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
+          <View>
+            <Text className="text-3xl font-bold text-white">
+              Create Workout
+            </Text>
+            <Text className="mt-1 text-sm text-neutral-400">
+              Build a new routine
+            </Text>
+          </View>
+
+          <StepIndicator steps={3} currentStep={steps} />
+        </View>
+
+        {steps === 0 && (
           <WorkoutBasicInfo
             hide={hide}
             onNext={() => setSteps((prev) => prev + 1)}
@@ -116,14 +127,9 @@ export default function CreateWorkoutModal({
             selectedMuscles={selectedMuscles}
             setSelectedMuscles={setSelectedMuscles}
           />
-        </View>
-      )}
+        )}
 
-      {steps === 1 && (
-        <View className="flex bg-background flex-1 justify-center p-4">
-          <Text className="text-3xl mb-8 font-bold text-white mt-20">
-            Create Workout
-          </Text>
+        {steps === 1 && (
           <WorkoutExercises
             name={name}
             selectedMuscles={selectedMuscles}
@@ -137,10 +143,8 @@ export default function CreateWorkoutModal({
             onOpen={() => setVisible1(true)}
             setName={setName}
           />
-        </View>
-      )}
-      {steps === 2 && (
-        <View className="flex-1">
+        )}
+        {steps === 2 && (
           <WorkoutReview
             hide={hide}
             onBack={() => setSteps((prev) => prev - 1)}
@@ -150,8 +154,8 @@ export default function CreateWorkoutModal({
             createWorkout={handleCreateWorkout}
             buttonText="Create Workout"
           />
-        </View>
-      )}
+        )}
+      </View>
     </Modal>
   );
 }

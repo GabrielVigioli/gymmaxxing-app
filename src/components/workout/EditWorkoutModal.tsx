@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import WorkoutExercises from "./WorkoutExercises";
 import WorkoutReview from "./WorkoutReview";
+import StepIndicator from "./StepIndicator";
 import { supabase } from "@/lib/supabase";
 import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
 
@@ -71,6 +72,7 @@ export default function EditWorkoutModal({
 
     if (updateWorkoutError) {
       console.log("Erro Atualizando Workout", updateWorkoutError);
+      setLoading(false);
       return;
     }
 
@@ -90,6 +92,7 @@ export default function EditWorkoutModal({
 
     if (exerciseError) {
       console.log("erro adicionando novos exercicios ao", workout.id);
+      setLoading(false);
       return;
     }
 
@@ -117,6 +120,7 @@ export default function EditWorkoutModal({
 
     if (deleteExerciseError) {
       console.log("erro ao deletar exercicio", deleteExerciseError);
+      setLoading(false);
       return;
     }
 
@@ -144,6 +148,7 @@ export default function EditWorkoutModal({
     if (hasError) {
       console.log("Erro atualizando exercícios");
       console.log(updateResults.filter((r) => r.error));
+      setLoading(false);
       return;
     }
 
@@ -165,26 +170,29 @@ export default function EditWorkoutModal({
 
   return (
     <Modal visible={visible} animationType="slide">
-      <View className="flex-1 pt-20 bg-[#0A0A0A]">
-        <View className="px-5 pt-6 pb-4">
-          <Text className="text-3xl font-bold text-white">Edit Workout</Text>
+      <View className="flex-1 bg-[#0A0A0A] pt-20">
+        <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
+          <View>
+            <Text className="text-3xl font-bold text-white">
+              Edit Workout
+            </Text>
+            <Text className="mt-1 text-sm text-neutral-400">
+              Update your routine
+            </Text>
+          </View>
 
-          <Text className="mt-1 text-sm text-gray-400">
-            Update your workout
-          </Text>
+          <StepIndicator steps={3} currentStep={steps} />
         </View>
 
         {steps === 0 && (
-          <View className="p-4 flex-1">
-            <WorkoutBasicInfo
-              hide={handleCancel}
-              onNext={() => setSteps(1)}
-              name={name}
-              setName={setName}
-              selectedMuscles={selectedMuscles}
-              setSelectedMuscles={setSelectedMuscles}
-            />
-          </View>
+          <WorkoutBasicInfo
+            hide={handleCancel}
+            onNext={() => setSteps(1)}
+            name={name}
+            setName={setName}
+            selectedMuscles={selectedMuscles}
+            setSelectedMuscles={setSelectedMuscles}
+          />
         )}
 
         {steps === 1 && (

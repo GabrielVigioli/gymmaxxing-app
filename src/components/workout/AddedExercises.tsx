@@ -1,5 +1,11 @@
 import { View, Text, Pressable, TextInput } from "react-native";
 import { ExerciseAdd } from "@/types/exerciseAdd";
+import { usePreferences } from "@/lib/preferences";
+import {
+  fromDisplayWeight,
+  toDisplayWeight,
+  weightUnit,
+} from "@/utils/units";
 export type WorkoutExercise = {
   id: string;
   name: string;
@@ -23,71 +29,96 @@ export default function AddedExercises({
   deleteExercise,
   onChange,
 }: AddedExercisesProps) {
+  const { unitSystem } = usePreferences();
+
   return (
-    <View>
+    <View className="px-5">
       {exercises.map((exercise) => (
         <View
           key={exercise.id}
-          className="mx-4 mb-4 rounded-2xl bg-[#202020] mt-8 py-6 flex"
+          className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
         >
-          <View className=" items-center flex-row justify-between">
-            <Text className="ml-8 text-2xl font-bold text-white">
-              {exercise.name}
-            </Text>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1 pr-3">
+              <Text className="text-base font-bold text-white">
+                {exercise.name}
+              </Text>
+              <Text className="mt-1 text-sm text-neutral-500">
+                {exercise.muscleGroup}
+              </Text>
+            </View>
+
             <Pressable
-              className="rounded-xl"
+              className="h-8 w-8 items-center justify-center rounded-full bg-red-600/10"
               onPress={() => deleteExercise(exercise)}
             >
-              <Text className="text-center mr-8 text-2xl font-bold text-white">
-                🗑️
-              </Text>
+              <Text className="text-base">🗑️</Text>
             </Pressable>
           </View>
-          <Text className="text-left ml-8 mt-2 text-xl font-bold text-white">
-            ● {exercise.muscleGroup}
-          </Text>
-          <View className="flex-row mt-2">
-            <View>
-              <Text className="ml-8 text-xl font-bold text-white">Sets</Text>
+
+          <View className="mt-4 flex-row gap-3">
+            <View className="flex-1">
+              <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
+                Sets
+              </Text>
               <TextInput
                 placeholder="3"
-                placeholderTextColor="#A1A1AA"
+                placeholderTextColor="#71717A"
                 value={exercise.targetSets.toString()}
                 onChangeText={(value) =>
                   onChange(exercise.id, "targetSets", value)
                 }
                 keyboardType="numeric"
-                className="ml-8 mt-2 rounded-xl bg-[#303030] p-3 text-center text-white"
+                className="rounded-xl border border-neutral-800 bg-[#0A0A0A] p-3 text-center text-white"
                 maxLength={3}
               />
             </View>
-            <View>
-              <Text className="ml-8 text-xl font-bold text-white">Reps</Text>
+
+            <View className="flex-1">
+              <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
+                Reps
+              </Text>
               <TextInput
                 placeholder="12"
-                placeholderTextColor="#A1A1AA"
+                placeholderTextColor="#71717A"
                 value={exercise.targetReps.toString()}
                 onChangeText={(value) =>
                   onChange(exercise.id, "targetReps", value)
                 }
                 keyboardType="numeric"
-                className="ml-8 mt-2 rounded-xl bg-[#303030] p-3 text-center text-white"
+                className="rounded-xl border border-neutral-800 bg-[#0A0A0A] p-3 text-center text-white"
                 maxLength={5}
               />
             </View>
-            <View>
-              <Text className="ml-8 text-xl font-bold text-white">
-                Weight (optional)
+
+            <View className="flex-1">
+              <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
+                Weight ({weightUnit(unitSystem)})
               </Text>
               <TextInput
-                placeholder="0 kg"
-                placeholderTextColor="#A1A1AA"
-                value={exercise.targetWeight?.toString() ?? ""}
+                placeholder="0"
+                placeholderTextColor="#71717A"
+                value={
+                  exercise.targetWeight ?
+                    String(toDisplayWeight(exercise.targetWeight, unitSystem))
+                  : ""
+                }
                 onChangeText={(value) =>
-                  onChange(exercise.id, "targetWeight", value)
+                  onChange(
+                    exercise.id,
+                    "targetWeight",
+                    value === "" ? "" : (
+                      String(
+                        fromDisplayWeight(
+                          Number(value.replace(",", ".")),
+                          unitSystem,
+                        ),
+                      )
+                    ),
+                  )
                 }
                 keyboardType="numeric"
-                className="ml-8 mt-2 rounded-xl bg-[#303030] p-3 text-center text-white"
+                className="rounded-xl border border-neutral-800 bg-[#0A0A0A] p-3 text-center text-white"
                 maxLength={10}
               />
             </View>

@@ -1,6 +1,8 @@
 import { View, Pressable, Text, ScrollView } from "react-native";
 
 import { WorkoutExercise } from "@/types/workoutExercise";
+import { usePreferences } from "@/lib/preferences";
+import { formatWeight } from "@/utils/units";
 
 type WorkoutReviewProps = {
   hide: () => void;
@@ -21,34 +23,38 @@ export default function WorkoutReview({
   createWorkout,
   buttonText,
 }: WorkoutReviewProps) {
+  const { unitSystem } = usePreferences();
+
   return (
-    <View className="flex-1 bg-background p-4">
-      <Text className="mt-20 mb-8 text-3xl font-bold text-white">
+    <View className="flex-1 px-5">
+      <Text className="mb-6 text-3xl font-bold text-white">
         Review Workout
       </Text>
 
-      <ScrollView className="flex-1">
-        {/* Workout Card */}
-        <View className="mb-5 rounded-2xl bg-[#202020] p-5">
-          <Text className="mb-2 text-sm font-bold text-[#A1A1AA]">WORKOUT</Text>
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <Text className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">
+            Workout
+          </Text>
 
           <Text className="text-2xl font-bold text-white">{name}</Text>
 
-          <Text className="mt-3 text-base text-[#A1A1AA]">
+          <Text className="mt-3 text-base text-neutral-400">
             {selectedMuscles.length > 0 ?
               selectedMuscles.join(" • ")
             : "No muscle groups added"}
           </Text>
         </View>
 
-        {/* Exercises Card */}
-        <View className="rounded-2xl bg-[#202020] p-5">
+        <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="mb-4 flex-row items-center justify-between">
             <Text className="text-lg font-bold text-white">Exercises</Text>
 
-            <Text className="text-sm font-bold text-[#A1A1AA]">
-              {exercisesAdded.length}
-            </Text>
+            <View className="rounded-full bg-green-500/10 px-3 py-1">
+              <Text className="text-sm font-bold text-green-500">
+                {exercisesAdded.length}
+              </Text>
+            </View>
           </View>
 
           {exercisesAdded.length === 0 ?
@@ -58,10 +64,10 @@ export default function WorkoutReview({
           : exercisesAdded.map((exercise, index) => (
               <View
                 key={exercise.id}
-                className="mb-3 rounded-xl bg-[#303030] p-4"
+                className="mb-3 rounded-2xl border border-neutral-800 bg-[#202020] p-4"
               >
                 <View className="flex-row items-center">
-                  <Text className="mr-3 text-sm font-bold text-[#FF6B00]">
+                  <Text className="mr-3 text-sm font-bold text-green-500">
                     {String(index + 1).padStart(2, "0")}
                   </Text>
 
@@ -70,10 +76,10 @@ export default function WorkoutReview({
                   </Text>
                 </View>
 
-                <Text className="mt-2 ml-8 text-sm text-[#A1A1AA]">
+                <Text className="mt-2 ml-8 text-sm text-neutral-400">
                   {exercise.targetSets} sets × {exercise.targetReps} reps
                   {exercise.targetWeight ?
-                    ` • ${exercise.targetWeight} kg`
+                    ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
                   : ""}
                 </Text>
               </View>
@@ -82,32 +88,38 @@ export default function WorkoutReview({
         </View>
       </ScrollView>
 
-      {/* Buttons */}
-      <View className="mt-4 mb-12 flex-row justify-evenly">
+      <View className="gap-3 pb-10 pt-4">
         <Pressable
-          onPress={onBack}
-          className="rounded-xl bg-orange-500 px-5 py-4"
-        >
-          <Text className="text-center text-xl font-bold text-white">Back</Text>
-        </Pressable>
-
-        <Pressable
-          className="rounded-xl bg-green-500 px-5 py-4"
+          className="rounded-2xl bg-green-500 py-4 active:opacity-80"
           onPress={() => {
             createWorkout();
             hide();
           }}
         >
-          <Text className="text-center text-xl font-bold text-white">
+          <Text className="text-center text-lg font-bold text-white">
             {buttonText}
           </Text>
         </Pressable>
 
-        <Pressable onPress={hide} className="rounded-xl bg-red-600 px-5 py-4">
-          <Text className="text-center text-xl font-bold text-white">
-            Cancel
-          </Text>
-        </Pressable>
+        <View className="flex-row gap-3">
+          <Pressable
+            onPress={onBack}
+            className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
+          >
+            <Text className="text-center text-lg font-bold text-white">
+              Back
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={hide}
+            className="flex-1 rounded-2xl border border-neutral-700 py-4 active:opacity-80"
+          >
+            <Text className="text-center text-lg font-bold text-white">
+              Cancel
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );

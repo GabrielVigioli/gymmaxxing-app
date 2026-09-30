@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useState } from "react";
@@ -16,6 +17,8 @@ export default function Register() {
   const [name, setName] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [differentPass, setDifferentPass] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function signUpNewUser(
     email: string,
@@ -23,11 +26,16 @@ export default function Register() {
     confirmPass: string,
     name: string,
   ) {
+    if (loading) return;
     if (password !== confirmPass) {
       setDifferentPass(true);
       return;
     }
-    const { data, error } = await supabase.auth.signUp({
+
+    setLoading(true);
+    setErrorMessage(null);
+
+    const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -37,8 +45,11 @@ export default function Register() {
       },
     });
 
+    setLoading(false);
+
     if (error) {
-      console.log("error:", error);
+      console.log("Erro no cadastro:", error.message);
+      setErrorMessage(error.message);
       return;
     }
     Alert.alert(
@@ -51,9 +62,6 @@ export default function Register() {
         },
       ],
     );
-    console.log("user:", data.user);
-
-    router.replace("/Login");
   }
   return (
     <View className="flex-1 bg-background">
@@ -128,14 +136,26 @@ export default function Register() {
             />
           </View>
 
+          {errorMessage && (
+            <Text className="mt-5 text-center text-sm font-semibold text-red-500">
+              {errorMessage}
+            </Text>
+          )}
+
           <Pressable
-            className="mt-8 rounded-2xl bg-green-500 py-4 active:opacity-70"
+            className={
+              loading ?
+                "mt-8 flex-row items-center justify-center gap-2 rounded-2xl bg-green-500/60 py-4"
+              : "mt-8 flex-row items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 active:opacity-70"
+            }
+            disabled={loading}
             onPress={() => {
               signUpNewUser(email, password, confirmPassword, name);
             }}
           >
+            {loading && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-base font-bold text-white">
-              Create Account
+              {loading ? "Creating account..." : "Create Account"}
             </Text>
           </Pressable>
 

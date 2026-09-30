@@ -1,0 +1,282 @@
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
+import { useEffect, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { supabase } from "@/lib/supabase";
+import { formatTime } from "@/utils/formatTime";
+import { formatSessionDate } from "@/utils/formatSessionDate";
+import ConfirmDialog from "@/components/execute/ConfirmDialog";
+import { usePreferences } from "@/lib/preferences";
+import { formatVolume, formatWeight } from "@/utils/units";
+
+type DetailSet = {
+  id: string;
+  setNumber: number;
+  weight: number;
+  reps: number;
+  rpe: number;
+};
+
+type DetailExercise = {
+  id: string;
+  name: string;
+  targetSets: number;
+  sets: DetailSet[];
+};
+
+type SessionDetail = {
+  workoutName: string;
+  startedAt: string;
+  durationSeconds: number;
+  exercises: DetailExercise[];
+};
+
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+      <Text
+        className="text-xl font-bold text-white"
+        style={{ fontVariant: ["tabular-nums"] }}
+      >
+        {value}
+      </Text>
+      <Text className="mt-1 text-xs text-neutral-500">{label}</Text>
+    </View>
+  );
+}
+
+export default function SessionDetailScreen() {
+  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const { unitSystem } = usePreferences();
+  const [notFound, setNotFound] = useState(false);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+
+  const deleteSession = async () => {
+    if (deleting) return;
+
+    setDeleting(true);
+    setDeleteFailed(false);
+
+    const { error } = await supabase
+      .from("workout_sessions")
+      .delete()
+      .eq("id", sessionId);
+
+    setDeleting(false);
+
+    if (error) {
+      console.log("Erro ao deletar sessão:", error);
+      setDeleteFailed(true);
+      return;
+    }
+
+    setDeleteDialogVisible(false);
+    router.back();
+  };
+
+  const loadSession = async () => {
+    const { data, error } = await supabase
+      .from("workout_sessions")
+      .select("*, session_exercises(*, session_sets(*))")
+      .eq("id", sessionId)
+      .single();
+
+    if (error) {
+      console.log("Erro ao buscar sessão:", error);
+      setNotFound(true);
+      return;
+    }
+
+    const exercises: DetailExercise[] = [...data.session_exercises]
+      .sort((a, b) => a.position - b.position)
+      .map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        targetSets: exercise.target_sets,
+        sets: [...exercise.session_sets]
+          .sort((a, b) => a.set_number - b.set_number)
+          .map((set) => ({
+            id: set.id,
+            setNumber: set.set_number,
+            weight: set.weight,
+            reps: set.reps,
+            rpe: set.rpe,
+          })),
+      }));
+
+    setDetail({
+      workoutName: data.workout_name,
+      startedAt: data.started_at,
+      durationSeconds: Math.max(
+        0,
+        Math.floor(
+          (new Date(data.finished_at).getTime() -
+            new Date(data.started_at).getTime()) /
+            1000,
+        ),
+      ),
+      exercises,
+    });
+  };
+
+  useEffect(() => {
+    loadSession();
+  }, []);
+
+  const header = (
+    <Pressable
+      onPress={() => router.back()}
+      className="mb-6 h-10 w-10 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
+    >
+      <Text className="text-lg font-bold text-white">‹</Text>
+    </Pressable>
+  );
+
+  if (notFound) {
+    return (
+      <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+        {header}
+        <Text className="text-2xl font-bold text-white">Workout not found</Text>
+        <Text className="mt-2 text-base text-neutral-400">
+          It may have been deleted, or your connection dropped. Go back and try
+          again.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+        {header}
+        <View className="flex-1 items-center justify-center pb-24">
+          <ActivityIndicator size="small" color="#22c55e" />
+        </View>
+      </View>
+    );
+  }
+
+  const allSets = detail.exercises.flatMap((exercise) => exercise.sets);
+  const totalVolume = allSets.reduce(
+    (acc, set) => acc + set.weight * set.reps,
+    0,
+  );
+
+  return (
+    <View className="flex-1 bg-[#0A0A0A] pt-16">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="px-5 pb-10"
+        showsVerticalScrollIndicator={false}
+      >
+        {header}
+
+        <Text className="text-3xl font-bold text-white">
+          {detail.workoutName}
+        </Text>
+        <Text className="mt-1 text-sm text-neutral-400">
+          {formatSessionDate(detail.startedAt)}
+        </Text>
+
+        <View className="mt-6 flex-row gap-3">
+          <StatTile
+            label="Duration"
+            value={formatTime(detail.durationSeconds)}
+          />
+          <StatTile label="Sets" value={String(allSets.length)} />
+          <StatTile
+            label="Volume"
+            value={formatVolume(totalVolume, unitSystem)}
+          />
+        </View>
+
+        <Text className="mt-8 mb-3 text-lg font-bold text-white">
+          Exercises
+        </Text>
+
+        {detail.exercises.map((exercise) => (
+          <View
+            key={exercise.id}
+            className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
+          >
+            <View className="flex-row items-center justify-between">
+              <Text className="flex-1 pr-3 text-base font-bold text-white">
+                {exercise.name}
+              </Text>
+              <Text
+                className={
+                  exercise.sets.length > 0 ?
+                    "text-sm font-semibold text-green-500"
+                  : "text-sm font-semibold text-neutral-500"
+                }
+              >
+                {exercise.sets.length > 0 ?
+                  `${exercise.sets.length}/${exercise.targetSets} sets`
+                : "Skipped"}
+              </Text>
+            </View>
+
+            {exercise.sets.map((set) => (
+              <View
+                key={set.id}
+                className="mt-2 flex-row items-center justify-between"
+              >
+                <Text className="text-sm text-neutral-500">
+                  Set {set.setNumber}
+                </Text>
+                <Text
+                  className="text-sm font-semibold text-neutral-300"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                </Text>
+                <Text className="text-sm text-neutral-500">RPE {set.rpe}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
+
+        <Pressable
+          onPress={() => setDeleteDialogVisible(true)}
+          className="mt-6 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
+        >
+          <Text className="text-center text-base font-bold text-red-500">
+            Delete workout
+          </Text>
+        </Pressable>
+      </ScrollView>
+
+      <ConfirmDialog
+        visible={deleteDialogVisible}
+        title={deleteFailed ? "Couldn't delete workout" : "Delete workout?"}
+        message={
+          deleteFailed ?
+            "Check your internet connection and try again."
+          : `This removes ${detail.workoutName} from ${formatSessionDate(detail.startedAt)} and all its sets from your history. This can't be undone.`
+        }
+        confirmLabel={
+          deleting ? "Deleting..."
+          : deleteFailed ?
+            "Try again"
+          : "Delete"
+        }
+        cancelLabel="Cancel"
+        destructive
+        onConfirm={deleteSession}
+        onCancel={() => {
+          if (deleting) return;
+          setDeleteFailed(false);
+          setDeleteDialogVisible(false);
+        }}
+      />
+    </View>
+  );
+}

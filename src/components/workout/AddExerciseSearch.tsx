@@ -1,6 +1,31 @@
 import { TextInput, View, Text, Pressable } from "react-native";
 import { ExerciseAdd } from "@/types/exerciseAdd";
 
+type ExerciseOptionRowProps = {
+  exercise: ExerciseAdd;
+  onSelect: (exercise: ExerciseAdd) => void;
+};
+
+export function ExerciseOptionRow({ exercise, onSelect }: ExerciseOptionRowProps) {
+  return (
+    <Pressable
+      className="mb-3 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-70"
+      onPress={() => onSelect(exercise)}
+    >
+      <View>
+        <Text className="text-base font-bold text-white">{exercise.name}</Text>
+        <Text className="mt-1 text-sm text-neutral-500">
+          {exercise.muscleGroup}
+        </Text>
+      </View>
+
+      <View className="h-8 w-8 items-center justify-center rounded-full bg-green-500/10">
+        <Text className="text-lg font-bold text-green-500">+</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 type AddExerciseSearchProps = {
   search: string;
   results: ExerciseAdd[];
@@ -14,26 +39,30 @@ export default function AddExerciseSearch({
   onSearch,
   onSelect,
 }: AddExerciseSearchProps) {
+  const searching = search.trim().length > 0;
+
   return (
-    <View className="flex-1">
+    <View className="px-5">
       <TextInput
         value={search}
         onChangeText={onSearch}
-        placeholder="Search Exercise..."
+        placeholder="Search all exercises..."
         placeholderTextColor="#A1A1AA"
-        className="mx-8 mb-4 rounded-xl bg-[#202020] p-4 text-white"
+        className="mb-4 rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
       />
 
+      {searching && results.length === 0 && (
+        <Text className="mb-4 text-center text-sm text-neutral-500">
+          No exercises match "{search.trim()}".
+        </Text>
+      )}
+
       {results.map((exercise) => (
-        <Pressable
+        <ExerciseOptionRow
           key={exercise.id}
-          className="mx-4 mb-4 rounded-2xl bg-[#202020] py-6"
-          onPress={() => onSelect(exercise)}
-        >
-          <Text className="text-center text-2xl font-bold text-white">
-            {exercise.name}
-          </Text>
-        </Pressable>
+          exercise={exercise}
+          onSelect={onSelect}
+        />
       ))}
     </View>
   );

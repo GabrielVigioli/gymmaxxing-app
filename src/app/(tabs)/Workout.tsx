@@ -8,19 +8,23 @@ import {
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useEffect } from "react";
+import { router } from "expo-router";
 
 import CreateWorkoutModal from "@/components/workout/CreateWorkoutModal";
 import { Workout } from "@/types/workout";
 import EditWorkoutModal from "@/components/workout/EditWorkoutModal";
 import YouSureModal from "@/components/workout/YouSureModal";
+import WorkoutDetailModal from "@/components/workout/WorkoutDetailModal";
 
 export default function WorkoutScreen() {
   const [visible, setVisible] = useState(false);
   const [visibleEdit, setVisibleEdit] = useState(false);
+  const [visibleDetail, setVisibleDetail] = useState(false);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deletingWorkout, setDeletingWorkout] = useState(false);
   const getWorkout = async () => {
     const {
       data: { user },
@@ -92,11 +96,21 @@ export default function WorkoutScreen() {
     setVisibleEdit(false);
   };
 
+  const onCloseDetail = () => {
+    setVisibleDetail(false);
+  };
+
   const handleDeleteWorkoutDB = async (workout: Workout) => {
+    if (deletingWorkout) return;
+
+    setDeletingWorkout(true);
+
     const { error } = await supabase
       .from("workouts")
       .delete()
       .eq("id", workout.id);
+
+    setDeletingWorkout(false);
 
     if (error) {
       console.log("Erro ao deletar workout:", error);
@@ -122,6 +136,24 @@ export default function WorkoutScreen() {
           workout={selectedWorkout}
           setWorkouts={setWorkouts}
           setLoading={setLoading}
+        />
+      )}
+      {selectedWorkout && (
+        <WorkoutDetailModal
+          visible={visibleDetail}
+          onClose={onCloseDetail}
+          onEdit={() => {
+            setVisibleDetail(false);
+            setVisibleEdit(true);
+          }}
+          onStart={() => {
+            setVisibleDetail(false);
+            router.push({
+              pathname: "/ExecuteWorkout",
+              params: { workoutId: selectedWorkout.id },
+            });
+          }}
+          workout={selectedWorkout}
         />
       )}
 
@@ -196,7 +228,7 @@ export default function WorkoutScreen() {
                   className="active:opacity-80"
                   onPress={() => {
                     handleSelected(workout);
-                    setVisibleEdit(true);
+                    setVisibleDetail(true);
                   }}
                 >
                   <View className="flex-row items-start justify-between">
@@ -257,6 +289,7 @@ export default function WorkoutScreen() {
                 onCancel={() => setWorkoutToDelete(null)}
                 onConfirm={() => handleDeleteWorkoutDB(workoutToDelete)}
                 workout={workoutToDelete}
+                deleting={deletingWorkout}
               />
             )}
 

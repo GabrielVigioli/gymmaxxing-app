@@ -1,45 +1,355 @@
-import { View, Text } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  ActivityIndicator,
+  Pressable,
+} from "react-native";
+import { useCallback, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import WorkoutCard from "@/components/WorkoutCard";
-import { mockWorkouts } from "@/data/mockWorkouts";
-import { mockWeek } from "@/data/mockWeek";
 import YourWeek from "@/components/YourWeek";
-import { mockWorkoutHistory } from "@/data/mockWorkoutHistory";
-import RecentWorkoutCard from "@/components/RecentWorkoutCard";
+import RecentWorkoutCard, {
+  RecentWorkout,
+} from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
-import { useEffect, useState } from "react";
+import { Workout } from "@/types/workout";
+import { Week } from "@/types/week";
+import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
+import {
+  ActiveWorkout,
+  clearActiveWorkout,
+  loadActiveWorkout,
+} from "@/lib/activeWorkout";
+import { formatSessionDate } from "@/utils/formatSessionDate";
+import ConfirmDialog from "@/components/execute/ConfirmDialog";
+
+type TodayWorkout = {
+  workout: Workout;
+  lastDoneLabel: string;
+};
+
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+};
 
 export default function HomeScreen() {
   const [name, setName] = useState("");
+  const [isReady, setIsReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [today, setToday] = useState<TodayWorkout | null>(null);
+  const [week, setWeek] = useState<Week>({
+    workoutsThisWeek: 0,
+    totalVolume: 0,
+    streak: 0,
+  });
+  const [recent, setRecent] = useState<RecentWorkout | null>(null);
+  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(
+    null,
+  );
+  const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
+
   const getData = async () => {
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
     if (!user) {
-      return [];
+      router.replace("/Login");
+      return;
     }
     setName(user.user_metadata.name);
+    setActiveWorkout(await loadActiveWorkout());
+
+    const [workoutsResult, sessionsResult] = await Promise.all([
+      supabase
+        .from("workouts")
+        .select("*, workout_exercises(*)")
+        .eq("user_id", user.id),
+      supabase
+        .from("workout_sessions")
+        .select(
+          "id, workout_id, workout_name, started_at, finished_at, session_exercises(session_sets(weight, reps, rpe))",
+        )
+        .order("started_at", { ascending: false })
+        .limit(200),
+    ]);
+
+    if (workoutsResult.error || sessionsResult.error) {
+      console.log(
+        "Erro ao carregar a Home:",
+        workoutsResult.error ?? sessionsResult.error,
+      );
+      setLoadFailed(true);
+      setIsReady(true);
+      return;
+    }
+
+    setLoadFailed(false);
+
+    const sessions = sessionsResult.data.map((session) => {
+      const sets = session.session_exercises.flatMap(
+        (exercise) => exercise.session_sets,
+      );
+
+      return {
+        id: session.id,
+        workoutId: session.workout_id,
+        workoutName: session.workout_name,
+        startedAt: session.started_at,
+        finishedAt: session.finished_at,
+        sets,
+        volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+      };
+    });
+
+    setWeek(computeWeekStats(sessions));
+
+    const last = sessions[0];
+    setRecent(
+      last ?
+        {
+          id: last.id,
+          workoutName: last.workoutName,
+          startedAt: last.startedAt,
+          durationSeconds: Math.max(
+            0,
+            Math.floor(
+              (new Date(last.finishedAt).getTime() -
+                new Date(last.startedAt).getTime()) /
+                1000,
+            ),
+          ),
+          totalSets: last.sets.length,
+          averageRpe:
+            last.sets.length > 0 ?
+              last.sets.reduce((acc, set) => acc + set.rpe, 0) /
+              last.sets.length
+            : null,
+        }
+      : null,
+    );
+
+    const workouts: Workout[] = workoutsResult.data.map((workout) => ({
+      id: workout.id,
+      name: workout.name ?? "Workout",
+      muscleGroups: workout.muscle_groups,
+      estimatedTime: workout.estimated_time ?? 0,
+      exercises: workout.workout_exercises.map((exercise) => ({
+        id: exercise.id,
+        name: exercise.name,
+        muscleGroup: exercise.muscle_group,
+        targetSets: exercise.target_sets,
+        targetReps: exercise.target_reps,
+        targetWeight: exercise.target_weight ?? undefined,
+      })),
+    }));
+
+    const lastDoneAt = (workoutId: string) =>
+      sessions.find((session) => session.workoutId === workoutId)?.startedAt;
+
+    const next = [...workouts].sort((a, b) => {
+      const aTime = lastDoneAt(a.id);
+      const bTime = lastDoneAt(b.id);
+      if (!aTime) return -1;
+      if (!bTime) return 1;
+      return new Date(aTime).getTime() - new Date(bTime).getTime();
+    })[0];
+
+    setToday(
+      next ?
+        {
+          workout: next,
+          lastDoneLabel:
+            lastDoneAt(next.id) ?
+              formatDaysAgo(lastDoneAt(next.id)!)
+            : "Not done yet",
+        }
+      : null,
+    );
+
+    setIsReady(true);
   };
 
-  useEffect(() => {
-    getData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      getData();
+    }, []),
+  );
+
+  if (!isReady) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#0A0A0A]">
+        <View className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-500/10">
+          <Text className="text-5xl">🏋️</Text>
+        </View>
+        <Text className="text-3xl font-bold text-white">Gymmaxxing</Text>
+        <Text className="mt-2 text-base text-neutral-500">
+          Preparing your workouts...
+        </Text>
+        <ActivityIndicator size="small" color="#22c55e" className="mt-6" />
+      </View>
+    );
+  }
 
   return (
-    <View className="flex-1 m-4 bg-[#0A0A0A]">
-      <Text className="mt-24 text-3xl font-bold text-white">
-        Welcome, {} 💪
-      </Text>
-      <Text className="text-2xl pt-12 font-bold text-white">
-        Today's Workout:
-      </Text>
-      <WorkoutCard workout={mockWorkouts[0]} />
-      <Text className="text-2xl pt-6 font-bold text-white">Your Week:</Text>
-      <YourWeek week={mockWeek} />
-      <Text className="text-2xl pt-6 font-bold text-white">
-        Recent Workout:
-      </Text>
-      <RecentWorkoutCard history={mockWorkoutHistory[0]} />
+    <View className="flex-1 bg-[#0A0A0A]">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="px-5 pt-28 pb-10"
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="mb-8">
+          <Text className="text-base font-semibold text-neutral-500">
+            {getGreeting()}
+          </Text>
+          <Text className="mt-1 text-3xl font-bold text-white">
+            {name ? `${name} 💪` : "Welcome 💪"}
+          </Text>
+        </View>
+
+        {activeWorkout && (
+          <View className="mb-8 rounded-3xl border border-green-500/50 bg-green-500/10 p-5">
+            <Text className="text-sm font-semibold text-green-400">
+              Workout in progress
+            </Text>
+            <Text className="mt-1 text-xl font-bold text-white">
+              {activeWorkout.workoutName}
+            </Text>
+            <Text className="mt-1 text-sm text-neutral-400">
+              Started {formatSessionDate(activeWorkout.session.startedAt)},{" "}
+              {activeWorkout.session.exercises.reduce(
+                (acc, exercise) => acc + exercise.sets.length,
+                0,
+              )}{" "}
+              sets done
+            </Text>
+
+            <View className="mt-4 flex-row gap-3">
+              <Pressable
+                onPress={() => setDiscardDialogVisible(true)}
+                className="flex-1 rounded-2xl bg-neutral-800 py-3 active:opacity-80"
+              >
+                <Text className="text-center font-bold text-white">
+                  Discard
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/ExecuteWorkout",
+                    params: {
+                      workoutId: activeWorkout.session.workoutId,
+                      resume: "1",
+                    },
+                  })
+                }
+                className="flex-1 rounded-2xl bg-green-500 py-3 active:opacity-80"
+              >
+                <Text className="text-center font-bold text-white">Resume</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {loadFailed && (
+          <Pressable
+            onPress={getData}
+            className="mb-8 rounded-2xl border border-red-600/40 bg-red-600/10 p-4 active:opacity-80"
+          >
+            <Text className="font-bold text-white">
+              Couldn't load your data
+            </Text>
+            <Text className="mt-1 text-sm text-neutral-400">
+              Check your connection. Tap to try again.
+            </Text>
+          </Pressable>
+        )}
+
+        <View className="mb-8">
+          <Text className="text-xl font-bold text-white">Today's Workout</Text>
+          <Text className="mt-1 mb-4 text-sm text-neutral-400">
+            The routine you haven't done in the longest time
+          </Text>
+
+          {today ?
+            <WorkoutCard
+              workout={today.workout}
+              lastDoneLabel={today.lastDoneLabel}
+              onStart={() =>
+                router.push({
+                  pathname: "/ExecuteWorkout",
+                  params: { workoutId: today.workout.id },
+                })
+              }
+            />
+          : <View className="items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-8">
+              <Text className="text-center text-base text-neutral-400">
+                Create your first workout to get a plan for today.
+              </Text>
+              <Pressable
+                onPress={() => router.push("/(tabs)/Workout")}
+                className="mt-5 w-full rounded-2xl bg-green-500 py-4 active:opacity-80"
+              >
+                <Text className="text-center text-lg font-bold text-white">
+                  + Create Workout
+                </Text>
+              </Pressable>
+            </View>
+          }
+        </View>
+
+        <View className="mb-8">
+          <Text className="text-xl font-bold text-white">Your Week</Text>
+          <Text className="mt-1 mb-4 text-sm text-neutral-400">
+            Since Monday
+          </Text>
+
+          <YourWeek week={week} />
+        </View>
+
+        <View>
+          <Text className="text-xl font-bold text-white">Recent Workout</Text>
+          <Text className="mt-1 mb-4 text-sm text-neutral-400">
+            Your last completed session
+          </Text>
+
+          {recent ?
+            <RecentWorkoutCard
+              recent={recent}
+              onPress={() =>
+                router.push({
+                  pathname: "/SessionDetail",
+                  params: { sessionId: recent.id },
+                })
+              }
+            />
+          : <View className="rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-8">
+              <Text className="text-center text-base text-neutral-400">
+                Finish a workout and it will show up here.
+              </Text>
+            </View>
+          }
+        </View>
+      </ScrollView>
+
+      <ConfirmDialog
+        visible={discardDialogVisible}
+        title="Discard workout?"
+        message="The sets from this unfinished workout won't be saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep it"
+        destructive
+        onConfirm={async () => {
+          await clearActiveWorkout();
+          setActiveWorkout(null);
+          setDiscardDialogVisible(false);
+        }}
+        onCancel={() => setDiscardDialogVisible(false)}
+      />
     </View>
   );
 }

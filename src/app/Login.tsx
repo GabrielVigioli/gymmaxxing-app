@@ -1,27 +1,43 @@
-import { View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { router } from "expo-router";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { getPostLoginRoute } from "@/lib/profile";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  async function signInWithEmail(email: string, password: string) {
-    console.log("email:", email);
-    console.log("password:", password);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+  async function signInWithEmail(email: string, password: string) {
+    if (loading) return;
+
+    setLoading(true);
+    setErrorMessage(null);
+
+    const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
-      console.log("error:", error);
+      setLoading(false);
+      console.log("Erro no login:", error.message);
+      setErrorMessage("Wrong email or password. Check them and try again.");
       return;
     }
 
-    console.log("user:", data.user);
-    router.replace("/(tabs)/Home");
+    const route = await getPostLoginRoute();
+    setLoading(false);
+    router.replace(route);
   }
 
   return (
@@ -58,12 +74,24 @@ export default function Login() {
               onChangeText={(text) => setPassword(text)}
             />
           </View>
+          {errorMessage && (
+            <Text className="mt-5 text-center text-sm font-semibold text-red-500">
+              {errorMessage}
+            </Text>
+          )}
+
           <Pressable
-            className="mt-8 rounded-2xl bg-green-500 py-4 active:opacity-70"
+            className={
+              loading ?
+                "mt-8 flex-row items-center justify-center gap-2 rounded-2xl bg-green-500/60 py-4"
+              : "mt-8 flex-row items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 active:opacity-70"
+            }
+            disabled={loading}
             onPress={() => signInWithEmail(email, password)}
           >
+            {loading && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-base font-bold text-white">
-              Login
+              {loading ? "Logging in..." : "Login"}
             </Text>
           </Pressable>
           <View className="mt-6 flex-row justify-center">
