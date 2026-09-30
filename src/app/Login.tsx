@@ -39,7 +39,9 @@ export default function Login() {
         setNotConfirmed(true);
         setErrorMessage("Confirm your email before logging in.");
       } else {
-        setErrorMessage("Wrong email or password. Check them and try again.");
+        setErrorMessage(
+          "Wrong email or password. If you signed up with Google, use Continue with Google.",
+        );
       }
       return;
     }

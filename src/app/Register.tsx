@@ -21,6 +21,7 @@ export default function Register() {
   const [differentPass, setDifferentPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [accountExists, setAccountExists] = useState(false);
 
   async function signUpNewUser(
     email: string,
@@ -36,6 +37,7 @@ export default function Register() {
 
     setLoading(true);
     setErrorMessage(null);
+    setAccountExists(false);
 
     const trimmedEmail = email.trim();
     const { data, error } = await supabase.auth.signUp({
@@ -54,6 +56,14 @@ export default function Register() {
       setLoading(false);
       console.log("Erro no cadastro:", error.message);
       setErrorMessage(error.message);
+      return;
+    }
+
+    // Email que já tem conta: o Supabase responde sem erro e sem enviar
+    // email, com um usuário sem identidades
+    if (data.user && data.user.identities?.length === 0) {
+      setLoading(false);
+      setAccountExists(true);
       return;
     }
 
@@ -143,6 +153,31 @@ export default function Register() {
               }}
             />
           </View>
+
+          {accountExists && (
+            <View className="mt-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+              <Text className="text-center text-sm font-semibold text-white">
+                This email already has an account.
+              </Text>
+              <Text className="mt-1 text-center text-sm text-neutral-400">
+                Log in with your password, or use Continue with Google if you
+                signed up with it.
+              </Text>
+              <Pressable
+                onPress={() =>
+                  router.replace({
+                    pathname: "/Login",
+                    params: { email: email.trim() },
+                  })
+                }
+                className="mt-3 py-1 active:opacity-70"
+              >
+                <Text className="text-center text-sm font-bold text-green-500">
+                  Go to login
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
           {errorMessage && (
             <Text className="mt-5 text-center text-sm font-semibold text-red-500">
