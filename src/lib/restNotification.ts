@@ -1,5 +1,17 @@
 import { Platform } from "react-native";
-import * as Notifications from "expo-notifications";
+import Constants, { ExecutionEnvironment } from "expo-constants";
+
+type NotificationsModule = typeof import("expo-notifications");
+
+// Desde o SDK 53 o Expo Go no Android lança erro ao importar expo-notifications,
+// então o módulo só é carregado fora do Expo Go (development build ou APK)
+const isExpoGoAndroid =
+  Platform.OS === "android" &&
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+const Notifications: NotificationsModule | null = isExpoGoAndroid
+  ? null
+  : require("expo-notifications");
 
 const CHANNEL_ID = "rest-timer";
 
@@ -9,7 +21,7 @@ let permissionAsked = false;
 // Com o app aberto o celular já vibra no fim do descanso, então a notificação
 // só aparece com o app em segundo plano ou a tela desligada
 export function setupRestNotifications() {
-  if (setupDone) return;
+  if (!Notifications || setupDone) return;
   setupDone = true;
 
   Notifications.setNotificationHandler({
@@ -32,6 +44,7 @@ export function setupRestNotifications() {
 
 // Pede a permissão uma vez, no primeiro descanso
 async function canNotify() {
+  if (!Notifications) return false;
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (permissionAsked || !current.canAskAgain) return false;
@@ -47,7 +60,7 @@ export async function scheduleRestEnd(
   nextLabel: string,
 ): Promise<string | null> {
   try {
-    if (seconds < 1 || !(await canNotify())) return null;
+    if (!Notifications || seconds < 1 || !(await canNotify())) return null;
 
     return await Notifications.scheduleNotificationAsync({
       content: {
@@ -68,7 +81,7 @@ export async function scheduleRestEnd(
 }
 
 export function cancelRestEnd(id: string | null) {
-  if (!id) return;
+  if (!Notifications || !id) return;
   Notifications.cancelScheduledNotificationAsync(id).catch((error) =>
     console.log("Erro ao cancelar aviso do descanso:", error),
   );
