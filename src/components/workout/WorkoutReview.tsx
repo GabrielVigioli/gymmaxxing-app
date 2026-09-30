@@ -3,6 +3,7 @@ import { View, Pressable, Text, ScrollView } from "react-native";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight } from "@/utils/units";
+import { formatRest, getRestSeconds } from "@/utils/restTime";
 
 type WorkoutReviewProps = {
   hide: () => void;
@@ -27,9 +28,7 @@ export default function WorkoutReview({
 
   return (
     <View className="flex-1 px-5">
-      <Text className="mb-6 text-3xl font-bold text-white">
-        Review Workout
-      </Text>
+      <Text className="mb-6 text-3xl font-bold text-white">Review Workout</Text>
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
@@ -81,6 +80,7 @@ export default function WorkoutReview({
                   {exercise.targetWeight ?
                     ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
                   : ""}
+                  {` • ${formatRest(getRestSeconds(exercise))} rest`}
                 </Text>
               </View>
             ))

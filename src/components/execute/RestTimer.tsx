@@ -7,6 +7,7 @@ type RestTimerProps = {
   onSubtract: () => void;
   onAdd: () => void;
   onSkip: () => void;
+  nextLabel: string;
 };
 
 export default function RestTimer({
@@ -15,6 +16,7 @@ export default function RestTimer({
   onSubtract,
   onAdd,
   onSkip,
+  nextLabel,
 }: RestTimerProps) {
   const progress = Math.min(100, (secondsLeft / totalSeconds) * 100);
 
@@ -22,9 +24,9 @@ export default function RestTimer({
     <View className="mb-4 overflow-hidden rounded-3xl border border-blue-500/30 bg-blue-500/10">
       <View className="flex-row items-center justify-between px-5 py-4">
         <View>
-          <Text className="text-sm text-blue-300">Rest</Text>
+          <Text className="text-sm font-semibold text-blue-300">Rest</Text>
           <Text
-            className="text-3xl font-bold text-white"
+            className="text-4xl font-bold text-white"
             style={{ fontVariant: ["tabular-nums"] }}
           >
             {formatTime(secondsLeft)}
@@ -53,8 +55,12 @@ export default function RestTimer({
         </View>
       </View>
 
-      <View className="h-1 bg-blue-500/20">
-        <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
+      <Text className="px-5 pb-3 text-sm text-blue-200/80" numberOfLines={1}>
+        {nextLabel}
+      </Text>
+
+      <View className="h-1.5 bg-blue-500/20">
+        <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
       </View>
     </View>
   );

@@ -59,7 +59,9 @@ import { computeWeekStats } from "@/utils/weekStats";
 import { usePreferences } from "@/lib/preferences";
 import {
   UnitSystem,
+  formatVolume,
   formatWeight,
+  fromDisplayWeight,
   toDisplayWeight,
   weightStep,
   weightUnit,
@@ -72,6 +74,10 @@ const suggestionLabels: Record<SuggestionKind, string> = {
 };
 
 const REST_STEP_SECONDS = 15;
+
+// Saltos rápidos de carga: uma anilha pequena de cada lado ou um par
+const quickWeightSteps = (unitSystem: UnitSystem) =>
+  unitSystem === "imperial" ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5];
 const rpeOptions = [6, 7, 8, 9, 10];
 const rpeHints: Record<number, string> = {
   6: "Easy, 4+ reps left",
@@ -367,6 +373,10 @@ export default function ExecuteWorkoutScreen() {
     (acc, cur) => acc + Math.max(0, cur.targetSets - cur.sets.length),
     0,
   );
+  const plannedSets = session.exercises.reduce(
+    (acc, cur) => acc + Math.max(cur.targetSets, cur.sets.length),
+    0,
+  );
   const totalVolume = session.exercises.reduce((acc, cur) => {
     const exerciseVolume = cur.sets.reduce((setAcc, set) => {
       return setAcc + set.weight * set.reps;
@@ -385,6 +395,25 @@ export default function ExecuteWorkoutScreen() {
   const adjustRest = (deltaSeconds: number) => {
     setRestEndsAt((prev) => (prev ? prev + deltaSeconds * 1000 : prev));
     setRestTotal((prev) => Math.max(1, prev + deltaSeconds));
+  };
+
+  // Tira a última série do exercício atual (toque errado) e volta os valores
+  const undoLastSet = () => {
+    const last = exercise.sets[exercise.sets.length - 1];
+    if (!last) return;
+
+    setSession({
+      ...session,
+      exercises: session.exercises.map((item, index) =>
+        index === currentExerciseIndex ?
+          { ...item, sets: item.sets.slice(0, -1) }
+        : item,
+      ),
+    });
+    setWeight(last.weight);
+    setReps(last.reps);
+    setRpe(last.rpe);
+    setRestEndsAt(null);
   };
 
   const addSet = () => {
@@ -560,11 +589,18 @@ export default function ExecuteWorkoutScreen() {
           >
             {formatTime(elapsedSeconds)}
           </Text>
+          <Text
+            className="text-xs text-neutral-500"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {totalSets} of {plannedSets} sets ·{" "}
+            {formatVolume(totalVolume, unitSystem)}
+          </Text>
         </View>
 
         <Pressable
           onPress={() => setFinishDialogVisible(true)}
-          className="rounded-full px-3 py-2 active:opacity-70"
+          className="rounded-full bg-green-500/15 px-4 py-2 active:opacity-70"
         >
           <Text className="text-base font-bold text-green-500">Finish</Text>
         </Pressable>
@@ -656,14 +692,18 @@ export default function ExecuteWorkoutScreen() {
               >
                 <Text
                   className={
-                    isDone ? "font-bold text-green-500"
+                    isDone ? "text-xs font-bold text-green-500"
                     : isCurrent ?
                       "font-bold text-white"
                     : "font-semibold text-neutral-500"
                   }
                 >
                   {isDone ?
-                    "✓"
+                    exercise.targetSets > 4 ?
+                      "✓"
+                    : exercise.sets[index].weight > 0 ?
+                      `${toDisplayWeight(exercise.sets[index].weight, unitSystem)}×${exercise.sets[index].reps}`
+                    : `${exercise.sets[index].reps} reps`
                   : exercise.targetSets > 4 ?
                     String(setNumber)
                   : `Set ${setNumber}`}
@@ -687,6 +727,13 @@ export default function ExecuteWorkoutScreen() {
             onSubtract={() => adjustRest(-REST_STEP_SECONDS)}
             onAdd={() => adjustRest(REST_STEP_SECONDS)}
             onSkip={() => setRestEndsAt(null)}
+            nextLabel={
+              isExerciseDone ?
+                nextExercise ?
+                  `Next: ${nextExercise.name}`
+                : "Last set done"
+              : `Next: set ${currentSetNumber} · ${formatWeight(weight, unitSystem)} × ${reps}`
+            }
           />
         )}
 
@@ -749,6 +796,25 @@ export default function ExecuteWorkoutScreen() {
             }
           />
 
+          <View className="mt-3 flex-row gap-2">
+            {quickWeightSteps(unitSystem).map((step) => (
+              <Pressable
+                key={step}
+                onPress={() =>
+                  setWeight((prev) =>
+                    Math.max(0, prev + fromDisplayWeight(step, unitSystem)),
+                  )
+                }
+                className="h-9 flex-1 items-center justify-center rounded-xl bg-neutral-800/70 active:opacity-70"
+              >
+                <Text className="text-sm font-semibold text-neutral-300">
+                  {step > 0 ? "+" : "−"}
+                  {Math.abs(step)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
           <View className="my-5 h-px bg-neutral-800" />
 
           <SetStepper
@@ -782,9 +848,21 @@ export default function ExecuteWorkoutScreen() {
 
         {exercise.sets.length > 0 && (
           <View className="mt-6">
-            <Text className="mb-3 text-base font-bold text-white">
-              Completed sets
-            </Text>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="text-base font-bold text-white">
+                Completed sets
+              </Text>
+              <Pressable
+                onPress={undoLastSet}
+                hitSlop={8}
+                className="flex-row items-center rounded-full border border-neutral-700 px-3 py-1.5 active:opacity-70"
+              >
+                <Ionicons name="arrow-undo" size={13} color="#d4d4d4" />
+                <Text className="ml-1.5 text-xs font-semibold text-neutral-300">
+                  Undo last
+                </Text>
+              </Pressable>
+            </View>
 
             {exercise.sets.map((set) => (
               <View
@@ -838,7 +916,8 @@ export default function ExecuteWorkoutScreen() {
               "Finish workout"
             : isExerciseDone ?
               "Next exercise"
-            : "Complete set"}
+            : `Complete set · ${weight > 0 ? `${formatWeight(weight, unitSystem)} × ` : ""}${reps}${weight > 0 ? "" : " reps"}`
+            }
           </Text>
         </Pressable>
 

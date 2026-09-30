@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import AddExerciseModal from "./AddExerciseModal";
+import RestStepper from "./RestStepper";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
@@ -121,6 +122,15 @@ export default function WorkoutExercises({
                       exercise={item}
                       unitSystem={unitSystem}
                       panGesture={panGesture}
+                      onRestChange={(restSeconds) =>
+                        setExercisesAdded((prev) =>
+                          prev.map((exercise) =>
+                            exercise.id === item.id ?
+                              { ...exercise, restSeconds }
+                            : exercise,
+                          ),
+                        )
+                      }
                     />
                   )}
                 />
@@ -203,39 +213,47 @@ function ExerciseRow({
   exercise,
   unitSystem,
   panGesture,
+  onRestChange,
 }: {
   exercise: WorkoutExercise;
   unitSystem: UnitSystem;
   panGesture: PanGesture;
+  onRestChange: (restSeconds?: number) => void;
 }) {
   const longPress = useLongPressDrag(panGesture);
 
   return (
     <GestureDetector gesture={longPress}>
-      <Pressable className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4">
-        <View className="px-2 py-1">
-          <Ionicons name="reorder-three" size={22} color="#737373" />
-        </View>
+      <Pressable className="mb-2 rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4">
+        <View className="flex-row items-center">
+          <View className="px-2 py-1">
+            <Ionicons name="reorder-three" size={22} color="#737373" />
+          </View>
 
-        <View className="flex-1 pr-3">
-          <Text className="text-base font-semibold text-white">
-            {exercise.name}
-          </Text>
-          <Text className="mt-1 text-xs text-neutral-500">
-            {exercise.muscleGroup}
-          </Text>
-        </View>
-
-        <View className="items-end">
-          <Text className="text-sm font-bold text-green-500">
-            {exercise.targetSets} × {exercise.targetReps}
-          </Text>
-
-          {exercise.targetWeight ?
-            <Text className="mt-1 text-xs text-neutral-500">
-              {formatWeight(exercise.targetWeight, unitSystem)}
+          <View className="flex-1 pr-3">
+            <Text className="text-base font-semibold text-white">
+              {exercise.name}
             </Text>
-          : null}
+            <Text className="mt-1 text-xs text-neutral-500">
+              {exercise.muscleGroup}
+            </Text>
+          </View>
+
+          <View className="items-end">
+            <Text className="text-sm font-bold text-green-500">
+              {exercise.targetSets} × {exercise.targetReps}
+            </Text>
+
+            {exercise.targetWeight ?
+              <Text className="mt-1 text-xs text-neutral-500">
+                {formatWeight(exercise.targetWeight, unitSystem)}
+              </Text>
+            : null}
+          </View>
+        </View>
+
+        <View className="ml-10 mt-3 border-t border-neutral-800 pt-3">
+          <RestStepper exercise={exercise} onChange={onRestChange} />
         </View>
       </Pressable>
     </GestureDetector>

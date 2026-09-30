@@ -9,14 +9,7 @@ import { GestureDetector, PanGesture } from "react-native-gesture-handler";
 import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
-import {
-  MAX_REST_SECONDS,
-  MIN_REST_SECONDS,
-  REST_STEP_SECONDS,
-  formatRest,
-  getDefaultRestSeconds,
-  getRestSeconds,
-} from "@/utils/restTime";
+import RestStepper from "./RestStepper";
 import {
   fromDisplayWeight,
   toDisplayWeight,
@@ -94,19 +87,6 @@ function AddedExerciseRow({
   onChange: (field: ExerciseField, value?: number) => void;
 }) {
   const longPress = useLongPressDrag(panGesture);
-  const restSeconds = getRestSeconds(exercise);
-
-  // Voltar ao padrão guarda "sem valor", assim ele acompanha o padrão do app
-  const changeRest = (delta: number) => {
-    const next = Math.min(
-      MAX_REST_SECONDS,
-      Math.max(MIN_REST_SECONDS, restSeconds + delta),
-    );
-    onChange(
-      "restSeconds",
-      next === getDefaultRestSeconds(exercise.name) ? undefined : next,
-    );
-  };
   // O texto fica local para "22." não virar "22" enquanto a pessoa digita
   const [weightText, setWeightText] = useState(
     exercise.targetWeight ?
@@ -198,32 +178,11 @@ function AddedExerciseRow({
         </View>
       </View>
 
-      <View className="mt-3 flex-row items-center justify-between">
-        <Text className="text-xs font-semibold uppercase text-neutral-500">
-          Rest{exercise.restSeconds === undefined ? " (default)" : ""}
-        </Text>
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={() => changeRest(-REST_STEP_SECONDS)}
-            hitSlop={6}
-            className="h-8 w-8 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
-          >
-            <Text className="text-base font-bold text-white">−</Text>
-          </Pressable>
-          <Text
-            className="w-12 text-center text-base font-semibold text-white"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {formatRest(restSeconds)}
-          </Text>
-          <Pressable
-            onPress={() => changeRest(REST_STEP_SECONDS)}
-            hitSlop={6}
-            className="h-8 w-8 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
-          >
-            <Text className="text-base font-bold text-white">+</Text>
-          </Pressable>
-        </View>
+      <View className="mt-3">
+        <RestStepper
+          exercise={exercise}
+          onChange={(restSeconds) => onChange("restSeconds", restSeconds)}
+        />
       </View>
     </View>
   );
