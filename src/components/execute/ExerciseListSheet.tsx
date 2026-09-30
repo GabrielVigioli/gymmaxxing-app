@@ -1,11 +1,12 @@
 import { Modal, View, Text, Pressable } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import ReorderableList, {
-  reorderItems,
-  useReorderableDrag,
-} from "react-native-reorderable-list";
+import {
+  GestureHandlerRootView,
+  GestureDetector,
+  PanGesture,
+} from "react-native-gesture-handler";
+import ReorderableList, { reorderItems } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
+import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
 
 type ExerciseListSheetProps = {
@@ -58,6 +59,7 @@ export default function ExerciseListSheet({
               contentContainerStyle={{ paddingHorizontal: 20 }}
               renderItem={({ item, index }) => (
                 <ExerciseListRow
+                  panGesture={panGesture}
                   exercise={item}
                   isCurrent={index === currentIndex}
                   onPress={() => {
@@ -88,57 +90,59 @@ export default function ExerciseListSheet({
 function ExerciseListRow({
   exercise,
   isCurrent,
+  panGesture,
   onPress,
 }: {
   exercise: ExerciseSession;
   isCurrent: boolean;
+  panGesture: PanGesture;
   onPress: () => void;
 }) {
-  const drag = useReorderableDrag();
+  const longPress = useLongPressDrag(panGesture);
   const done = exercise.sets.length >= exercise.targetSets;
 
   return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={drag}
-      delayLongPress={DRAG_DELAY_MS}
-      className={
-        isCurrent ?
-          "mb-2 flex-row items-center rounded-2xl border border-green-500/60 bg-green-500/10 py-3 pl-2 pr-4"
-        : "mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4"
-      }
-    >
-      <View className="px-2 py-1">
-        <Ionicons name="reorder-three" size={22} color="#737373" />
-      </View>
+    <GestureDetector gesture={longPress}>
+      <Pressable
+        onPress={onPress}
+        className={
+          isCurrent ?
+            "mb-2 flex-row items-center rounded-2xl border border-green-500/60 bg-green-500/10 py-3 pl-2 pr-4"
+          : "mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4"
+        }
+      >
+        <View className="px-2 py-1">
+          <Ionicons name="reorder-three" size={22} color="#737373" />
+        </View>
 
-      <View className="flex-1 pr-3">
+        <View className="flex-1 pr-3">
+          <Text
+            className={
+              done ?
+                "text-base font-semibold text-neutral-500"
+              : "text-base font-semibold text-white"
+            }
+          >
+            {exercise.name}
+          </Text>
+          <Text className="mt-1 text-xs text-neutral-500">
+            {isCurrent ? "Now, " : ""}
+            {exercise.muscleGroup}
+          </Text>
+        </View>
+
         <Text
           className={
             done ?
-              "text-base font-semibold text-neutral-500"
-            : "text-base font-semibold text-white"
+              "text-sm font-bold text-green-500"
+            : "text-sm font-bold text-neutral-400"
           }
+          style={{ fontVariant: ["tabular-nums"] }}
         >
-          {exercise.name}
+          {done ? "✓ " : ""}
+          {exercise.sets.length}/{exercise.targetSets}
         </Text>
-        <Text className="mt-1 text-xs text-neutral-500">
-          {isCurrent ? "Now, " : ""}
-          {exercise.muscleGroup}
-        </Text>
-      </View>
-
-      <Text
-        className={
-          done ?
-            "text-sm font-bold text-green-500"
-          : "text-sm font-bold text-neutral-400"
-        }
-        style={{ fontVariant: ["tabular-nums"] }}
-      >
-        {done ? "✓ " : ""}
-        {exercise.sets.length}/{exercise.targetSets}
-      </Text>
-    </Pressable>
+      </Pressable>
+    </GestureDetector>
   );
 }

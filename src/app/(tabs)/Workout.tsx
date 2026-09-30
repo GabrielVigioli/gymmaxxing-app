@@ -7,10 +7,10 @@ import {
   ReorderableListReorderEvent,
   ScrollViewContainer,
   reorderItems,
-  useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
+import { GestureDetector, PanGesture } from "react-native-gesture-handler";
+import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
 import {
   fetchWorkouts,
   saveExerciseOrder,
@@ -238,6 +238,7 @@ export default function WorkoutScreen() {
               renderItem={({ item }) => (
                 <WorkoutListCard
                   workout={item}
+                  panGesture={panGesture}
                   onOpen={() => {
                     handleSelected(item);
                     setVisibleDetail(true);
@@ -274,70 +275,71 @@ export default function WorkoutScreen() {
 
 function WorkoutListCard({
   workout,
+  panGesture,
   onOpen,
   onDelete,
 }: {
   workout: Workout;
+  panGesture: PanGesture;
   onOpen: () => void;
   onDelete: () => void;
 }) {
-  const drag = useReorderableDrag();
+  const longPress = useLongPressDrag(panGesture);
 
   return (
-    <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-      <Pressable
-        className="active:opacity-80"
-        onPress={onOpen}
-        onLongPress={drag}
-        delayLongPress={DRAG_DELAY_MS}
-      >
-        <View className="flex-row items-start justify-between">
-          <View className="-ml-1 mr-2 mt-0.5 py-1">
-            <Ionicons name="reorder-three" size={24} color="#737373" />
+    <GestureDetector gesture={longPress}>
+      <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+        <Pressable className="active:opacity-80" onPress={onOpen}>
+          <View className="flex-row items-start justify-between">
+            <View className="-ml-1 mr-2 mt-0.5 py-1">
+              <Ionicons name="reorder-three" size={24} color="#737373" />
+            </View>
+
+            <View className="flex-1 pr-4">
+              <Text className="text-xl font-bold text-white">
+                {workout.name}
+              </Text>
+
+              <Text className="mt-2 text-sm text-neutral-400">
+                {workout.muscleGroups.length > 0 ?
+                  workout.muscleGroups.join(" • ")
+                : "No muscle groups selected"}
+              </Text>
+            </View>
+
+            <View className="rounded-xl bg-green-500/10 px-3 py-2">
+              <Text className="font-bold text-green-500">
+                {workout.estimatedTime} min
+              </Text>
+            </View>
           </View>
+        </Pressable>
 
-          <View className="flex-1 pr-4">
-            <Text className="text-xl font-bold text-white">{workout.name}</Text>
+        <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
+          <View className="mr-8">
+            <Text className="text-xs text-neutral-500">EXERCISES</Text>
 
-            <Text className="mt-2 text-sm text-neutral-400">
-              {workout.muscleGroups.length > 0 ?
-                workout.muscleGroups.join(" • ")
-              : "No muscle groups selected"}
+            <Text className="mt-1 text-base font-semibold text-white">
+              {workout.exercises.length}
             </Text>
           </View>
 
-          <View className="rounded-xl bg-green-500/10 px-3 py-2">
-            <Text className="font-bold text-green-500">
+          <View>
+            <Text className="text-xs text-neutral-500">ESTIMATED TIME</Text>
+
+            <Text className="mt-1 text-base font-semibold text-white">
               {workout.estimatedTime} min
             </Text>
           </View>
+
+          <Pressable
+            className="ml-auto rounded-xl p-2 active:opacity-60"
+            onPress={onDelete}
+          >
+            <Text className="text-lg">🗑️</Text>
+          </Pressable>
         </View>
-      </Pressable>
-
-      <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
-        <View className="mr-8">
-          <Text className="text-xs text-neutral-500">EXERCISES</Text>
-
-          <Text className="mt-1 text-base font-semibold text-white">
-            {workout.exercises.length}
-          </Text>
-        </View>
-
-        <View>
-          <Text className="text-xs text-neutral-500">ESTIMATED TIME</Text>
-
-          <Text className="mt-1 text-base font-semibold text-white">
-            {workout.estimatedTime} min
-          </Text>
-        </View>
-
-        <Pressable
-          className="ml-auto rounded-xl p-2 active:opacity-60"
-          onPress={onDelete}
-        >
-          <Text className="text-lg">🗑️</Text>
-        </Pressable>
       </View>
-    </View>
+    </GestureDetector>
   );
 }

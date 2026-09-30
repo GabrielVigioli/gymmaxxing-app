@@ -3,10 +3,10 @@ import { useState } from "react";
 import {
   NestedReorderableList,
   reorderItems,
-  useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
+import { GestureDetector, PanGesture } from "react-native-gesture-handler";
+import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import {
@@ -53,6 +53,7 @@ export default function AddedExercises({
         renderItem={({ item }) => (
           <AddedExerciseRow
             exercise={item}
+            panGesture={panGesture}
             unitSystem={unitSystem}
             onDelete={() => deleteExercise(item)}
             onChange={(field, value) => onChange(item.id, field, value)}
@@ -75,13 +76,15 @@ function AddedExerciseRow({
   unitSystem,
   onDelete,
   onChange,
+  panGesture,
 }: {
   exercise: WorkoutExercise;
   unitSystem: UnitSystem;
+  panGesture: PanGesture;
   onDelete: () => void;
   onChange: (field: ExerciseField, value?: number) => void;
 }) {
-  const drag = useReorderableDrag();
+  const longPress = useLongPressDrag(panGesture);
   // O texto fica local para "22." não virar "22" enquanto a pessoa digita
   const [weightText, setWeightText] = useState(
     exercise.targetWeight ?
@@ -92,14 +95,12 @@ function AddedExerciseRow({
   return (
     <View className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
       <View className="flex-row items-center justify-between">
-        <Pressable
-          onLongPress={drag}
-          delayLongPress={DRAG_DELAY_MS}
-          hitSlop={8}
-          className="-ml-1 mr-2 py-1"
-        >
-          <Ionicons name="reorder-three" size={22} color="#737373" />
-        </Pressable>
+        {/* Só a alça arrasta: o resto do card tem campos de texto */}
+        <GestureDetector gesture={longPress}>
+          <View hitSlop={8} className="-ml-1 mr-2 py-1">
+            <Ionicons name="reorder-three" size={22} color="#737373" />
+          </View>
+        </GestureDetector>
 
         <View className="flex-1 pr-3">
           <Text className="text-base font-bold text-white">

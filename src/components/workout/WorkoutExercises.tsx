@@ -1,13 +1,16 @@
 import { Pressable, View, Text } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  GestureHandlerRootView,
+  GestureDetector,
+  PanGesture,
+} from "react-native-gesture-handler";
 import {
   NestedReorderableList,
   ScrollViewContainer,
   reorderItems,
-  useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { DRAG_DELAY_MS, useReorderPanGesture } from "@/lib/reorder";
+import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
 import AddExerciseModal from "./AddExerciseModal";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -113,7 +116,11 @@ export default function WorkoutExercises({
                 setExercisesAdded((prev) => reorderItems(prev, from, to))
               }
               renderItem={({ item }) => (
-                <ExerciseRow exercise={item} unitSystem={unitSystem} />
+                <ExerciseRow
+                  exercise={item}
+                  unitSystem={unitSystem}
+                  panGesture={panGesture}
+                />
               )}
             />
           }
@@ -192,42 +199,42 @@ export default function WorkoutExercises({
 function ExerciseRow({
   exercise,
   unitSystem,
+  panGesture,
 }: {
   exercise: WorkoutExercise;
   unitSystem: UnitSystem;
+  panGesture: PanGesture;
 }) {
-  const drag = useReorderableDrag();
+  const longPress = useLongPressDrag(panGesture);
 
   return (
-    <Pressable
-      onLongPress={drag}
-      delayLongPress={DRAG_DELAY_MS}
-      className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4"
-    >
-      <View className="px-2 py-1">
-        <Ionicons name="reorder-three" size={22} color="#737373" />
-      </View>
+    <GestureDetector gesture={longPress}>
+      <Pressable className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4">
+        <View className="px-2 py-1">
+          <Ionicons name="reorder-three" size={22} color="#737373" />
+        </View>
 
-      <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-white">
-          {exercise.name}
-        </Text>
-        <Text className="mt-1 text-xs text-neutral-500">
-          {exercise.muscleGroup}
-        </Text>
-      </View>
-
-      <View className="items-end">
-        <Text className="text-sm font-bold text-green-500">
-          {exercise.targetSets} × {exercise.targetReps}
-        </Text>
-
-        {exercise.targetWeight ?
-          <Text className="mt-1 text-xs text-neutral-500">
-            {formatWeight(exercise.targetWeight, unitSystem)}
+        <View className="flex-1 pr-3">
+          <Text className="text-base font-semibold text-white">
+            {exercise.name}
           </Text>
-        : null}
-      </View>
-    </Pressable>
+          <Text className="mt-1 text-xs text-neutral-500">
+            {exercise.muscleGroup}
+          </Text>
+        </View>
+
+        <View className="items-end">
+          <Text className="text-sm font-bold text-green-500">
+            {exercise.targetSets} × {exercise.targetReps}
+          </Text>
+
+          {exercise.targetWeight ?
+            <Text className="mt-1 text-xs text-neutral-500">
+              {formatWeight(exercise.targetWeight, unitSystem)}
+            </Text>
+          : null}
+        </View>
+      </Pressable>
+    </GestureDetector>
   );
 }
