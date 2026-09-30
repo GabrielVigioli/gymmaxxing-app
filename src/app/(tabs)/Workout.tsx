@@ -319,7 +319,7 @@ function WorkoutListCard({
         </Pressable>
 
         <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
-          <View className="mr-8">
+          <View>
             <Text className="text-xs text-neutral-500">EXERCISES</Text>
 
             <Text className="mt-1 text-base font-semibold text-white">
@@ -327,13 +327,6 @@ function WorkoutListCard({
             </Text>
           </View>
 
-          <View>
-            <Text className="text-xs text-neutral-500">ESTIMATED TIME</Text>
-
-            <Text className="mt-1 text-base font-semibold text-white">
-              {workout.estimatedTime} min
-            </Text>
-          </View>
 
           <Pressable
             className="ml-auto rounded-xl p-2 active:opacity-60"

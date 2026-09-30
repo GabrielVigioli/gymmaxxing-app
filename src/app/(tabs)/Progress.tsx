@@ -244,19 +244,11 @@ export default function ProgressScreen() {
           </>
         : <View>
             <View className="mb-8">
-              <WeeklyVolumeChart weeks={weeklyVolume} unitSystem={unitSystem} />
+              <WorkoutCalendar sessions={history} onDayPress={openSession} />
             </View>
 
-            {weeklyMuscleSets.length > 0 && (
-              <View className="mb-8">
-                <WeeklyMuscleSets muscles={weeklyMuscleSets} />
-              </View>
-            )}
-
-            <View className="mb-8">{bodyWeightCard}</View>
-
             <View className="mb-8">
-              <WorkoutCalendar sessions={history} onDayPress={openSession} />
+              <WeeklyVolumeChart weeks={weeklyVolume} unitSystem={unitSystem} />
             </View>
 
             {exerciseSeries.length > 0 && (
@@ -341,6 +333,14 @@ export default function ProgressScreen() {
                 </View>
               </View>
             )}
+
+            {weeklyMuscleSets.length > 0 && (
+              <View className="mb-8">
+                <WeeklyMuscleSets muscles={weeklyMuscleSets} />
+              </View>
+            )}
+
+            <View className="mb-8">{bodyWeightCard}</View>
 
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="text-xl font-bold text-white">History</Text>
