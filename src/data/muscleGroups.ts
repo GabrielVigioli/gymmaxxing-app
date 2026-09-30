@@ -1,6 +1,22 @@
 import { Slug } from "react-native-body-highlighter";
 
-export const MUSCLE_GROUPS = [
+export type MuscleGroup =
+  | "Chest"
+  | "Lats"
+  | "Traps"
+  | "Lower Back"
+  | "Shoulders"
+  | "Biceps"
+  | "Triceps"
+  | "Forearms"
+  | "Quads"
+  | "Hamstrings"
+  | "Glutes"
+  | "Adductors"
+  | "Calves"
+  | "Abs";
+
+export const MUSCLE_GROUPS: MuscleGroup[] = [
   "Chest",
   "Lats",
   "Traps",

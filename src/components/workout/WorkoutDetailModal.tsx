@@ -1,13 +1,30 @@
-import { Modal, View, Text, Pressable, ScrollView } from "react-native";
+import { Modal, View, Text, Pressable } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  NestedReorderableList,
+  ScrollViewContainer,
+  reorderItems,
+  useReorderableDrag,
+} from "react-native-reorderable-list";
+import { Ionicons } from "@expo/vector-icons";
 import { Workout } from "@/types/workout";
+import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
-import { formatWeight } from "@/utils/units";
+import { formatWeight, UnitSystem } from "@/utils/units";
+import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
+import {
+  effectiveSets,
+  formatMuscleSets,
+  sumMuscleSets,
+  toIntensityLevels,
+} from "@/utils/muscleWork";
 
 type WorkoutDetailModalProps = {
   visible: boolean;
   onClose: () => void;
   onEdit: () => void;
   onStart: () => void;
+  onReorder: (exercises: WorkoutExercise[]) => void;
   workout: Workout;
 };
 
@@ -16,113 +33,208 @@ export default function WorkoutDetailModal({
   onClose,
   onEdit,
   onStart,
+  onReorder,
   workout,
 }: WorkoutDetailModalProps) {
   const { unitSystem } = usePreferences();
 
+  const muscleSets = Object.entries(
+    sumMuscleSets(
+      workout.exercises.map((exercise) => ({
+        name: exercise.name,
+        muscleGroup: exercise.muscleGroup,
+        sets: exercise.targetSets,
+      })),
+    ),
+  ).sort((a, b) => effectiveSets(b[1]) - effectiveSets(a[1]));
+  const muscleIntensity = toIntensityLevels(
+    Object.fromEntries(
+      muscleSets.map(([group, sets]) => [group, effectiveSets(sets)]),
+    ),
+    TRAINED_COLORS.length,
+  );
+
   return (
     <Modal visible={visible} animationType="slide">
-      <View className="flex-1 bg-[#0A0A0A] pt-20">
-        <View className="flex-row items-start justify-between px-5 pb-4">
-          <View className="flex-1 pr-4">
-            <Text className="text-3xl font-bold text-white">
-              {workout.name}
-            </Text>
-            <Text className="mt-2 text-sm text-neutral-400">
-              {workout.muscleGroups.length > 0 ?
-                workout.muscleGroups.join(" • ")
-              : "No muscle groups selected"}
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={onClose}
-            className="h-9 w-9 items-center justify-center rounded-full bg-neutral-800 active:opacity-80"
-          >
-            <Text className="text-base font-bold text-white">✕</Text>
-          </Pressable>
-        </View>
-
-        <View className="mb-6 flex-row gap-3 px-5">
-          <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
-            <Text className="text-lg font-bold text-white">
-              {workout.exercises.length}
-            </Text>
-            <Text className="mt-1 text-xs text-neutral-500">Exercises</Text>
-          </View>
-
-          <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
-            <Text className="text-lg font-bold text-white">
-              {workout.estimatedTime} min
-            </Text>
-            <Text className="mt-1 text-xs text-neutral-500">
-              Estimated Time
-            </Text>
-          </View>
-        </View>
-
-        <ScrollView
-          className="flex-1"
-          contentContainerClassName="px-5"
-          showsVerticalScrollIndicator={false}
-        >
-          <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
-            Exercises
-          </Text>
-
-          {workout.exercises.length === 0 ?
-            <View className="items-center justify-center rounded-2xl border border-neutral-800 bg-[#151515] py-10">
-              <Text className="text-3xl">🏋️</Text>
-              <Text className="mt-3 text-base font-semibold text-white">
-                No exercises yet
+      {/* Dentro de um Modal no Android os gestos precisam de um root próprio */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View className="flex-1 bg-[#0A0A0A] pt-20">
+          <View className="flex-row items-start justify-between px-5 pb-4">
+            <View className="flex-1 pr-4">
+              <Text className="text-3xl font-bold text-white">
+                {workout.name}
+              </Text>
+              <Text className="mt-2 text-sm text-neutral-400">
+                {workout.muscleGroups.length > 0 ?
+                  workout.muscleGroups.join(" • ")
+                : "No muscle groups selected"}
               </Text>
             </View>
-          : workout.exercises.map((exercise, index) => (
-              <View
-                key={exercise.id}
-                className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
-              >
-                <View className="flex-row items-center">
-                  <Text className="mr-3 text-sm font-bold text-green-500">
-                    {String(index + 1).padStart(2, "0")}
-                  </Text>
 
-                  <Text className="flex-1 text-base font-bold text-white">
-                    {exercise.name}
-                  </Text>
-                </View>
+            <Pressable
+              onPress={onClose}
+              className="h-9 w-9 items-center justify-center rounded-full bg-neutral-800 active:opacity-80"
+            >
+              <Text className="text-base font-bold text-white">✕</Text>
+            </Pressable>
+          </View>
 
-                <Text className="mt-2 ml-8 text-sm text-neutral-400">
-                  {exercise.targetSets} sets × {exercise.targetReps} reps
-                  {exercise.targetWeight ?
-                    ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
-                  : ""}
+          <View className="mb-6 flex-row gap-3 px-5">
+            <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+              <Text className="text-lg font-bold text-white">
+                {workout.exercises.length}
+              </Text>
+              <Text className="mt-1 text-xs text-neutral-500">Exercises</Text>
+            </View>
+
+            <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+              <Text className="text-lg font-bold text-white">
+                {workout.estimatedTime} min
+              </Text>
+              <Text className="mt-1 text-xs text-neutral-500">
+                Estimated Time
+              </Text>
+            </View>
+          </View>
+
+          <ScrollViewContainer
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 20 }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="mb-3 flex-row items-baseline justify-between">
+              <Text className="text-sm font-bold uppercase tracking-wider text-neutral-400">
+                Exercises
+              </Text>
+              {workout.exercises.length > 1 && (
+                <Text className="text-xs text-neutral-500">
+                  Drag to reorder
+                </Text>
+              )}
+            </View>
+
+            {workout.exercises.length === 0 ?
+              <View className="items-center justify-center rounded-2xl border border-neutral-800 bg-[#151515] py-10">
+                <Text className="text-3xl">🏋️</Text>
+                <Text className="mt-3 text-base font-semibold text-white">
+                  No exercises yet
                 </Text>
               </View>
-            ))
-          }
-        </ScrollView>
+            : <NestedReorderableList
+                data={workout.exercises}
+                keyExtractor={(exercise) => exercise.id}
+                onReorder={({ from, to }) =>
+                  onReorder(reorderItems(workout.exercises, from, to))
+                }
+                renderItem={({ item, index }) => (
+                  <DetailExerciseRow
+                    exercise={item}
+                    index={index}
+                    unitSystem={unitSystem}
+                  />
+                )}
+              />
+            }
 
-        <View className="gap-3 px-5 pb-10 pt-4">
-          <Pressable
-            onPress={onStart}
-            className="rounded-2xl bg-green-500 py-4 active:opacity-80"
-          >
-            <Text className="text-center text-lg font-bold text-white">
-              Start Workout
-            </Text>
-          </Pressable>
+            {muscleSets.length > 0 && (
+              <View className="mb-6 mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+                <Text className="mb-1 text-base font-bold text-white">
+                  Muscles worked
+                </Text>
+                <Text className="mb-4 text-xs text-neutral-500">
+                  Planned sets. Muscles that only help show dimmer.
+                </Text>
+                <MuscleBody
+                  intensityByGroup={muscleIntensity}
+                  colors={TRAINED_COLORS}
+                  scale={0.6}
+                />
+                <View className="mt-4 flex-row flex-wrap gap-2">
+                  {muscleSets.map(([group, sets]) => (
+                    <View
+                      key={group}
+                      className="rounded-full border border-neutral-800 bg-[#0A0A0A] px-3 py-1.5"
+                    >
+                      <Text
+                        className={
+                          sets.direct > 0 ?
+                            "text-xs font-semibold text-neutral-300"
+                          : "text-xs font-semibold text-neutral-500"
+                        }
+                      >
+                        {group}, {formatMuscleSets(sets)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+          </ScrollViewContainer>
 
-          <Pressable
-            onPress={onEdit}
-            className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
-          >
-            <Text className="text-center text-lg font-bold text-white">
-              Edit Workout
-            </Text>
-          </Pressable>
+          <View className="gap-3 px-5 pb-10 pt-4">
+            <Pressable
+              onPress={onStart}
+              className="rounded-2xl bg-green-500 py-4 active:opacity-80"
+            >
+              <Text className="text-center text-lg font-bold text-white">
+                Start Workout
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onEdit}
+              className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
+            >
+              <Text className="text-center text-lg font-bold text-white">
+                Edit Workout
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
+  );
+}
+
+function DetailExerciseRow({
+  exercise,
+  index,
+  unitSystem,
+}: {
+  exercise: WorkoutExercise;
+  index: number;
+  unitSystem: UnitSystem;
+}) {
+  const drag = useReorderableDrag();
+
+  return (
+    <Pressable
+      onLongPress={drag}
+      delayLongPress={200}
+      className="mb-3 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] py-4 pl-2 pr-4"
+    >
+      <Pressable onPressIn={drag} hitSlop={8} className="px-2 py-1">
+        <Ionicons name="reorder-three" size={22} color="#737373" />
+      </Pressable>
+
+      <View className="flex-1">
+        <View className="flex-row items-center">
+          <Text className="mr-3 text-sm font-bold text-green-500">
+            {String(index + 1).padStart(2, "0")}
+          </Text>
+
+          <Text className="flex-1 text-base font-bold text-white">
+            {exercise.name}
+          </Text>
+        </View>
+
+        <Text className="ml-8 mt-2 text-sm text-neutral-400">
+          {exercise.targetSets} sets × {exercise.targetReps} reps
+          {exercise.targetWeight ?
+            ` • ${formatWeight(exercise.targetWeight, unitSystem)}`
+          : ""}
+        </Text>
+      </View>
+    </Pressable>
   );
 }

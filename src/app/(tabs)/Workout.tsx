@@ -1,14 +1,21 @@
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
-import { useState } from "react";
+import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { useCallback, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { useEffect } from "react";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import {
+  NestedReorderableList,
+  ReorderableListReorderEvent,
+  ScrollViewContainer,
+  reorderItems,
+  useReorderableDrag,
+} from "react-native-reorderable-list";
+import { Ionicons } from "@expo/vector-icons";
+import {
+  fetchWorkouts,
+  saveExerciseOrder,
+  saveWorkoutOrder,
+} from "@/lib/workouts";
+import { WorkoutExercise } from "@/types/workoutExercise";
 
 import CreateWorkoutModal from "@/components/workout/CreateWorkoutModal";
 import { Workout } from "@/types/workout";
@@ -30,65 +37,47 @@ export default function WorkoutScreen() {
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
-  const getWorkout = async () => {
+  const loadWorkouts = async () => {
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
     if (!user) {
-      return [];
-    }
-    console.log("antes insert workout", Date.now());
-    const { data, error } = await supabase
-      .from("workouts")
-      .select("*")
-      .eq("user_id", user.id);
-
-    if (error) {
-      console.log("Erro ao buscar workouts:", error);
-      return [];
-    }
-
-    const workoutsWithExercises = await Promise.all(
-      data.map(async (workout) => {
-        const { data: exerciseData, error: exerciseError } = await supabase
-          .from("workout_exercises")
-          .select("*")
-          .eq("workout_id", workout.id)
-          .order("position");
-
-        if (exerciseError) {
-          console.log("Erro ao buscar exercícios:", exerciseError);
-        }
-
-        return {
-          id: workout.id,
-          name: workout.name ?? "Workout",
-          muscleGroups: workout.muscle_groups,
-          estimatedTime: workout.estimated_time ?? 0,
-          exercises: (exerciseData ?? []).map((exercise) => ({
-            id: exercise.id,
-            name: exercise.name,
-            muscleGroup: exercise.muscle_group,
-            targetSets: exercise.target_sets,
-            targetReps: exercise.target_reps,
-            targetWeight: exercise.target_weight ?? undefined,
-          })),
-        };
-      }),
-    );
-
-    return workoutsWithExercises;
-  };
-  useEffect(() => {
-    const loadWorkouts = async () => {
-      const data = await getWorkout();
-      setWorkouts(data);
       setLoading(false);
-    };
+      return;
+    }
 
-    loadWorkouts();
-  }, []);
+    const data = await fetchWorkouts(user.id);
+    if (data) {
+      setWorkouts(data);
+    }
+    setLoading(false);
+  };
+
+  // Recarrega sempre que a aba abre, para refletir o que está no banco
+  useFocusEffect(
+    useCallback(() => {
+      loadWorkouts();
+    }, []),
+  );
+
+  const handleReorderWorkouts = ({ from, to }: ReorderableListReorderEvent) => {
+    const reordered = reorderItems(workouts, from, to);
+    setWorkouts(reordered);
+    saveWorkoutOrder(reordered);
+  };
+
+  const handleReorderExercises = (
+    workoutId: string,
+    exercises: WorkoutExercise[],
+  ) => {
+    setWorkouts((prev) =>
+      prev.map((workout) =>
+        workout.id === workoutId ? { ...workout, exercises } : workout,
+      ),
+    );
+    saveExerciseOrder(exercises);
+  };
 
   const handleSelected = (workout: Workout) => {
     setSelectedWorkoutId(workout.id);
@@ -134,6 +123,7 @@ export default function WorkoutScreen() {
         onClose={onClose}
         setWorkouts={setWorkouts}
         setLoading={setLoading}
+        nextPosition={workouts.length}
       />
       {selectedWorkout && (
         <EditWorkoutModal
@@ -159,13 +149,20 @@ export default function WorkoutScreen() {
               params: { workoutId: selectedWorkout.id },
             });
           }}
+          onReorder={(exercises) =>
+            handleReorderExercises(selectedWorkout.id, exercises)
+          }
           workout={selectedWorkout}
         />
       )}
 
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="px-5 pt-4 pb-10"
+      <ScrollViewContainer
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: 40,
+        }}
         showsVerticalScrollIndicator={false}
       >
         <View className="mb-8">
@@ -225,69 +222,25 @@ export default function WorkoutScreen() {
               </Text>
             </View>
 
-            {workouts.map((workout) => (
-              <View
-                key={workout.id}
-                className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5"
-              >
-                <Pressable
-                  className="active:opacity-80"
-                  onPress={() => {
-                    handleSelected(workout);
+            <Text className="mb-3 text-xs text-neutral-500">
+              Hold and drag a workout to change the order.
+            </Text>
+
+            <NestedReorderableList
+              data={workouts}
+              keyExtractor={(workout) => workout.id}
+              onReorder={handleReorderWorkouts}
+              renderItem={({ item }) => (
+                <WorkoutListCard
+                  workout={item}
+                  onOpen={() => {
+                    handleSelected(item);
                     setVisibleDetail(true);
                   }}
-                >
-                  <View className="flex-row items-start justify-between">
-                    <View className="flex-1 pr-4">
-                      <Text className="text-xl font-bold text-white">
-                        {workout.name}
-                      </Text>
-
-                      <Text className="mt-2 text-sm text-neutral-400">
-                        {workout.muscleGroups.length > 0 ?
-                          workout.muscleGroups.join(" • ")
-                        : "No muscle groups selected"}
-                      </Text>
-                    </View>
-
-                    <View className="rounded-xl bg-green-500/10 px-3 py-2">
-                      <Text className="font-bold text-green-500">
-                        {workout.estimatedTime} min
-                      </Text>
-                    </View>
-                  </View>
-                </Pressable>
-
-                <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
-                  <View className="mr-8">
-                    <Text className="text-xs text-neutral-500">EXERCISES</Text>
-
-                    <Text className="mt-1 text-base font-semibold text-white">
-                      {workout.exercises.length}
-                    </Text>
-                  </View>
-
-                  <View>
-                    <Text className="text-xs text-neutral-500">
-                      ESTIMATED TIME
-                    </Text>
-
-                    <Text className="mt-1 text-base font-semibold text-white">
-                      {workout.estimatedTime} min
-                    </Text>
-                  </View>
-
-                  <Pressable
-                    className="ml-auto rounded-xl p-2 active:opacity-60"
-                    onPress={() => {
-                      setWorkoutToDelete(workout);
-                    }}
-                  >
-                    <Text className="text-lg">🗑️</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ))}
+                  onDelete={() => setWorkoutToDelete(item)}
+                />
+              )}
+            />
 
             {workoutToDelete && (
               <YouSureModal
@@ -309,7 +262,81 @@ export default function WorkoutScreen() {
             </Pressable>
           </View>
         }
-      </ScrollView>
+      </ScrollViewContainer>
+    </View>
+  );
+}
+
+function WorkoutListCard({
+  workout,
+  onOpen,
+  onDelete,
+}: {
+  workout: Workout;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const drag = useReorderableDrag();
+
+  return (
+    <View className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+      <Pressable
+        className="active:opacity-80"
+        onPress={onOpen}
+        onLongPress={drag}
+        delayLongPress={250}
+      >
+        <View className="flex-row items-start justify-between">
+          <Pressable
+            onPressIn={drag}
+            hitSlop={8}
+            className="-ml-1 mr-2 mt-0.5 py-1"
+          >
+            <Ionicons name="reorder-three" size={24} color="#737373" />
+          </Pressable>
+
+          <View className="flex-1 pr-4">
+            <Text className="text-xl font-bold text-white">{workout.name}</Text>
+
+            <Text className="mt-2 text-sm text-neutral-400">
+              {workout.muscleGroups.length > 0 ?
+                workout.muscleGroups.join(" • ")
+              : "No muscle groups selected"}
+            </Text>
+          </View>
+
+          <View className="rounded-xl bg-green-500/10 px-3 py-2">
+            <Text className="font-bold text-green-500">
+              {workout.estimatedTime} min
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      <View className="mt-5 flex-row items-end border-t border-neutral-800 pt-4">
+        <View className="mr-8">
+          <Text className="text-xs text-neutral-500">EXERCISES</Text>
+
+          <Text className="mt-1 text-base font-semibold text-white">
+            {workout.exercises.length}
+          </Text>
+        </View>
+
+        <View>
+          <Text className="text-xs text-neutral-500">ESTIMATED TIME</Text>
+
+          <Text className="mt-1 text-base font-semibold text-white">
+            {workout.estimatedTime} min
+          </Text>
+        </View>
+
+        <Pressable
+          className="ml-auto rounded-xl p-2 active:opacity-60"
+          onPress={onDelete}
+        >
+          <Text className="text-lg">🗑️</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

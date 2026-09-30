@@ -17,7 +17,13 @@ import {
 } from "@/utils/units";
 import { PreviousWorkout } from "@/lib/workoutContext";
 import { Week } from "@/types/week";
-import MuscleBody from "@/components/MuscleBody";
+import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
+import {
+  effectiveSets,
+  formatMuscleSets,
+  sumMuscleSets,
+  toIntensityLevels,
+} from "@/utils/muscleWork";
 
 type WorkoutSummaryProps = {
   workoutName: string;
@@ -30,8 +36,6 @@ type WorkoutSummaryProps = {
   week: Week;
   onDone: () => void;
 };
-
-const muscleColors = ["#14532d", "#15803d", "#22c55e", "#86efac"];
 
 const ordinal = (n: number) => {
   const lastTwo = n % 100;
@@ -186,20 +190,23 @@ export default function WorkoutSummary({
     : 0;
   const setsDelta = previous ? totalSets - previous.totalSets : 0;
 
-  const setsByGroup: Record<string, number> = {};
-  exercises.forEach((exercise) => {
-    setsByGroup[exercise.muscleGroup] =
-      (setsByGroup[exercise.muscleGroup] ?? 0) + exercise.sets.length;
-  });
-  const workedGroups = Object.entries(setsByGroup)
-    .filter(([, sets]) => sets > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const maxGroupSets = workedGroups[0]?.[1] ?? 1;
-  const muscleIntensity = Object.fromEntries(
-    workedGroups.map(([group, sets]) => [
-      group,
-      Math.max(1, Math.ceil((sets / maxGroupSets) * muscleColors.length)),
-    ]),
+  // Inclui os músculos secundários (ex.: remada também pinta traps)
+  const workedGroups = Object.entries(
+    sumMuscleSets(
+      exercises.map((exercise) => ({
+        name: exercise.name,
+        muscleGroup: exercise.muscleGroup,
+        sets: exercise.sets.length,
+      })),
+    ),
+  )
+    .filter(([, sets]) => effectiveSets(sets) > 0)
+    .sort((a, b) => effectiveSets(b[1]) - effectiveSets(a[1]));
+  const muscleIntensity = toIntensityLevels(
+    Object.fromEntries(
+      workedGroups.map(([group, sets]) => [group, effectiveSets(sets)]),
+    ),
+    TRAINED_COLORS.length,
   );
 
   return (
@@ -365,7 +372,7 @@ export default function WorkoutSummary({
             </Text>
             <MuscleBody
               intensityByGroup={muscleIntensity}
-              colors={muscleColors}
+              colors={TRAINED_COLORS}
               scale={0.7}
             />
             <View className="mt-4 flex-row flex-wrap gap-2">
@@ -374,8 +381,14 @@ export default function WorkoutSummary({
                   key={group}
                   className="rounded-full border border-neutral-800 bg-[#0A0A0A] px-3 py-1.5"
                 >
-                  <Text className="text-xs font-semibold text-neutral-300">
-                    {group}, {sets} {sets === 1 ? "set" : "sets"}
+                  <Text
+                    className={
+                      sets.direct > 0 ?
+                        "text-xs font-semibold text-neutral-300"
+                      : "text-xs font-semibold text-neutral-500"
+                    }
+                  >
+                    {group}, {formatMuscleSets(sets)}
                   </Text>
                 </View>
               ))}

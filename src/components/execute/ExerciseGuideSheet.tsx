@@ -1,4 +1,6 @@
 import { Modal, View, Text, Pressable, ScrollView } from "react-native";
+import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
+import { getMuscleInvolvement, toIntensityLevels } from "@/utils/muscleWork";
 
 export type ExerciseGuide = {
   setup: string[];
@@ -58,6 +60,12 @@ export default function ExerciseGuideSheet({
   muscleGroup,
   guide,
 }: ExerciseGuideSheetProps) {
+  const involvement = getMuscleInvolvement(name, muscleGroup);
+  const secondary = Object.entries(involvement)
+    .filter(([group]) => group !== muscleGroup)
+    .sort((a, b) => b[1] - a[1])
+    .map(([group]) => group.toLowerCase());
+
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View className="flex-1 justify-end bg-black/60">
@@ -75,7 +83,32 @@ export default function ExerciseGuideSheet({
             <Text className="text-2xl font-bold text-white">{name}</Text>
             <Text className="mt-1 text-sm text-neutral-400">
               Targets {muscleGroup.toLowerCase()}
+              {secondary.length > 0 ?
+                `, also works ${secondary.join(", ")}`
+              : ""}
             </Text>
+
+            <View className="mt-5 rounded-2xl border border-neutral-800 bg-[#0A0A0A] py-4">
+              <MuscleBody
+                intensityByGroup={toIntensityLevels(
+                  involvement,
+                  TRAINED_COLORS.length,
+                )}
+                colors={TRAINED_COLORS}
+                scale={0.55}
+              />
+              <View className="mt-3 flex-row items-center justify-center gap-2">
+                <Text className="text-xs text-neutral-500">Helps</Text>
+                {TRAINED_COLORS.map((color) => (
+                  <View
+                    key={color}
+                    className="h-2.5 w-6 rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+                <Text className="text-xs text-neutral-500">Main</Text>
+              </View>
+            </View>
 
             <View className="mt-5 aspect-video items-center justify-center rounded-2xl border border-neutral-800 bg-[#0A0A0A]">
               <View className="h-14 w-14 items-center justify-center rounded-full bg-neutral-800">

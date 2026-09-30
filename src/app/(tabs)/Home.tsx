@@ -13,6 +13,7 @@ import RecentWorkoutCard, {
   RecentWorkout,
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
+import { fetchWorkouts } from "@/lib/workouts";
 import { Workout } from "@/types/workout";
 import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
@@ -64,12 +65,8 @@ export default function HomeScreen() {
     setName(user.user_metadata.name);
     setActiveWorkout(await loadActiveWorkout());
 
-    const [workoutsResult, sessionsResult] = await Promise.all([
-      supabase
-        .from("workouts")
-        .select("*, workout_exercises(*)")
-        .eq("user_id", user.id)
-        .order("position", { referencedTable: "workout_exercises" }),
+    const [workouts, sessionsResult] = await Promise.all([
+      fetchWorkouts(user.id),
       supabase
         .from("workout_sessions")
         .select(
@@ -79,11 +76,8 @@ export default function HomeScreen() {
         .limit(200),
     ]);
 
-    if (workoutsResult.error || sessionsResult.error) {
-      console.log(
-        "Erro ao carregar a Home:",
-        workoutsResult.error ?? sessionsResult.error,
-      );
+    if (!workouts || sessionsResult.error) {
+      console.log("Erro ao carregar a Home:", sessionsResult.error);
       setLoadFailed(true);
       setIsReady(true);
       return;
@@ -133,21 +127,6 @@ export default function HomeScreen() {
         }
       : null,
     );
-
-    const workouts: Workout[] = workoutsResult.data.map((workout) => ({
-      id: workout.id,
-      name: workout.name ?? "Workout",
-      muscleGroups: workout.muscle_groups,
-      estimatedTime: workout.estimated_time ?? 0,
-      exercises: workout.workout_exercises.map((exercise) => ({
-        id: exercise.id,
-        name: exercise.name,
-        muscleGroup: exercise.muscle_group,
-        targetSets: exercise.target_sets,
-        targetReps: exercise.target_reps,
-        targetWeight: exercise.target_weight ?? undefined,
-      })),
-    }));
 
     const lastDoneAt = (workoutId: string) =>
       sessions.find((session) => session.workoutId === workoutId)?.startedAt;

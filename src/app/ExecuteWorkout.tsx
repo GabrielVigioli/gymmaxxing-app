@@ -36,7 +36,10 @@ import { formatTime } from "@/utils/formatTime";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
+import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
+import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { DEFAULT_REST_SECONDS } from "@/utils/calculateEstimatedTime";
 import {
   WorkoutContext,
   emptyWorkoutContext,
@@ -69,7 +72,6 @@ const mockGuide: ExerciseGuide = {
   ],
 };
 
-const DEFAULT_REST_SECONDS = 90;
 const REST_STEP_SECONDS = 15;
 const rpeOptions = [6, 7, 8, 9, 10];
 const rpeHints: Record<number, string> = {
@@ -101,6 +103,7 @@ export default function ExecuteWorkoutScreen() {
   useKeepAwake();
 
   const [guideVisible, setGuideVisible] = useState(false);
+  const [exerciseListVisible, setExerciseListVisible] = useState(false);
   const { workoutId, resume } = useLocalSearchParams<{
     workoutId: string;
     resume?: string;
@@ -373,6 +376,19 @@ export default function ExecuteWorkoutScreen() {
     setReps(start.reps);
   };
 
+  // Muda só a ordem deste treino; o exercício atual continua o mesmo
+  const reorderExercises = (exercises: ExerciseSession[]) => {
+    const currentId = session.exercises[currentExerciseIndex].id;
+
+    setSession({ ...session, exercises });
+    setCurrentExerciseIndex(
+      Math.max(
+        0,
+        exercises.findIndex((item) => item.id === currentId),
+      ),
+    );
+  };
+
   const goToNextExercise = () => {
     goToExercise(currentExerciseIndex + 1);
   };
@@ -445,13 +461,15 @@ export default function ExecuteWorkoutScreen() {
       previous: history.bestWeight[item.name],
     }))
     .filter(
-      (record) => record.previous !== undefined && record.weight > record.previous,
+      (record) =>
+        record.previous !== undefined && record.weight > record.previous,
     );
 
   const lastTimeForExercise = history.lastTime[exercise.name];
   const lastTimeSet =
-    lastTimeForExercise?.sets.find((set) => set.setNumber === currentSetNumber) ??
-    lastTimeForExercise?.sets[lastTimeForExercise.sets.length - 1];
+    lastTimeForExercise?.sets.find(
+      (set) => set.setNumber === currentSetNumber,
+    ) ?? lastTimeForExercise?.sets[lastTimeForExercise.sets.length - 1];
 
   if (session.finishedAt) {
     const durationSeconds = Math.floor(
@@ -527,9 +545,21 @@ export default function ExecuteWorkoutScreen() {
             </Pressable>
           ))}
         </View>
-        <Text className="mt-2 text-xs text-neutral-500">
-          Exercise {currentExerciseIndex + 1} of {session.exercises.length}
-        </Text>
+        <View className="mt-1 flex-row items-center justify-between">
+          <Text className="text-xs text-neutral-500">
+            Exercise {currentExerciseIndex + 1} of {session.exercises.length}
+          </Text>
+          <Pressable
+            onPress={() => setExerciseListVisible(true)}
+            hitSlop={8}
+            className="flex-row items-center py-1 active:opacity-70"
+          >
+            <Ionicons name="list" size={14} color="#a3a3a3" />
+            <Text className="ml-1 text-xs font-semibold text-neutral-400">
+              All exercises
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -739,6 +769,15 @@ export default function ExecuteWorkoutScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <ExerciseListSheet
+        visible={exerciseListVisible}
+        exercises={session.exercises}
+        currentIndex={currentExerciseIndex}
+        onSelect={goToExercise}
+        onReorder={reorderExercises}
+        onClose={() => setExerciseListVisible(false)}
+      />
 
       <ExerciseGuideSheet
         visible={guideVisible}

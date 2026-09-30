@@ -20,12 +20,20 @@ import {
 } from "@/utils/strengthLevels";
 import { usePreferences } from "@/lib/preferences";
 import { formatHeight, formatWeight, kgToLbs, weightUnit } from "@/utils/units";
+import { TRAINED_COLORS } from "@/components/MuscleBody";
+import {
+  MuscleSets,
+  effectiveSets,
+  formatMuscleSets,
+  getMuscleInvolvement,
+  sumMuscleSets,
+  toIntensityLevels,
+} from "@/utils/muscleWork";
 
 const MUSCLE_MAP_DAYS = 30;
 const RECOVERY_LOOKBACK_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const trainedColors = ["#14532d", "#15803d", "#22c55e", "#86efac"];
 const recoveryColors = ["#dc2626", "#f59e0b", "#a3e635", "#22c55e"];
 
 type MapMode = "trained" | "recovery";
@@ -72,7 +80,9 @@ export default function ProfileScreen() {
   const [memberSince, setMemberSince] = useState("");
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [totalVolume, setTotalVolume] = useState(0);
-  const [setsByGroup, setSetsByGroup] = useState<Record<string, number>>({});
+  const [setsByGroup, setSetsByGroup] = useState<Record<string, MuscleSets>>(
+    {},
+  );
   const [bestOneRepMax, setBestOneRepMax] = useState<Record<string, number>>(
     {},
   );
@@ -133,27 +143,34 @@ export default function ProfileScreen() {
           Date.now() - RECOVERY_LOOKBACK_DAYS * DAY_MS,
       )
       .flatMap((session) =>
-        session.session_exercises.map((exercise) => ({
-          startedAt: session.started_at,
-          muscleGroup: exercise.muscle_group,
-          sets: exercise.session_sets.length,
-        })),
+        session.session_exercises.flatMap((exercise) =>
+          // Músculos secundários também cansam, na proporção do quanto trabalham
+          Object.entries(
+            getMuscleInvolvement(exercise.name, exercise.muscle_group),
+          ).map(([muscleGroup, weight]) => ({
+            startedAt: session.started_at,
+            muscleGroup,
+            sets: exercise.session_sets.length * weight,
+          })),
+        ),
       );
 
     setRecoveryByGroup(computeRecovery(recentWork));
 
     const since = Date.now() - MUSCLE_MAP_DAYS * DAY_MS;
-    const counts: Record<string, number> = {};
 
-    data
-      .filter((session) => new Date(session.started_at).getTime() >= since)
-      .flatMap((session) => session.session_exercises)
-      .forEach((exercise) => {
-        counts[exercise.muscle_group] =
-          (counts[exercise.muscle_group] ?? 0) + exercise.session_sets.length;
-      });
-
-    setSetsByGroup(counts);
+    setSetsByGroup(
+      sumMuscleSets(
+        data
+          .filter((session) => new Date(session.started_at).getTime() >= since)
+          .flatMap((session) => session.session_exercises)
+          .map((exercise) => ({
+            name: exercise.name,
+            muscleGroup: exercise.muscle_group,
+            sets: exercise.session_sets.length,
+          })),
+      ),
+    );
 
     const bestByLift: Record<string, number> = {};
     data
@@ -230,21 +247,21 @@ export default function ProfileScreen() {
   const initial = (name || email).charAt(0).toUpperCase();
 
   const trainedRanked = Object.entries(setsByGroup)
-    .filter(([, sets]) => sets > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const maxSets = trainedRanked[0]?.[1] ?? 0;
+    .filter(([, sets]) => effectiveSets(sets) > 0)
+    .sort((a, b) => effectiveSets(b[1]) - effectiveSets(a[1]));
+  const maxSets = trainedRanked[0] ? effectiveSets(trainedRanked[0][1]) : 0;
 
-  const trainedIntensity = Object.fromEntries(
-    trainedRanked.map(([group, sets]) => [
-      group,
-      Math.max(1, Math.ceil((sets / maxSets) * trainedColors.length)),
-    ]),
+  const trainedIntensity = toIntensityLevels(
+    Object.fromEntries(
+      trainedRanked.map(([group, sets]) => [group, effectiveSets(sets)]),
+    ),
+    TRAINED_COLORS.length,
   );
 
   const trainedRows: MuscleRow[] = trainedRanked.map(([group, sets]) => ({
     group,
-    detail: `${sets} ${sets === 1 ? "set" : "sets"}`,
-    fraction: sets / maxSets,
+    detail: formatMuscleSets(sets),
+    fraction: effectiveSets(sets) / maxSets,
     color: "#22c55e",
   }));
 
@@ -365,7 +382,8 @@ export default function ProfileScreen() {
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
             {mapMode === "recovery" ?
               "Estimated from your recent sets. Sleep and food matter too."
-            : `Sets per muscle group in the last ${MUSCLE_MAP_DAYS} days`}
+            : `Sets per muscle group in the last ${MUSCLE_MAP_DAYS} days. Indirect sets come from muscles that help in other exercises.`
+            }
           </Text>
 
           {mapMode === "recovery" ?
@@ -378,7 +396,7 @@ export default function ProfileScreen() {
             />
           : <MuscleMap
               intensityByGroup={trainedIntensity}
-              colors={trainedColors}
+              colors={TRAINED_COLORS}
               legend={{ low: "Less", high: "More" }}
               rows={trainedRows}
               emptyText="Finish a workout and the muscles you trained will light up."

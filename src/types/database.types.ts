@@ -151,6 +151,7 @@ export type Database = {
           id: string
           muscle_group: string
           name: string
+          position: number
           target_reps: number
           target_sets: number
           target_weight: number | null
@@ -161,6 +162,7 @@ export type Database = {
           id?: string
           muscle_group: string
           name: string
+          position?: number
           target_reps: number
           target_sets: number
           target_weight?: number | null
@@ -171,6 +173,7 @@ export type Database = {
           id?: string
           muscle_group?: string
           name?: string
+          position?: number
           target_reps?: number
           target_sets?: number
           target_weight?: number | null
@@ -231,6 +234,7 @@ export type Database = {
           id: string
           muscle_groups: string[]
           name: string | null
+          position: number
           user_id: string
         }
         Insert: {
@@ -239,6 +243,7 @@ export type Database = {
           id?: string
           muscle_groups?: string[]
           name?: string | null
+          position?: number
           user_id: string
         }
         Update: {
@@ -247,6 +252,7 @@ export type Database = {
           id?: string
           muscle_groups?: string[]
           name?: string | null
+          position?: number
           user_id?: string
         }
         Relationships: []
