@@ -58,6 +58,7 @@ export const exercises: ExerciseAdd[] = [
   { id: "hammer-curl", name: "Hammer Curl", muscleGroup: "Biceps" },
   { id: "incline-dumbbell-curl", name: "Incline Dumbbell Curl", muscleGroup: "Biceps" },
   { id: "preacher-curl", name: "Preacher Curl", muscleGroup: "Biceps" },
+  { id: "scott-curl", name: "Scott Curl", muscleGroup: "Biceps" },
   { id: "cable-curl", name: "Cable Curl", muscleGroup: "Biceps" },
   { id: "concentration-curl", name: "Concentration Curl", muscleGroup: "Biceps" },
 
@@ -121,6 +122,7 @@ export const exercises: ExerciseAdd[] = [
   { id: "cable-crunch", name: "Cable Crunch", muscleGroup: "Abs" },
   { id: "leg-raise", name: "Leg Raise", muscleGroup: "Abs" },
   { id: "hanging-leg-raise", name: "Hanging Leg Raise", muscleGroup: "Abs" },
+  { id: "roman-chair-leg-raise", name: "Roman Chair Leg Raise", muscleGroup: "Abs" },
   { id: "plank", name: "Plank", muscleGroup: "Abs" },
   { id: "ab-wheel-rollout", name: "Ab Wheel Rollout", muscleGroup: "Abs" },
   { id: "russian-twist", name: "Russian Twist", muscleGroup: "Abs" },

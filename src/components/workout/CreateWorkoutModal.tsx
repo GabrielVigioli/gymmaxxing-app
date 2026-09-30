@@ -73,8 +73,9 @@ export default function CreateWorkoutModal({
       exercises: exercisesAdded,
     };
 
-    const exercisesToInsert = exercisesAdded.map((exercise) => ({
+    const exercisesToInsert = exercisesAdded.map((exercise, index) => ({
       workout_id: data[0].id,
+      position: index,
       name: exercise.name,
       muscle_group: exercise.muscleGroup,
       target_sets: exercise.targetSets,

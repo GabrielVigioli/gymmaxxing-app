@@ -21,7 +21,12 @@ export default function WorkoutScreen() {
   const [visibleEdit, setVisibleEdit] = useState(false);
   const [visibleDetail, setVisibleDetail] = useState(false);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [selectedWorkout, setSelectedWorkout] = useState<Workout | null>(null);
+  const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(
+    null,
+  );
+  // Derivado da lista: quando o edit atualiza workouts, isso atualiza junto
+  const selectedWorkout =
+    workouts.find((workout) => workout.id === selectedWorkoutId) ?? null;
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
@@ -49,7 +54,8 @@ export default function WorkoutScreen() {
         const { data: exerciseData, error: exerciseError } = await supabase
           .from("workout_exercises")
           .select("*")
-          .eq("workout_id", workout.id);
+          .eq("workout_id", workout.id)
+          .order("position");
 
         if (exerciseError) {
           console.log("Erro ao buscar exercícios:", exerciseError);
@@ -85,7 +91,7 @@ export default function WorkoutScreen() {
   }, []);
 
   const handleSelected = (workout: Workout) => {
-    setSelectedWorkout(workout);
+    setSelectedWorkoutId(workout.id);
   };
 
   const onClose = () => {

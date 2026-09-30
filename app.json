@@ -12,7 +12,7 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "package": "com.gabrielvigioli.gymmaxxing",
@@ -44,6 +44,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "90d28286-a17c-4830-9875-7238efe7deab"
+      }
     }
   }
 }

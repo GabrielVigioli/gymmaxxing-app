@@ -78,6 +78,7 @@ export default function EditWorkoutModal({
 
     const exercisesToInsert = toInsert.map((exercise) => ({
       workout_id: workout.id,
+      position: exercisesAdded.indexOf(exercise),
       name: exercise.name,
       muscle_group: exercise.muscleGroup,
       target_sets: exercise.targetSets,
@@ -132,6 +133,7 @@ export default function EditWorkoutModal({
             target_reps: exercise.targetReps,
             target_sets: exercise.targetSets,
             target_weight: exercise.targetWeight,
+            position: exercisesAdded.indexOf(exercise),
           })
           .eq("id", exercise.id);
       }),
@@ -141,7 +143,12 @@ export default function EditWorkoutModal({
       name,
       muscleGroups: selectedMuscles,
       estimatedTime: calculateEstimateTime(exercisesAdded),
-      exercises: [...toUpdate, ...newExercises],
+      // Mantém a ordem da tela, trocando os novos pelos ids que o banco gerou
+      exercises: exercisesAdded.map((exercise) =>
+        oldIdsSet.has(exercise.id) ?
+          exercise
+        : newExercises[toInsert.indexOf(exercise)],
+      ),
     };
     const hasError = updateResults.some((result) => result.error);
 

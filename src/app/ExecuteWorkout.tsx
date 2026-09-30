@@ -178,7 +178,8 @@ export default function ExecuteWorkoutScreen() {
     const { data: exerciseData, error: exerciseError } = await supabase
       .from("workout_exercises")
       .select("*")
-      .eq("workout_id", workoutId);
+      .eq("workout_id", workoutId)
+      .order("position");
 
     if (exerciseError) {
       console.log("Erro colentando exercicios", exerciseError);

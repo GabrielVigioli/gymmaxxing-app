@@ -68,7 +68,8 @@ export default function HomeScreen() {
       supabase
         .from("workouts")
         .select("*, workout_exercises(*)")
-        .eq("user_id", user.id),
+        .eq("user_id", user.id)
+        .order("position", { referencedTable: "workout_exercises" }),
       supabase
         .from("workout_sessions")
         .select(
