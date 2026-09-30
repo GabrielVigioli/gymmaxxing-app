@@ -35,6 +35,10 @@ import { formatTime } from "@/utils/formatTime";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
+import {
+  beatenRecords,
+  recordSetIndexes,
+} from "@/utils/personalRecords";
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
@@ -74,6 +78,7 @@ const suggestionLabels: Record<SuggestionKind, string> = {
 };
 
 const REST_STEP_SECONDS = 15;
+const RECORD_FLASH_MS = 6000;
 
 // Saltos rápidos de carga: uma anilha pequena de cada lado ou um par
 const quickWeightSteps = (unitSystem: UnitSystem) =>
@@ -151,6 +156,13 @@ export default function ExecuteWorkoutScreen() {
   const [pendingActive, setPendingActive] = useState<ActiveWorkout | null>(
     null,
   );
+  // Aviso rápido depois de uma série que bateu recorde
+  const [recordFlash, setRecordFlash] = useState<{
+    exerciseName: string;
+    weight: number;
+    reps: number;
+    until: number;
+  } | null>(null);
 
   const getWorkout = async (skipActiveCheck = false) => {
     if (resume !== "1" && !skipActiveCheck) {
@@ -464,6 +476,20 @@ export default function ExecuteWorkoutScreen() {
       rpe,
       completedAt: new Date().toISOString(),
     };
+
+    const isRecordSet = recordSetIndexes(
+      [...exercise.sets, newSet],
+      history.best[exercise.name],
+    ).has(exercise.sets.length);
+    if (isRecordSet) {
+      setRecordFlash({
+        exerciseName: exercise.name,
+        weight,
+        reps,
+        until: Date.now() + RECORD_FLASH_MS,
+      });
+    }
+
     setSession({
       ...session,
       exercises: session.exercises.map((item, index) =>
@@ -520,16 +546,16 @@ export default function ExecuteWorkoutScreen() {
   };
 
   const personalRecords = session.exercises
-    .filter((item) => item.sets.length > 0)
     .map((item) => ({
       name: item.name,
-      weight: Math.max(...item.sets.map((set) => set.weight)),
-      previous: history.bestWeight[item.name],
+      records: beatenRecords(item.sets, history.best[item.name]),
     }))
-    .filter(
-      (record) =>
-        record.previous !== undefined && record.weight > record.previous,
-    );
+    .filter((item) => item.records.length > 0);
+  const recordSets = recordSetIndexes(
+    exercise.sets,
+    history.best[exercise.name],
+  );
+  const showRecordFlash = recordFlash !== null && now < recordFlash.until;
 
   const lastTimeForExercise = history.lastTime[exercise.name];
   const suggestion = suggestProgression(
@@ -720,6 +746,22 @@ export default function ExecuteWorkoutScreen() {
           </Pressable>
         </View>
 
+        {showRecordFlash && (
+          <View className="mb-4 flex-row items-center rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <Text className="mr-3 text-2xl">🏆</Text>
+            <View className="flex-1">
+              <Text className="text-base font-bold text-white">New PR!</Text>
+              <Text className="mt-0.5 text-sm text-neutral-300">
+                {recordFlash.exerciseName},{" "}
+                {recordFlash.weight > 0 ?
+                  `${formatWeight(recordFlash.weight, unitSystem)} × `
+                : ""}
+                {recordFlash.reps}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {isResting && (
           <RestTimer
             secondsLeft={restSecondsLeft}
@@ -864,13 +906,20 @@ export default function ExecuteWorkoutScreen() {
               </Pressable>
             </View>
 
-            {exercise.sets.map((set) => (
+            {exercise.sets.map((set, index) => (
               <View
                 key={set.id}
-                className="mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
+                className={
+                  recordSets.has(index) ?
+                    "mb-2 flex-row items-center justify-between rounded-2xl border border-amber-500/40 bg-[#151515] px-4 py-3"
+                  : "mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
+                }
               >
                 <Text className="font-semibold text-neutral-400">
                   Set {set.setNumber}
+                  {recordSets.has(index) && (
+                    <Text className="font-bold text-amber-400"> · PR</Text>
+                  )}
                 </Text>
                 <Text
                   className="text-base font-bold text-white"

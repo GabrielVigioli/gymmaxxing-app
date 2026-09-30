@@ -16,6 +16,10 @@ import {
   weightUnit,
 } from "@/utils/units";
 import { PreviousWorkout } from "@/lib/workoutContext";
+import {
+  BeatenRecord,
+  RECORD_LABELS,
+} from "@/utils/personalRecords";
 import { Week } from "@/types/week";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import {
@@ -31,7 +35,7 @@ type WorkoutSummaryProps = {
   totalSets: number;
   totalVolume: number;
   exercises: ExerciseSession[];
-  personalRecords: { name: string; weight: number; previous: number }[];
+  personalRecords: { name: string; records: BeatenRecord[] }[];
   previous: PreviousWorkout | null;
   week: Week;
   onDone: () => void;
@@ -182,6 +186,14 @@ export default function WorkoutSummary({
     );
 
   const comparison = getComparison(totalVolume);
+  const recordCount = personalRecords.reduce(
+    (acc, item) => acc + item.records.length,
+    0,
+  );
+  const formatRecord = (record: BeatenRecord, value: number) =>
+    record.kind === "volume" ?
+      formatVolume(value, unitSystem)
+    : formatWeight(value, unitSystem);
 
   const volumeDelta = previous ? totalVolume - previous.volume : 0;
   const minutesDelta =
@@ -312,22 +324,32 @@ export default function WorkoutSummary({
         {personalRecords.length > 0 && (
           <View className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
             <Text className="mb-3 text-base font-bold text-white">
-              🏆 {personalRecords.length === 1 ? "New PR!" : `${personalRecords.length} new PRs!`}
+              🏆 {recordCount === 1 ? "New PR!" : `${recordCount} new PRs!`}
             </Text>
-            {personalRecords.map((record) => (
-              <View
-                key={record.name}
-                className="mb-2 flex-row items-center justify-between"
-              >
-                <Text className="flex-1 pr-3 text-sm font-semibold text-white">
-                  {record.name}
+            {personalRecords.map((item) => (
+              <View key={item.name} className="mb-3">
+                <Text className="mb-1 text-sm font-semibold text-white">
+                  {item.name}
                 </Text>
-                <Text className="text-sm text-neutral-400">
-                  {formatWeight(record.previous, unitSystem)} →{" "}
-                  <Text className="font-bold text-amber-400">
-                    {formatWeight(record.weight, unitSystem)}
-                  </Text>
-                </Text>
+                {item.records.map((record) => (
+                  <View
+                    key={record.kind}
+                    className="mt-1 flex-row items-center justify-between"
+                  >
+                    <Text className="text-sm text-neutral-500">
+                      {RECORD_LABELS[record.kind]}
+                    </Text>
+                    <Text
+                      className="text-sm text-neutral-400"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {formatRecord(record, record.previous)} →{" "}
+                      <Text className="font-bold text-amber-400">
+                        {formatRecord(record, record.current)}
+                      </Text>
+                    </Text>
+                  </View>
+                ))}
               </View>
             ))}
           </View>

@@ -25,6 +25,7 @@ import { ExerciseSets } from "@/utils/muscleWork";
 import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
+import { countRecordsBySession } from "@/utils/personalRecords";
 
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
@@ -56,6 +57,7 @@ type HistoryItem = {
   durationSeconds: number;
   totalSets: number;
   totalVolume: number;
+  records: number;
   exercises: ExerciseSets[];
 };
 
@@ -96,6 +98,16 @@ export default function ProgressScreen() {
       return;
     }
 
+    const sessionRows = data.map((session) => ({
+      id: session.id,
+      startedAt: session.started_at,
+      exercises: session.session_exercises.map((exercise) => ({
+        name: exercise.name,
+        sets: exercise.session_sets,
+      })),
+    }));
+    const recordsBySession = countRecordsBySession(sessionRows);
+
     const items: HistoryItem[] = data.map((session) => {
       const sets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
@@ -115,6 +127,7 @@ export default function ProgressScreen() {
         ),
         totalSets: sets.length,
         totalVolume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        records: recordsBySession[session.id] ?? 0,
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
@@ -123,16 +136,7 @@ export default function ProgressScreen() {
       };
     });
 
-    const series = buildExerciseSeries(
-      data.map((session) => ({
-        id: session.id,
-        startedAt: session.started_at,
-        exercises: session.session_exercises.map((exercise) => ({
-          name: exercise.name,
-          sets: exercise.session_sets,
-        })),
-      })),
-    );
+    const series = buildExerciseSeries(sessionRows);
 
     setLoadFailed(false);
     setHistory(items);
@@ -363,6 +367,14 @@ export default function ProgressScreen() {
                     {formatSessionDate(item.startedAt)}
                   </Text>
                 </View>
+
+                {item.records > 0 && (
+                  <View className="mt-2 self-start rounded-full bg-amber-500/15 px-3 py-1">
+                    <Text className="text-xs font-bold text-amber-400">
+                      🏆 {item.records} {item.records === 1 ? "PR" : "PRs"}
+                    </Text>
+                  </View>
+                )}
 
                 <View className="mt-5 flex-row border-t border-neutral-800 pt-4">
                   <View className="mr-8">

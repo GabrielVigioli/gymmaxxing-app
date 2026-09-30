@@ -13,6 +13,13 @@ import { formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
 import { formatVolume, formatWeight } from "@/utils/units";
+import { loadExerciseHistory } from "@/lib/exerciseHistory";
+import {
+  BeatenRecord,
+  RECORD_LABELS,
+  beatenRecords,
+  recordSetIndexes,
+} from "@/utils/personalRecords";
 
 type DetailSet = {
   id: string;
@@ -27,6 +34,8 @@ type DetailExercise = {
   name: string;
   targetSets: number;
   sets: DetailSet[];
+  records: BeatenRecord[];
+  recordSets: Set<number>;
 };
 
 type SessionDetail = {
@@ -95,13 +104,16 @@ export default function SessionDetailScreen() {
       return;
     }
 
+    // Recordes comparados só com os treinos feitos antes deste
+    const earlier = await loadExerciseHistory(
+      data.session_exercises.map((exercise) => exercise.name),
+      data.started_at,
+    );
+
     const exercises: DetailExercise[] = [...data.session_exercises]
       .sort((a, b) => a.position - b.position)
-      .map((exercise) => ({
-        id: exercise.id,
-        name: exercise.name,
-        targetSets: exercise.target_sets,
-        sets: [...exercise.session_sets]
+      .map((exercise) => {
+        const sets = [...exercise.session_sets]
           .sort((a, b) => a.set_number - b.set_number)
           .map((set) => ({
             id: set.id,
@@ -109,8 +121,18 @@ export default function SessionDetailScreen() {
             weight: set.weight,
             reps: set.reps,
             rpe: set.rpe,
-          })),
-      }));
+          }));
+        const previous = earlier.best[exercise.name];
+
+        return {
+          id: exercise.id,
+          name: exercise.name,
+          targetSets: exercise.target_sets,
+          sets,
+          records: beatenRecords(sets, previous),
+          recordSets: recordSetIndexes(sets, previous),
+        };
+      });
 
     setDetail({
       workoutName: data.workout_name,
@@ -224,13 +246,34 @@ export default function SessionDetailScreen() {
               </Text>
             </View>
 
-            {exercise.sets.map((set) => (
+            {exercise.records.length > 0 && (
+              <View className="mt-2 flex-row flex-wrap gap-2">
+                {exercise.records.map((record) => (
+                  <View
+                    key={record.kind}
+                    className="rounded-full bg-amber-500/15 px-3 py-1"
+                  >
+                    <Text className="text-xs font-bold text-amber-400">
+                      🏆 {RECORD_LABELS[record.kind]} PR,{" "}
+                      {record.kind === "volume" ?
+                        formatVolume(record.current, unitSystem)
+                      : formatWeight(record.current, unitSystem)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {exercise.sets.map((set, index) => (
               <View
                 key={set.id}
                 className="mt-2 flex-row items-center justify-between"
               >
                 <Text className="text-sm text-neutral-500">
                   Set {set.setNumber}
+                  {exercise.recordSets.has(index) && (
+                    <Text className="font-bold text-amber-400"> · PR</Text>
+                  )}
                 </Text>
                 <Text
                   className="text-sm font-semibold text-neutral-300"
