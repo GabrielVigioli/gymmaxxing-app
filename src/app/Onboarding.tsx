@@ -13,6 +13,7 @@ import { usePreferences } from "@/lib/preferences";
 import { logBodyWeight } from "@/lib/bodyWeight";
 import SetStepper from "@/components/execute/SetStepper";
 import ChoiceCard from "@/components/ChoiceCard";
+import LanguageToggle from "@/components/LanguageToggle";
 import {
   CM_PER_INCH,
   KG_PER_LB,
@@ -212,6 +213,9 @@ export default function OnboardingScreen() {
 
     return (
       <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+        <View className="mb-4 flex-row justify-end">
+          <LanguageToggle />
+        </View>
         <View className="flex-row items-center justify-between">
           <View className="flex-1 flex-row gap-1.5 pr-6">
             {wizardSteps.map((item, index) => (
