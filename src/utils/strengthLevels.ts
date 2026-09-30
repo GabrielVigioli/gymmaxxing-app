@@ -1,4 +1,5 @@
 import { Sex } from "@/lib/preferences";
+import { tr } from "@/i18n";
 
 export const STRENGTH_LEVELS = [
   { name: "Beginner", color: "#a3a3a3" },
@@ -8,6 +9,9 @@ export const STRENGTH_LEVELS = [
   { name: "Elite", color: "#f97316" },
   { name: "World Class", color: "#ef4444" },
 ];
+
+export const strengthLevelName = (index: number) =>
+  tr().stats.strengthLevels[index] ?? STRENGTH_LEVELS[index]?.name ?? "";
 
 type Thresholds = [number, number, number, number, number];
 

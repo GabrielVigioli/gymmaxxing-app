@@ -1,30 +1,37 @@
 import { supabase } from "@/lib/supabase";
+import { ExerciseBests, bestsOf, mergeBests } from "@/utils/personalRecords";
 
 export type PastSet = {
   setNumber: number;
   weight: number;
   reps: number;
+  rpe: number;
 };
 
 export type ExerciseHistory = {
   lastTime: Record<string, { date: string; sets: PastSet[] }>;
-  bestWeight: Record<string, number>;
+  // Recordes de cada exercício (carga, 1RM estimado e volume)
+  best: Record<string, ExerciseBests>;
 };
 
-export const emptyHistory: ExerciseHistory = { lastTime: {}, bestWeight: {} };
+export const emptyHistory: ExerciseHistory = { lastTime: {}, best: {} };
 
+// Com `before`, considera só os treinos anteriores a essa data
 export async function loadExerciseHistory(
   exerciseNames: string[],
+  before?: string,
 ): Promise<ExerciseHistory> {
   if (exerciseNames.length === 0) return emptyHistory;
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("workout_sessions")
     .select(
-      "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps))",
+      "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe))",
     )
-    .in("session_exercises.name", exerciseNames)
-    .order("started_at", { ascending: false });
+    .in("session_exercises.name", exerciseNames);
+  if (before) query = query.lt("started_at", before);
+
+  const { data, error } = await query.order("started_at", { ascending: false });
 
   if (error) {
     console.log("Erro ao buscar histórico dos exercícios:", error);
@@ -32,7 +39,7 @@ export async function loadExerciseHistory(
   }
 
   const lastTime: ExerciseHistory["lastTime"] = {};
-  const bestWeight: ExerciseHistory["bestWeight"] = {};
+  const best: ExerciseHistory["best"] = {};
 
   data.forEach((session) => {
     session.session_exercises.forEach((exercise) => {
@@ -44,19 +51,18 @@ export async function loadExerciseHistory(
           setNumber: set.set_number,
           weight: set.weight,
           reps: set.reps,
+          rpe: set.rpe,
         }));
 
       if (!lastTime[exercise.name]) {
         lastTime[exercise.name] = { date: session.started_at, sets };
       }
 
-      const heaviest = Math.max(...sets.map((set) => set.weight));
-      bestWeight[exercise.name] = Math.max(
-        bestWeight[exercise.name] ?? 0,
-        heaviest,
-      );
+      const previous = best[exercise.name];
+      best[exercise.name] =
+        previous ? mergeBests(previous, bestsOf(sets)) : bestsOf(sets);
     });
   });
 
-  return { lastTime, bestWeight };
+  return { lastTime, best };
 }

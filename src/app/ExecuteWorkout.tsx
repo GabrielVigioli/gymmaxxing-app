@@ -28,15 +28,32 @@ import {
 import SetStepper from "@/components/execute/SetStepper";
 import RestTimer from "@/components/execute/RestTimer";
 import { supabase } from "@/lib/supabase";
-import ExerciseGuideSheet, {
-  ExerciseGuide,
-} from "@/components/execute/ExerciseGuideSheet";
+import ExerciseGuideSheet from "@/components/execute/ExerciseGuideSheet";
+import { getExerciseGuide } from "@/data/exerciseGuides";
 import { Workout } from "@/types/workout";
 import { formatTime } from "@/utils/formatTime";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
+import {
+  beatenRecords,
+  recordSetIndexes,
+} from "@/utils/personalRecords";
+import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
+import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { createUuid, isUuid } from "@/utils/uuid";
+import {
+  cancelRestEnd,
+  scheduleRestEnd,
+  setupRestNotifications,
+} from "@/lib/restNotification";
+import {
+  UNKNOWN_REST_SECONDS,
+  formatRest,
+  getRestSeconds,
+} from "@/utils/restTime";
+import { suggestProgression } from "@/utils/progression";
 import {
   WorkoutContext,
   emptyWorkoutContext,
@@ -45,47 +62,41 @@ import {
 import { computeWeekStats } from "@/utils/weekStats";
 import { usePreferences } from "@/lib/preferences";
 import {
+  UnitSystem,
+  formatVolume,
   formatWeight,
+  fromDisplayWeight,
   toDisplayWeight,
   weightStep,
   weightUnit,
 } from "@/utils/units";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
-const mockGuide: ExerciseGuide = {
-  setup: [
-    "Lie on the bench with your eyes right under the bar.",
-    "Grip the bar a little wider than shoulder width.",
-    "Pull your shoulder blades back and down, feet flat on the floor.",
-  ],
-  movement: [
-    "Unrack the bar and hold it over your shoulders with arms straight.",
-    "Lower it with control to the middle of your chest.",
-    "Press back up until your arms are straight, without bouncing.",
-  ],
-  mistakes: [
-    "Flaring the elbows straight out to the sides. Keep them around 45°.",
-    "Lifting your hips off the bench to push more weight.",
-    "Bouncing the bar off your chest.",
-  ],
-};
-
-const DEFAULT_REST_SECONDS = 90;
 const REST_STEP_SECONDS = 15;
+const RECORD_FLASH_MS = 6000;
+
+// Saltos rápidos de carga: uma anilha pequena de cada lado ou um par
+const quickWeightSteps = (unitSystem: UnitSystem) =>
+  unitSystem === "imperial" ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5];
 const rpeOptions = [6, 7, 8, 9, 10];
-const rpeHints: Record<number, string> = {
-  6: "Easy, 4+ reps left",
-  7: "Solid, about 3 reps left",
-  8: "Hard, about 2 reps left",
-  9: "Very hard, 1 rep left",
-  10: "Max effort, nothing left",
-};
 
 const getStartingValues = (
   exercise: ExerciseSession,
   history: ExerciseHistory,
+  unitSystem: UnitSystem,
 ) => {
   const lastSetToday = exercise.sets[exercise.sets.length - 1];
   const lastTimeFirstSet = history.lastTime[exercise.name]?.sets[0];
+  const suggestion = suggestProgression(
+    history.lastTime[exercise.name]?.sets,
+    exercise.targetReps,
+    unitSystem,
+  );
+
+  // Primeira série do exercício hoje: começa pela carga sugerida
+  if (!lastSetToday && suggestion) {
+    return { weight: suggestion.weight, reps: suggestion.reps };
+  }
 
   return {
     weight:
@@ -98,9 +109,11 @@ const getStartingValues = (
 };
 
 export default function ExecuteWorkoutScreen() {
+  const { t } = useI18n();
   useKeepAwake();
 
   const [guideVisible, setGuideVisible] = useState(false);
+  const [exerciseListVisible, setExerciseListVisible] = useState(false);
   const { workoutId, resume } = useLocalSearchParams<{
     workoutId: string;
     resume?: string;
@@ -123,7 +136,7 @@ export default function ExecuteWorkoutScreen() {
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
-  const [restTotal, setRestTotal] = useState(DEFAULT_REST_SECONDS);
+  const [restTotal, setRestTotal] = useState(UNKNOWN_REST_SECONDS);
   const [finishDialogVisible, setFinishDialogVisible] = useState(false);
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -132,6 +145,13 @@ export default function ExecuteWorkoutScreen() {
   const [pendingActive, setPendingActive] = useState<ActiveWorkout | null>(
     null,
   );
+  // Aviso rápido depois de uma série que bateu recorde
+  const [recordFlash, setRecordFlash] = useState<{
+    exerciseName: string;
+    weight: number;
+    reps: number;
+    until: number;
+  } | null>(null);
 
   const getWorkout = async (skipActiveCheck = false) => {
     if (resume !== "1" && !skipActiveCheck) {
@@ -173,7 +193,7 @@ export default function ExecuteWorkoutScreen() {
     }
     setName(
       workoutData.find((w) => w.id === workoutId)?.name ||
-        "Treino não encontrado",
+        t.execute.notFound,
     );
     const { data: exerciseData, error: exerciseError } = await supabase
       .from("workout_exercises")
@@ -195,6 +215,7 @@ export default function ExecuteWorkoutScreen() {
         targetReps: exercise.target_reps,
         targetSets: exercise.target_sets,
         targetWeight: exercise.target_weight ?? undefined,
+        restSeconds: exercise.rest_seconds ?? undefined,
         sets: [],
       };
     });
@@ -205,13 +226,13 @@ export default function ExecuteWorkoutScreen() {
     setHistory(loadedHistory);
 
     if (exercises[0]) {
-      const start = getStartingValues(exercises[0], loadedHistory);
+      const start = getStartingValues(exercises[0], loadedHistory, unitSystem);
       setWeight(start.weight);
       setReps(start.reps);
     }
 
     setSession({
-      id: String(Date.now()),
+      id: createUuid(),
       workoutId,
       startedAt: new Date().toISOString(),
       exercises,
@@ -241,11 +262,36 @@ export default function ExecuteWorkoutScreen() {
   }, [now, restEndsAt]);
 
   useEffect(() => {
+    setupRestNotifications();
+  }, []);
+
+  // Aviso de fim do descanso para quando o app estiver em segundo plano.
+  // Muda o descanso (ajuste, pular, fim do treino, sair da tela): cancela e
+  // agenda de novo se ainda houver descanso
+  useEffect(() => {
+    if (!restEndsAt || !session) return;
+
+    const next = session.exercises[currentExerciseIndex];
+    const label =
+      next ?
+        t.execute.notification.nextSet(
+          exerciseLabel(next.name),
+          Math.min(next.sets.length + 1, next.targetSets),
+        )
+      : t.execute.notification.nextSetGeneric;
+    const pending = scheduleRestEnd((restEndsAt - Date.now()) / 1000, label);
+
+    return () => {
+      pending.then(cancelRestEnd);
+    };
+  }, [restEndsAt]);
+
+  useEffect(() => {
     if (!session || session.finishedAt) return;
 
     saveActiveWorkout({
       session,
-      workoutName: name ?? "Workout",
+      workoutName: name ?? t.execute.defaultName,
       currentExerciseIndex,
       weight,
       reps,
@@ -279,19 +325,19 @@ export default function ExecuteWorkoutScreen() {
             <ActivityIndicator size="small" color="#22c55e" />
           </View>
           <Text className="text-xl font-bold text-white">
-            Getting your workout ready
+            {t.execute.loading}
           </Text>
           <Text className="mt-2 text-sm text-neutral-500">
-            Loading your exercises and targets
+            {t.execute.loadingHint}
           </Text>
         </View>
 
         <ConfirmDialog
           visible={pendingActive !== null}
-          title="Workout in progress"
-          message={`You haven't finished ${pendingActive?.workoutName ?? "your last workout"}. Starting a new one will discard its sets.`}
-          confirmLabel="Start new"
-          cancelLabel={`Resume ${pendingActive?.workoutName ?? ""}`.trim()}
+          title={t.execute.pending.title}
+          message={t.execute.pending.message(pendingActive?.workoutName)}
+          confirmLabel={t.execute.pending.startNew}
+          cancelLabel={t.execute.pending.resume(pendingActive?.workoutName)}
           destructive
           onConfirm={async () => {
             await clearActiveWorkout();
@@ -331,6 +377,10 @@ export default function ExecuteWorkoutScreen() {
     (acc, cur) => acc + Math.max(0, cur.targetSets - cur.sets.length),
     0,
   );
+  const plannedSets = session.exercises.reduce(
+    (acc, cur) => acc + Math.max(cur.targetSets, cur.sets.length),
+    0,
+  );
   const totalVolume = session.exercises.reduce((acc, cur) => {
     const exerciseVolume = cur.sets.reduce((setAcc, set) => {
       return setAcc + set.weight * set.reps;
@@ -351,6 +401,25 @@ export default function ExecuteWorkoutScreen() {
     setRestTotal((prev) => Math.max(1, prev + deltaSeconds));
   };
 
+  // Tira a última série do exercício atual (toque errado) e volta os valores
+  const undoLastSet = () => {
+    const last = exercise.sets[exercise.sets.length - 1];
+    if (!last) return;
+
+    setSession({
+      ...session,
+      exercises: session.exercises.map((item, index) =>
+        index === currentExerciseIndex ?
+          { ...item, sets: item.sets.slice(0, -1) }
+        : item,
+      ),
+    });
+    setWeight(last.weight);
+    setReps(last.reps);
+    setRpe(last.rpe);
+    setRestEndsAt(null);
+  };
+
   const addSet = () => {
     setSession({
       ...session,
@@ -366,11 +435,24 @@ export default function ExecuteWorkoutScreen() {
     const target = session.exercises[index];
     if (!target || index === currentExerciseIndex) return;
 
-    const start = getStartingValues(target, history);
+    const start = getStartingValues(target, history, unitSystem);
 
     setCurrentExerciseIndex(index);
     setWeight(start.weight);
     setReps(start.reps);
+  };
+
+  // Muda só a ordem deste treino; o exercício atual continua o mesmo
+  const reorderExercises = (exercises: ExerciseSession[]) => {
+    const currentId = session.exercises[currentExerciseIndex].id;
+
+    setSession({ ...session, exercises });
+    setCurrentExerciseIndex(
+      Math.max(
+        0,
+        exercises.findIndex((item) => item.id === currentId),
+      ),
+    );
   };
 
   const goToNextExercise = () => {
@@ -386,6 +468,20 @@ export default function ExecuteWorkoutScreen() {
       rpe,
       completedAt: new Date().toISOString(),
     };
+
+    const isRecordSet = recordSetIndexes(
+      [...exercise.sets, newSet],
+      history.best[exercise.name],
+    ).has(exercise.sets.length);
+    if (isRecordSet) {
+      setRecordFlash({
+        exerciseName: exercise.name,
+        weight,
+        reps,
+        until: Date.now() + RECORD_FLASH_MS,
+      });
+    }
+
     setSession({
       ...session,
       exercises: session.exercises.map((item, index) =>
@@ -399,7 +495,7 @@ export default function ExecuteWorkoutScreen() {
     const isWorkoutDone = isLastSet && !nextExercise;
 
     if (!isWorkoutDone) {
-      startRest(DEFAULT_REST_SECONDS);
+      startRest(getRestSeconds(exercise));
     }
 
     if (isLastSet) {
@@ -416,13 +512,20 @@ export default function ExecuteWorkoutScreen() {
 
     const finishedSession = {
       ...session,
+      // Treinos em andamento de antes desta versão não têm UUID
+      id: isUuid(session.id) ? session.id : createUuid(),
       finishedAt: new Date().toISOString(),
     };
 
+    // Guarda o id antes de enviar: se falhar, tentar de novo usa o mesmo
+    setSession({ ...session, id: finishedSession.id });
     setSaving(true);
     setSaveFailed(false);
 
-    const saved = await saveWorkoutSession(finishedSession, name ?? "Workout");
+    const saved = await saveWorkoutSession(
+      finishedSession,
+      name ?? t.execute.defaultName,
+    );
 
     setSaving(false);
 
@@ -438,20 +541,31 @@ export default function ExecuteWorkoutScreen() {
   };
 
   const personalRecords = session.exercises
-    .filter((item) => item.sets.length > 0)
     .map((item) => ({
       name: item.name,
-      weight: Math.max(...item.sets.map((set) => set.weight)),
-      previous: history.bestWeight[item.name],
+      records: beatenRecords(item.sets, history.best[item.name]),
     }))
-    .filter(
-      (record) => record.previous !== undefined && record.weight > record.previous,
-    );
+    .filter((item) => item.records.length > 0);
+  const recordSets = recordSetIndexes(
+    exercise.sets,
+    history.best[exercise.name],
+  );
+  const showRecordFlash = recordFlash !== null && now < recordFlash.until;
 
   const lastTimeForExercise = history.lastTime[exercise.name];
+  const suggestion = suggestProgression(
+    lastTimeForExercise?.sets,
+    exercise.targetReps,
+    unitSystem,
+  );
+  const usingSuggestion =
+    suggestion !== null &&
+    Math.abs(weight - suggestion.weight) < 0.01 &&
+    reps === suggestion.reps;
   const lastTimeSet =
-    lastTimeForExercise?.sets.find((set) => set.setNumber === currentSetNumber) ??
-    lastTimeForExercise?.sets[lastTimeForExercise.sets.length - 1];
+    lastTimeForExercise?.sets.find(
+      (set) => set.setNumber === currentSetNumber,
+    ) ?? lastTimeForExercise?.sets[lastTimeForExercise.sets.length - 1];
 
   if (session.finishedAt) {
     const durationSeconds = Math.floor(
@@ -496,13 +610,22 @@ export default function ExecuteWorkoutScreen() {
           >
             {formatTime(elapsedSeconds)}
           </Text>
+          <Text
+            className="text-xs text-neutral-500"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {t.execute.header.setsProgress(totalSets, plannedSets)} ·{" "}
+            {formatVolume(totalVolume, unitSystem)}
+          </Text>
         </View>
 
         <Pressable
           onPress={() => setFinishDialogVisible(true)}
-          className="rounded-full px-3 py-2 active:opacity-70"
+          className="rounded-full bg-green-500/15 px-4 py-2 active:opacity-70"
         >
-          <Text className="text-base font-bold text-green-500">Finish</Text>
+          <Text className="text-base font-bold text-green-500">
+            {t.execute.header.finish}
+          </Text>
         </Pressable>
       </View>
 
@@ -527,9 +650,24 @@ export default function ExecuteWorkoutScreen() {
             </Pressable>
           ))}
         </View>
-        <Text className="mt-2 text-xs text-neutral-500">
-          Exercise {currentExerciseIndex + 1} of {session.exercises.length}
-        </Text>
+        <View className="mt-1 flex-row items-center justify-between">
+          <Text className="text-xs text-neutral-500">
+            {t.execute.header.exerciseOf(
+              currentExerciseIndex + 1,
+              session.exercises.length,
+            )}
+          </Text>
+          <Pressable
+            onPress={() => setExerciseListVisible(true)}
+            hitSlop={8}
+            className="flex-row items-center py-1 active:opacity-70"
+          >
+            <Ionicons name="list" size={14} color="#a3a3a3" />
+            <Text className="ml-1 text-xs font-semibold text-neutral-400">
+              {t.execute.header.allExercises}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -539,7 +677,7 @@ export default function ExecuteWorkoutScreen() {
       >
         <View className="flex-row items-center justify-between">
           <Text className="flex-1 pr-3 text-2xl font-bold text-white">
-            {exercise.name}
+            {exerciseLabel(exercise.name)}
           </Text>
           <Pressable
             onPress={() => setGuideVisible(true)}
@@ -547,16 +685,20 @@ export default function ExecuteWorkoutScreen() {
           >
             <Text className="mr-1.5 text-xs text-neutral-300">▶</Text>
             <Text className="text-sm font-semibold text-neutral-200">
-              How to do it
+              {t.execute.header.howTo}
             </Text>
           </Pressable>
         </View>
-        <Text className="mt-1 text-sm text-neutral-400">
-          {exercise.muscleGroup}, target {exercise.targetSets} sets of{" "}
-          {exercise.targetReps}
+        <Text className="mt-3 text-sm text-neutral-400">
+          {t.execute.target(
+            muscleLabel(exercise.muscleGroup),
+            exercise.targetSets,
+            exercise.targetReps,
+          )}
           {exercise.targetWeight ?
-            ` at ${formatWeight(exercise.targetWeight, unitSystem)}`
+            t.execute.targetAt(formatWeight(exercise.targetWeight, unitSystem))
           : ""}
+          {t.execute.targetRest(formatRest(getRestSeconds(exercise)))}
         </Text>
 
         <View className="mt-5 mb-5 flex-row gap-2">
@@ -579,17 +721,21 @@ export default function ExecuteWorkoutScreen() {
               >
                 <Text
                   className={
-                    isDone ? "font-bold text-green-500"
+                    isDone ? "text-xs font-bold text-green-500"
                     : isCurrent ?
                       "font-bold text-white"
                     : "font-semibold text-neutral-500"
                   }
                 >
                   {isDone ?
-                    "✓"
+                    exercise.targetSets > 4 ?
+                      "✓"
+                    : exercise.sets[index].weight > 0 ?
+                      `${toDisplayWeight(exercise.sets[index].weight, unitSystem)}×${exercise.sets[index].reps}`
+                    : t.execute.repsChip(exercise.sets[index].reps)
                   : exercise.targetSets > 4 ?
                     String(setNumber)
-                  : `Set ${setNumber}`}
+                  : t.execute.setChip(setNumber)}
                 </Text>
               </View>
             );
@@ -603,6 +749,24 @@ export default function ExecuteWorkoutScreen() {
           </Pressable>
         </View>
 
+        {showRecordFlash && (
+          <View className="mb-4 flex-row items-center rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <Text className="mr-3 text-2xl">🏆</Text>
+            <View className="flex-1">
+              <Text className="text-base font-bold text-white">
+                {t.execute.newPr}
+              </Text>
+              <Text className="mt-0.5 text-sm text-neutral-300">
+                {exerciseLabel(recordFlash.exerciseName)},{" "}
+                {recordFlash.weight > 0 ?
+                  `${formatWeight(recordFlash.weight, unitSystem)} × `
+                : ""}
+                {recordFlash.reps}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {isResting && (
           <RestTimer
             secondsLeft={restSecondsLeft}
@@ -610,23 +774,74 @@ export default function ExecuteWorkoutScreen() {
             onSubtract={() => adjustRest(-REST_STEP_SECONDS)}
             onAdd={() => adjustRest(REST_STEP_SECONDS)}
             onSkip={() => setRestEndsAt(null)}
+            nextLabel={
+              isExerciseDone ?
+                nextExercise ?
+                  t.execute.rest.next(exerciseLabel(nextExercise.name))
+                : t.execute.rest.lastSetDone
+              : t.execute.rest.nextSet(
+                  currentSetNumber,
+                  formatWeight(weight, unitSystem),
+                  reps,
+                )
+            }
           />
+        )}
+
+        {/* Só antes da primeira série: depois disso a decisão já foi tomada */}
+        {suggestion && exercise.sets.length === 0 && (
+          <View className="mb-4 rounded-2xl border border-green-500/30 bg-green-500/10 p-4">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-xs font-semibold uppercase tracking-wider text-green-400">
+                  {t.stats.suggestion.labels[suggestion.kind]}
+                </Text>
+                <Text
+                  className="mt-1 text-lg font-bold text-white"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {suggestion.weight > 0 ?
+                    `${formatWeight(suggestion.weight, unitSystem)} × ${suggestion.reps}`
+                  : t.execute.repsChip(suggestion.reps)}
+                </Text>
+              </View>
+              {!usingSuggestion && (
+                <Pressable
+                  onPress={() => {
+                    setWeight(suggestion.weight);
+                    setReps(suggestion.reps);
+                  }}
+                  className="rounded-full bg-green-500 px-4 py-2 active:opacity-80"
+                >
+                  <Text className="text-sm font-bold text-white">
+                    {t.execute.use}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            <Text className="mt-2 text-sm leading-5 text-neutral-300">
+              {suggestion.reason}
+            </Text>
+          </View>
         )}
 
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <Text className="text-lg font-bold text-white">
             {currentSetNumber > exercise.targetSets ?
-              "All sets done, tap + to add one"
-            : `Set ${currentSetNumber} of ${exercise.targetSets}`}
+              t.execute.allSetsDone
+            : t.execute.setOf(currentSetNumber, exercise.targetSets)}
           </Text>
           <Text className="mt-1 mb-5 text-sm text-neutral-500">
             {lastTimeSet ?
-              `Last time: ${formatWeight(lastTimeSet.weight, unitSystem)} × ${lastTimeSet.reps}`
-            : "First time doing this exercise"}
+              t.execute.lastTime(
+                formatWeight(lastTimeSet.weight, unitSystem),
+                lastTimeSet.reps,
+              )
+            : t.execute.firstTime}
           </Text>
 
           <SetStepper
-            label="Weight"
+            label={t.execute.weight}
             value={toDisplayWeight(weight, unitSystem)}
             unit={weightUnit(unitSystem)}
             onIncrease={() =>
@@ -637,19 +852,40 @@ export default function ExecuteWorkoutScreen() {
             }
           />
 
+          <View className="mt-3 flex-row gap-2">
+            {quickWeightSteps(unitSystem).map((step) => (
+              <Pressable
+                key={step}
+                onPress={() =>
+                  setWeight((prev) =>
+                    Math.max(0, prev + fromDisplayWeight(step, unitSystem)),
+                  )
+                }
+                className="h-9 flex-1 items-center justify-center rounded-xl bg-neutral-800/70 active:opacity-70"
+              >
+                <Text className="text-sm font-semibold text-neutral-300">
+                  {step > 0 ? "+" : "−"}
+                  {Math.abs(step)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
           <View className="my-5 h-px bg-neutral-800" />
 
           <SetStepper
-            label="Reps"
+            label={t.execute.reps}
             value={reps}
-            unit="reps"
+            unit={t.common.reps}
             onIncrease={() => setReps((prev) => prev + 1)}
             onDecrease={() => setReps((prev) => Math.max(0, prev - 1))}
           />
 
           <View className="my-5 h-px bg-neutral-800" />
 
-          <Text className="mb-2 text-sm text-neutral-500">Effort (RPE)</Text>
+          <Text className="mb-2 text-sm text-neutral-500">
+            {t.execute.effort}
+          </Text>
           <View className="flex-row gap-2">
             {rpeOptions.map((option) => (
               <Pressable
@@ -665,22 +901,43 @@ export default function ExecuteWorkoutScreen() {
               </Pressable>
             ))}
           </View>
-          <Text className="mt-2 text-sm text-neutral-400">{rpeHints[rpe]}</Text>
+          <Text className="mt-2 text-sm text-neutral-400">{t.execute.rpeHints[rpe]}</Text>
         </View>
 
         {exercise.sets.length > 0 && (
           <View className="mt-6">
-            <Text className="mb-3 text-base font-bold text-white">
-              Completed sets
-            </Text>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="text-base font-bold text-white">
+                {t.execute.completedSets}
+              </Text>
+              <Pressable
+                onPress={undoLastSet}
+                hitSlop={8}
+                className="flex-row items-center rounded-full border border-neutral-700 px-3 py-1.5 active:opacity-70"
+              >
+                <Ionicons name="arrow-undo" size={13} color="#d4d4d4" />
+                <Text className="ml-1.5 text-xs font-semibold text-neutral-300">
+                  {t.execute.undoLast}
+                </Text>
+              </Pressable>
+            </View>
 
-            {exercise.sets.map((set) => (
+            {exercise.sets.map((set, index) => (
               <View
                 key={set.id}
-                className="mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
+                className={
+                  recordSets.has(index) ?
+                    "mb-2 flex-row items-center justify-between rounded-2xl border border-amber-500/40 bg-[#151515] px-4 py-3"
+                  : "mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
+                }
               >
                 <Text className="font-semibold text-neutral-400">
-                  Set {set.setNumber}
+                  {t.execute.setChip(set.setNumber)}
+                  {recordSets.has(index) && (
+                    <Text className="font-bold text-amber-400">
+                      {t.progress.session.pr}
+                    </Text>
+                  )}
                 </Text>
                 <Text
                   className="text-base font-bold text-white"
@@ -699,9 +956,11 @@ export default function ExecuteWorkoutScreen() {
         {nextExercise && (
           <View className="mt-6 flex-row items-center justify-between rounded-2xl border border-dashed border-neutral-800 px-4 py-4">
             <View className="flex-1 pr-3">
-              <Text className="text-sm text-neutral-500">Up next</Text>
+              <Text className="text-sm text-neutral-500">
+                {t.execute.upNext}
+              </Text>
               <Text className="mt-1 text-base font-bold text-white">
-                {nextExercise.name}
+                {exerciseLabel(nextExercise.name)}
               </Text>
             </View>
             <Text className="text-sm font-semibold text-neutral-400">
@@ -723,10 +982,14 @@ export default function ExecuteWorkoutScreen() {
         >
           <Text className="text-center text-lg font-bold text-white">
             {isAllDone ?
-              "Finish workout"
+              t.execute.finishWorkout
             : isExerciseDone ?
-              "Next exercise"
-            : "Complete set"}
+              t.execute.nextExercise
+            : t.execute.completeSet(
+                weight > 0 ? formatWeight(weight, unitSystem) : null,
+                reps,
+              )
+            }
           </Text>
         </Pressable>
 
@@ -735,17 +998,26 @@ export default function ExecuteWorkoutScreen() {
           className="mt-2 py-2 active:opacity-70"
         >
           <Text className="text-center text-base font-semibold text-neutral-500">
-            Skip exercise
+            {t.execute.skipExercise}
           </Text>
         </Pressable>
       </View>
+
+      <ExerciseListSheet
+        visible={exerciseListVisible}
+        exercises={session.exercises}
+        currentIndex={currentExerciseIndex}
+        onSelect={goToExercise}
+        onReorder={reorderExercises}
+        onClose={() => setExerciseListVisible(false)}
+      />
 
       <ExerciseGuideSheet
         visible={guideVisible}
         onClose={() => setGuideVisible(false)}
         name={exercise.name}
         muscleGroup={exercise.muscleGroup}
-        guide={mockGuide}
+        guide={getExerciseGuide(exercise.name)}
       />
 
       <FinishWorkoutSheet
@@ -766,10 +1038,10 @@ export default function ExecuteWorkoutScreen() {
 
       <ConfirmDialog
         visible={discardDialogVisible}
-        title="Discard workout?"
-        message="Your sets from this workout won't be saved."
-        confirmLabel="Discard"
-        cancelLabel="Keep going"
+        title={t.execute.discard.title}
+        message={t.execute.discard.message}
+        confirmLabel={t.execute.discard.confirm}
+        cancelLabel={t.execute.discard.cancel}
         destructive
         onConfirm={async () => {
           await clearActiveWorkout();

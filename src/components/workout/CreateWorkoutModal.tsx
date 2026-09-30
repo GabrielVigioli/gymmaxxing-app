@@ -7,13 +7,15 @@ import StepIndicator from "./StepIndicator";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { Workout } from "@/types/workout";
 import { supabase } from "@/lib/supabase";
-import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+import { createWorkout, fetchWorkout } from "@/lib/workouts";
+import { useI18n } from "@/i18n";
 
 type CreateWorkoutModalProps = {
   visible: boolean;
   onClose: () => void;
   setWorkouts: React.Dispatch<React.SetStateAction<Workout[]>>;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  nextPosition: number;
 };
 
 export default function CreateWorkoutModal({
@@ -21,7 +23,9 @@ export default function CreateWorkoutModal({
   onClose,
   setWorkouts,
   setLoading,
+  nextPosition,
 }: CreateWorkoutModalProps) {
+  const { t } = useI18n();
   const [steps, setSteps] = useState(0);
   const hide = () => {
     onClose();
@@ -45,60 +49,27 @@ export default function CreateWorkoutModal({
       setLoading(false);
       return;
     }
-    //console.log("antes insert workout", Date.now());
-    const { data, error } = await supabase
-      .from("workouts")
-      .insert({
-        user_id: user.id,
-        name,
-        muscle_groups: selectedMuscles,
-        estimated_time: calculateEstimateTime(exercisesAdded),
-      })
-      .select();
-    //console.log("depois insert workout", Date.now());
 
-    if (error) {
-      console.log("Erro ao criar workout:", error);
+    const createdId = await createWorkout(
+      user.id,
+      { name, muscleGroups: selectedMuscles, exercises: exercisesAdded },
+      nextPosition,
+    );
+
+    if (!createdId) {
       setLoading(false);
       return;
     }
 
-    console.log("workout created:", data);
-
-    const newWorkout: Workout = {
-      id: data[0].id,
-      name,
-      muscleGroups: selectedMuscles,
-      estimatedTime: calculateEstimateTime(exercisesAdded),
-      exercises: exercisesAdded,
-    };
-
-    const exercisesToInsert = exercisesAdded.map((exercise, index) => ({
-      workout_id: data[0].id,
-      position: index,
-      name: exercise.name,
-      muscle_group: exercise.muscleGroup,
-      target_sets: exercise.targetSets,
-      target_reps: exercise.targetReps,
-      target_weight: exercise.targetWeight,
-    }));
-    // console.log("antes insert exercises", Date.now());
-    const { error: exerciseError } = await supabase
-      .from("workout_exercises")
-      .insert(exercisesToInsert);
-    //console.log("depois insert exercises", Date.now());
-    if (exerciseError) {
-      console.log("Erro ao salvar exercícios:", exerciseError);
-      setLoading(false);
-      return;
+    // Busca de volta para ter os ids do banco; o edit depende deles
+    const newWorkout = await fetchWorkout(createdId);
+    if (newWorkout) {
+      setWorkouts((prev) => [...prev, newWorkout]);
     }
 
     setExercisesAdded([]);
     setName("");
     setSelectedMuscles([]);
-
-    setWorkouts((prev) => [...prev, newWorkout]);
-
     setLoading(false);
     setSteps(0);
   };
@@ -109,10 +80,10 @@ export default function CreateWorkoutModal({
         <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
           <View>
             <Text className="text-3xl font-bold text-white">
-              Create Workout
+              {t.workout.builder.createTitle}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Build a new routine
+              {t.workout.builder.createSubtitle}
             </Text>
           </View>
 
@@ -153,7 +124,7 @@ export default function CreateWorkoutModal({
             exercisesAdded={exercisesAdded}
             name={name}
             createWorkout={handleCreateWorkout}
-            buttonText="Create Workout"
+            buttonText={t.workout.builder.createTitle}
           />
         )}
       </View>

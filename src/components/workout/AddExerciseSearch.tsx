@@ -1,5 +1,6 @@
 import { TextInput, View, Text, Pressable } from "react-native";
 import { ExerciseAdd } from "@/types/exerciseAdd";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseOptionRowProps = {
   exercise: ExerciseAdd;
@@ -7,15 +8,18 @@ type ExerciseOptionRowProps = {
 };
 
 export function ExerciseOptionRow({ exercise, onSelect }: ExerciseOptionRowProps) {
+  const { t } = useI18n();
   return (
     <Pressable
       className="mb-3 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-70"
       onPress={() => onSelect(exercise)}
     >
       <View>
-        <Text className="text-base font-bold text-white">{exercise.name}</Text>
+        <Text className="text-base font-bold text-white">
+          {exerciseLabel(exercise.name)}
+        </Text>
         <Text className="mt-1 text-sm text-neutral-500">
-          {exercise.muscleGroup}
+          {muscleLabel(exercise.muscleGroup)}
         </Text>
       </View>
 
@@ -39,6 +43,7 @@ export default function AddExerciseSearch({
   onSearch,
   onSelect,
 }: AddExerciseSearchProps) {
+  const { t } = useI18n();
   const searching = search.trim().length > 0;
 
   return (
@@ -46,14 +51,14 @@ export default function AddExerciseSearch({
       <TextInput
         value={search}
         onChangeText={onSearch}
-        placeholder="Search all exercises..."
+        placeholder={t.workout.builder.search}
         placeholderTextColor="#A1A1AA"
         className="mb-4 rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
       />
 
       {searching && results.length === 0 && (
         <Text className="mb-4 text-center text-sm text-neutral-500">
-          No exercises match "{search.trim()}".
+          {t.workout.builder.noMatch(search.trim())}
         </Text>
       )}
 

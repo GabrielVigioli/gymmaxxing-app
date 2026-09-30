@@ -1,16 +1,22 @@
 import { Pressable, View, Text } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  GestureHandlerRootView,
+  GestureDetector,
+  PanGesture,
+} from "react-native-gesture-handler";
 import {
   NestedReorderableList,
   ScrollViewContainer,
   reorderItems,
-  useReorderableDrag,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
+import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import AddExerciseModal from "./AddExerciseModal";
+import RestStepper from "./RestStepper";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutExerciseProps = {
   visible1: boolean;
@@ -38,13 +44,14 @@ export default function WorkoutExercises({
   exercisesAdded,
   setExercisesAdded,
 }: WorkoutExerciseProps) {
+  const { t } = useI18n();
   const { unitSystem } = usePreferences();
   const incomplete = exercisesAdded.find(
     (exercise) => !(exercise.targetSets > 0) || !(exercise.targetReps > 0),
   );
   const validationMessage =
-    exercisesAdded.length === 0 ? "Add at least one exercise to continue."
-    : incomplete ? `Set sets and reps for ${incomplete.name} to continue.`
+    exercisesAdded.length === 0 ? t.workout.builder.addAtLeastOne
+    : incomplete ? t.workout.builder.setSetsReps(exerciseLabel(incomplete.name))
     : null;
   const canContinue = validationMessage === null;
 
@@ -59,7 +66,7 @@ export default function WorkoutExercises({
         <Text className="mb-6 text-3xl font-bold text-white">{name}</Text>
 
         <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
-          Muscle Groups
+          {t.workout.builder.muscleGroups}
         </Text>
 
         <View className="mb-6 flex-row flex-wrap gap-2">
@@ -69,18 +76,22 @@ export default function WorkoutExercises({
                 key={muscle}
                 className="rounded-full border border-green-500 bg-green-500/10 px-4 py-2"
               >
-                <Text className="font-semibold text-green-500">{muscle}</Text>
+                <Text className="font-semibold text-green-500">
+                  {muscleLabel(muscle)}
+                </Text>
               </View>
             ))
           : <Text className="font-semibold text-neutral-500">
-              No muscle groups added 💪
+              {t.workout.noMusclesAdded} 💪
             </Text>
           }
         </View>
 
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="text-lg font-bold text-white">Exercises</Text>
+            <Text className="text-lg font-bold text-white">
+              {t.workout.builder.exercises}
+            </Text>
 
             <View className="rounded-full bg-green-500/10 px-3 py-1">
               <Text className="font-bold text-green-500">
@@ -94,23 +105,43 @@ export default function WorkoutExercises({
               <Text className="text-3xl">🏋️</Text>
 
               <Text className="mt-3 text-base font-semibold text-white">
-                No exercises yet
+                {t.workout.builder.noExercises}
               </Text>
 
               <Text className="mt-1 text-center text-sm text-neutral-500">
-                Add exercises to build your workout
+                {t.workout.builder.addToBuild}
               </Text>
             </View>
-          : <NestedReorderableList
-              data={exercisesAdded}
-              keyExtractor={(exercise) => exercise.id}
-              onReorder={({ from, to }) =>
-                setExercisesAdded((prev) => reorderItems(prev, from, to))
-              }
-              renderItem={({ item }) => (
-                <ExerciseRow exercise={item} unitSystem={unitSystem} />
+          : <WithReorderPan>
+              {(panGesture) => (
+                <NestedReorderableList
+                  panGesture={panGesture}
+                  // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+                  scrollEnabled={false}
+                  data={exercisesAdded}
+                  keyExtractor={(exercise) => exercise.id}
+                  onReorder={({ from, to }) =>
+                    setExercisesAdded((prev) => reorderItems(prev, from, to))
+                  }
+                  renderItem={({ item }) => (
+                    <ExerciseRow
+                      exercise={item}
+                      unitSystem={unitSystem}
+                      panGesture={panGesture}
+                      onRestChange={(restSeconds) =>
+                        setExercisesAdded((prev) =>
+                          prev.map((exercise) =>
+                            exercise.id === item.id ?
+                              { ...exercise, restSeconds }
+                            : exercise,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                />
               )}
-            />
+            </WithReorderPan>
           }
         </View>
       </ScrollViewContainer>
@@ -131,7 +162,9 @@ export default function WorkoutExercises({
           }
         >
           <Text className="text-center text-lg font-bold text-white">
-            {exercisesAdded.length > 0 ? "Change Exercises" : "Add Exercises"}
+            {exercisesAdded.length > 0 ?
+              t.workout.builder.changeExercises
+            : t.workout.builder.addExercises}
           </Text>
         </Pressable>
 
@@ -141,7 +174,7 @@ export default function WorkoutExercises({
             className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
           >
             <Text className="text-center text-lg font-bold text-white">
-              Back
+              {t.common.back}
             </Text>
           </Pressable>
 
@@ -161,14 +194,14 @@ export default function WorkoutExercises({
                 : "text-center text-lg font-bold text-neutral-500"
               }
             >
-              Next
+              {t.common.next}
             </Text>
           </Pressable>
         </View>
 
         <Pressable onPress={hide} className="py-2 active:opacity-70">
           <Text className="text-center text-base font-semibold text-neutral-500">
-            Cancel
+            {t.common.cancel}
           </Text>
         </Pressable>
       </View>
@@ -187,42 +220,51 @@ export default function WorkoutExercises({
 function ExerciseRow({
   exercise,
   unitSystem,
+  panGesture,
+  onRestChange,
 }: {
   exercise: WorkoutExercise;
   unitSystem: UnitSystem;
+  panGesture: PanGesture;
+  onRestChange: (restSeconds?: number) => void;
 }) {
-  const drag = useReorderableDrag();
+  const { t } = useI18n();
+  const longPress = useLongPressDrag(panGesture);
 
   return (
-    <Pressable
-      onLongPress={drag}
-      delayLongPress={200}
-      className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4"
-    >
-      <Pressable onPressIn={drag} hitSlop={8} className="px-2 py-1">
-        <Ionicons name="reorder-three" size={22} color="#737373" />
+    <GestureDetector gesture={longPress}>
+      <Pressable className="mb-2 rounded-2xl border border-neutral-800 bg-[#202020] py-3 pl-2 pr-4">
+        <View className="flex-row items-center">
+          <View className="px-2 py-1">
+            <Ionicons name="reorder-three" size={22} color="#737373" />
+          </View>
+
+          <View className="flex-1 pr-3">
+            <Text className="text-base font-semibold text-white">
+              {exerciseLabel(exercise.name)}
+            </Text>
+            <Text className="mt-1 text-xs text-neutral-500">
+              {muscleLabel(exercise.muscleGroup)}
+            </Text>
+          </View>
+
+          <View className="items-end">
+            <Text className="text-sm font-bold text-green-500">
+              {exercise.targetSets} × {exercise.targetReps}
+            </Text>
+
+            {exercise.targetWeight ?
+              <Text className="mt-1 text-xs text-neutral-500">
+                {formatWeight(exercise.targetWeight, unitSystem)}
+              </Text>
+            : null}
+          </View>
+        </View>
+
+        <View className="ml-10 mt-3 border-t border-neutral-800 pt-3">
+          <RestStepper exercise={exercise} onChange={onRestChange} />
+        </View>
       </Pressable>
-
-      <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-white">
-          {exercise.name}
-        </Text>
-        <Text className="mt-1 text-xs text-neutral-500">
-          {exercise.muscleGroup}
-        </Text>
-      </View>
-
-      <View className="items-end">
-        <Text className="text-sm font-bold text-green-500">
-          {exercise.targetSets} × {exercise.targetReps}
-        </Text>
-
-        {exercise.targetWeight ?
-          <Text className="mt-1 text-xs text-neutral-500">
-            {formatWeight(exercise.targetWeight, unitSystem)}
-          </Text>
-        : null}
-      </View>
-    </Pressable>
+    </GestureDetector>
   );
 }

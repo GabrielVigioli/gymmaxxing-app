@@ -13,6 +13,7 @@ import RecentWorkoutCard, {
   RecentWorkout,
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
+import { fetchWorkouts } from "@/lib/workouts";
 import { Workout } from "@/types/workout";
 import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
@@ -22,21 +23,32 @@ import {
   loadActiveWorkout,
 } from "@/lib/activeWorkout";
 import { formatSessionDate } from "@/utils/formatSessionDate";
+import {
+  computeRecovery,
+  recentMuscleWork,
+  workoutReadiness,
+} from "@/utils/recovery";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
+import { useI18n } from "@/i18n";
+import { Dictionary } from "@/i18n/en";
 
 type TodayWorkout = {
   workout: Workout;
-  lastDoneLabel: string;
+  lastDoneAt?: string;
+  readiness: number;
 };
 
-const getGreeting = () => {
+const READINESS_MARGIN = 10;
+
+const getGreeting = (t: Dictionary) => {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t.home.greeting.morning;
+  if (hour < 18) return t.home.greeting.afternoon;
+  return t.home.greeting.evening;
 };
 
 export default function HomeScreen() {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [isReady, setIsReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -64,26 +76,19 @@ export default function HomeScreen() {
     setName(user.user_metadata.name);
     setActiveWorkout(await loadActiveWorkout());
 
-    const [workoutsResult, sessionsResult] = await Promise.all([
-      supabase
-        .from("workouts")
-        .select("*, workout_exercises(*)")
-        .eq("user_id", user.id)
-        .order("position", { referencedTable: "workout_exercises" }),
+    const [workouts, sessionsResult] = await Promise.all([
+      fetchWorkouts(user.id),
       supabase
         .from("workout_sessions")
         .select(
-          "id, workout_id, workout_name, started_at, finished_at, session_exercises(session_sets(weight, reps, rpe))",
+          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe))",
         )
         .order("started_at", { ascending: false })
         .limit(200),
     ]);
 
-    if (workoutsResult.error || sessionsResult.error) {
-      console.log(
-        "Erro ao carregar a Home:",
-        workoutsResult.error ?? sessionsResult.error,
-      );
+    if (!workouts || sessionsResult.error) {
+      console.log("Erro ao carregar a Home:", sessionsResult.error);
       setLoadFailed(true);
       setIsReady(true);
       return;
@@ -104,6 +109,11 @@ export default function HomeScreen() {
         finishedAt: session.finished_at,
         sets,
         volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: exercise.session_sets.length,
+        })),
       };
     });
 
@@ -134,40 +144,33 @@ export default function HomeScreen() {
       : null,
     );
 
-    const workouts: Workout[] = workoutsResult.data.map((workout) => ({
-      id: workout.id,
-      name: workout.name ?? "Workout",
-      muscleGroups: workout.muscle_groups,
-      estimatedTime: workout.estimated_time ?? 0,
-      exercises: workout.workout_exercises.map((exercise) => ({
-        id: exercise.id,
-        name: exercise.name,
-        muscleGroup: exercise.muscle_group,
-        targetSets: exercise.target_sets,
-        targetReps: exercise.target_reps,
-        targetWeight: exercise.target_weight ?? undefined,
-      })),
-    }));
-
     const lastDoneAt = (workoutId: string) =>
       sessions.find((session) => session.workoutId === workoutId)?.startedAt;
 
-    const next = [...workouts].sort((a, b) => {
-      const aTime = lastDoneAt(a.id);
-      const bTime = lastDoneAt(b.id);
-      if (!aTime) return -1;
-      if (!bTime) return 1;
-      return new Date(aTime).getTime() - new Date(bTime).getTime();
-    })[0];
+    // Entre os treinos com os músculos mais recuperados (até 10 pontos do
+    // melhor), vai o que foi feito há mais tempo
+    const recovery = computeRecovery(recentMuscleWork(sessions));
+    const scored = workouts.map((workout) => ({
+      workout,
+      readiness: workoutReadiness(workout.exercises, recovery),
+    }));
+    const bestReadiness = Math.max(0, ...scored.map((item) => item.readiness));
+    const next = scored
+      .filter((item) => item.readiness >= bestReadiness - READINESS_MARGIN)
+      .sort((a, b) => {
+        const aTime = lastDoneAt(a.workout.id);
+        const bTime = lastDoneAt(b.workout.id);
+        if (!aTime) return -1;
+        if (!bTime) return 1;
+        return new Date(aTime).getTime() - new Date(bTime).getTime();
+      })[0];
 
     setToday(
       next ?
         {
-          workout: next,
-          lastDoneLabel:
-            lastDoneAt(next.id) ?
-              formatDaysAgo(lastDoneAt(next.id)!)
-            : "Not done yet",
+          workout: next.workout,
+          readiness: next.readiness,
+          lastDoneAt: lastDoneAt(next.workout.id),
         }
       : null,
     );
@@ -187,9 +190,9 @@ export default function HomeScreen() {
         <View className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-500/10">
           <Text className="text-5xl">🏋️</Text>
         </View>
-        <Text className="text-3xl font-bold text-white">Gymmaxxing</Text>
+        <Text className="text-3xl font-bold text-white">{t.auth.appName}</Text>
         <Text className="mt-2 text-base text-neutral-500">
-          Preparing your workouts...
+          {t.auth.preparing}
         </Text>
         <ActivityIndicator size="small" color="#22c55e" className="mt-6" />
       </View>
@@ -205,28 +208,29 @@ export default function HomeScreen() {
       >
         <View className="mb-8">
           <Text className="text-base font-semibold text-neutral-500">
-            {getGreeting()}
+            {getGreeting(t)}
           </Text>
           <Text className="mt-1 text-3xl font-bold text-white">
-            {name ? `${name} 💪` : "Welcome 💪"}
+            {name ? `${name} 💪` : `${t.home.welcome} 💪`}
           </Text>
         </View>
 
         {activeWorkout && (
           <View className="mb-8 rounded-3xl border border-green-500/50 bg-green-500/10 p-5">
             <Text className="text-sm font-semibold text-green-400">
-              Workout in progress
+              {t.home.inProgress.title}
             </Text>
             <Text className="mt-1 text-xl font-bold text-white">
               {activeWorkout.workoutName}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Started {formatSessionDate(activeWorkout.session.startedAt)},{" "}
-              {activeWorkout.session.exercises.reduce(
-                (acc, exercise) => acc + exercise.sets.length,
-                0,
-              )}{" "}
-              sets done
+              {t.home.inProgress.started(
+                formatSessionDate(activeWorkout.session.startedAt),
+                activeWorkout.session.exercises.reduce(
+                  (acc, exercise) => acc + exercise.sets.length,
+                  0,
+                ),
+              )}
             </Text>
 
             <View className="mt-4 flex-row gap-3">
@@ -235,7 +239,7 @@ export default function HomeScreen() {
                 className="flex-1 rounded-2xl bg-neutral-800 py-3 active:opacity-80"
               >
                 <Text className="text-center font-bold text-white">
-                  Discard
+                  {t.home.inProgress.discard}
                 </Text>
               </Pressable>
               <Pressable
@@ -250,7 +254,9 @@ export default function HomeScreen() {
                 }
                 className="flex-1 rounded-2xl bg-green-500 py-3 active:opacity-80"
               >
-                <Text className="text-center font-bold text-white">Resume</Text>
+                <Text className="text-center font-bold text-white">
+                  {t.home.inProgress.resume}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -262,24 +268,31 @@ export default function HomeScreen() {
             className="mb-8 rounded-2xl border border-red-600/40 bg-red-600/10 p-4 active:opacity-80"
           >
             <Text className="font-bold text-white">
-              Couldn't load your data
+              {t.home.loadFailed}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Check your connection. Tap to try again.
+              {t.common.loadFailedTap}
             </Text>
           </Pressable>
         )}
 
         <View className="mb-8">
-          <Text className="text-xl font-bold text-white">Today's Workout</Text>
+          <Text className="text-xl font-bold text-white">
+            {t.home.today.title}
+          </Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            The routine you haven't done in the longest time
+            {t.home.today.subtitle}
           </Text>
 
           {today ?
             <WorkoutCard
               workout={today.workout}
-              lastDoneLabel={today.lastDoneLabel}
+              lastDoneLabel={
+                today.lastDoneAt ?
+                  formatDaysAgo(today.lastDoneAt)
+                : t.home.today.notDoneYet
+              }
+              readiness={today.readiness}
               onStart={() =>
                 router.push({
                   pathname: "/ExecuteWorkout",
@@ -289,14 +302,14 @@ export default function HomeScreen() {
             />
           : <View className="items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-8">
               <Text className="text-center text-base text-neutral-400">
-                Create your first workout to get a plan for today.
+                {t.home.today.empty}
               </Text>
               <Pressable
                 onPress={() => router.push("/(tabs)/Workout")}
                 className="mt-5 w-full rounded-2xl bg-green-500 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  + Create Workout
+                  {t.home.today.create}
                 </Text>
               </Pressable>
             </View>
@@ -304,18 +317,22 @@ export default function HomeScreen() {
         </View>
 
         <View className="mb-8">
-          <Text className="text-xl font-bold text-white">Your Week</Text>
+          <Text className="text-xl font-bold text-white">
+            {t.home.week.title}
+          </Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            Since Monday
+            {t.home.week.subtitle}
           </Text>
 
           <YourWeek week={week} />
         </View>
 
         <View>
-          <Text className="text-xl font-bold text-white">Recent Workout</Text>
+          <Text className="text-xl font-bold text-white">
+            {t.home.recent.title}
+          </Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            Your last completed session
+            {t.home.recent.subtitle}
           </Text>
 
           {recent ?
@@ -330,7 +347,7 @@ export default function HomeScreen() {
             />
           : <View className="rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-8">
               <Text className="text-center text-base text-neutral-400">
-                Finish a workout and it will show up here.
+                {t.home.recent.empty}
               </Text>
             </View>
           }
@@ -339,10 +356,10 @@ export default function HomeScreen() {
 
       <ConfirmDialog
         visible={discardDialogVisible}
-        title="Discard workout?"
-        message="The sets from this unfinished workout won't be saved."
-        confirmLabel="Discard"
-        cancelLabel="Keep it"
+        title={t.home.inProgress.discardTitle}
+        message={t.home.inProgress.discardMessage}
+        confirmLabel={t.home.inProgress.discard}
+        cancelLabel={t.home.inProgress.keep}
         destructive
         onConfirm={async () => {
           await clearActiveWorkout();

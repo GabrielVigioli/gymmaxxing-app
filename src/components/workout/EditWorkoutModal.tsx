@@ -7,7 +7,9 @@ import WorkoutExercises from "./WorkoutExercises";
 import WorkoutReview from "./WorkoutReview";
 import StepIndicator from "./StepIndicator";
 import { supabase } from "@/lib/supabase";
+import { fetchWorkout } from "@/lib/workouts";
 import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+import { useI18n } from "@/i18n";
 
 type EditWorkoutModalProps = {
   visible: boolean;
@@ -24,6 +26,7 @@ export default function EditWorkoutModal({
   setWorkouts,
   setLoading,
 }: EditWorkoutModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState<string>(workout.name);
   const [visible1, setVisible1] = useState(false);
   const [steps, setSteps] = useState(0);
@@ -45,125 +48,65 @@ export default function EditWorkoutModal({
 
   const handleEditWorkout = async () => {
     setLoading(true);
-    const oldIdsSet = new Set(
-      workout.exercises.map((exercises) => exercises.id),
-    );
-    const newIdsSet = new Set(exercisesAdded.map((exercise) => exercise.id));
 
-    const toInsert = exercisesAdded.filter(
-      (exercise) => !oldIdsSet.has(exercise.id),
-    );
-    const toUpdate = exercisesAdded.filter((exercise) =>
-      oldIdsSet.has(exercise.id),
-    );
+    const oldIds = new Set(workout.exercises.map((exercise) => exercise.id));
+    const newIds = new Set(exercisesAdded.map((exercise) => exercise.id));
+    const idsToDelete = workout.exercises
+      .filter((exercise) => !newIds.has(exercise.id))
+      .map((exercise) => exercise.id);
 
-    const toDelete = workout.exercises.filter(
-      (exercise) => !newIdsSet.has(exercise.id),
-    );
-
-    const { data: updateWorkout, error: updateWorkoutError } = await supabase
-      .from("workouts")
-      .update({
-        name,
-        muscle_groups: selectedMuscles,
-        estimated_time: calculateEstimateTime(exercisesAdded),
-      })
-      .eq("id", workout.id);
-
-    if (updateWorkoutError) {
-      console.log("Erro Atualizando Workout", updateWorkoutError);
-      setLoading(false);
-      return;
-    }
-
-    const exercisesToInsert = toInsert.map((exercise) => ({
-      workout_id: workout.id,
-      position: exercisesAdded.indexOf(exercise),
-      name: exercise.name,
-      muscle_group: exercise.muscleGroup,
-      target_sets: exercise.targetSets,
-      target_reps: exercise.targetReps,
-      target_weight: exercise.targetWeight,
-    }));
-
-    const { data: insertedExercises, error: exerciseError } = await supabase
-      .from("workout_exercises")
-      .insert(exercisesToInsert)
-      .select();
-
-    if (exerciseError) {
-      console.log("erro adicionando novos exercicios ao", workout.id);
-      setLoading(false);
-      return;
-    }
-
-    const newExercises: WorkoutExercise[] = (insertedExercises ?? []).map(
-      (exercise) => ({
-        id: exercise.id,
-        name: exercise.name,
-        muscleGroup: exercise.muscle_group,
-        targetSets: exercise.target_sets,
-        targetReps: exercise.target_reps,
-        targetWeight: exercise.target_weight ?? undefined,
-      }),
-    );
-
-    const { data: deleteExerciseData, error: deleteExerciseError } =
-      await supabase
-        .from("workout_exercises")
-        .delete()
-        .in(
-          "id",
-          toDelete.map((exercises) => {
-            return exercises.id;
-          }),
-        );
-
-    if (deleteExerciseError) {
-      console.log("erro ao deletar exercicio", deleteExerciseError);
-      setLoading(false);
-      return;
-    }
-
-    const updateResults = await Promise.all(
-      toUpdate.map((exercise) => {
-        return supabase
-          .from("workout_exercises")
-          .update({
-            target_reps: exercise.targetReps,
+    const results = await Promise.all([
+      supabase
+        .from("workouts")
+        .update({
+          name,
+          muscle_groups: selectedMuscles,
+          estimated_time: calculateEstimateTime(exercisesAdded),
+        })
+        .eq("id", workout.id),
+      ...(idsToDelete.length > 0 ?
+        [supabase.from("workout_exercises").delete().in("id", idsToDelete)]
+      : []),
+      // A posição na lista vira a ordem salva no banco
+      ...exercisesAdded.map((exercise, index) =>
+        oldIds.has(exercise.id) ?
+          supabase
+            .from("workout_exercises")
+            .update({
+              target_sets: exercise.targetSets,
+              target_reps: exercise.targetReps,
+              target_weight: exercise.targetWeight ?? null,
+              rest_seconds: exercise.restSeconds ?? null,
+              position: index,
+            })
+            .eq("id", exercise.id)
+        : supabase.from("workout_exercises").insert({
+            workout_id: workout.id,
+            position: index,
+            name: exercise.name,
+            muscle_group: exercise.muscleGroup,
             target_sets: exercise.targetSets,
-            target_weight: exercise.targetWeight,
-            position: exercisesAdded.indexOf(exercise),
-          })
-          .eq("id", exercise.id);
-      }),
-    );
-    const updatedWorkout: Workout = {
-      ...workout,
-      name,
-      muscleGroups: selectedMuscles,
-      estimatedTime: calculateEstimateTime(exercisesAdded),
-      // Mantém a ordem da tela, trocando os novos pelos ids que o banco gerou
-      exercises: exercisesAdded.map((exercise) =>
-        oldIdsSet.has(exercise.id) ?
-          exercise
-        : newExercises[toInsert.indexOf(exercise)],
+            target_reps: exercise.targetReps,
+            target_weight: exercise.targetWeight ?? null,
+            rest_seconds: exercise.restSeconds ?? null,
+          }),
       ),
-    };
-    const hasError = updateResults.some((result) => result.error);
+    ]);
 
-    if (hasError) {
-      console.log("Erro atualizando exercícios");
-      console.log(updateResults.filter((r) => r.error));
-      setLoading(false);
-      return;
+    const failed = results.find((result) => result.error);
+    if (failed) {
+      console.log("Erro ao salvar workout:", failed.error);
     }
 
-    setWorkouts((prev) =>
-      prev.map((item) => (item.id === workout.id ? updatedWorkout : item)),
-    );
+    // Recarrega do banco: a tela mostra exatamente o que ficou salvo,
+    // inclusive os ids novos, mesmo se alguma parte falhou
+    const saved = await fetchWorkout(workout.id);
+    if (saved) {
+      setWorkouts((prev) =>
+        prev.map((item) => (item.id === workout.id ? saved : item)),
+      );
+    }
 
-    onClose();
     setLoading(false);
   };
 
@@ -181,10 +124,10 @@ export default function EditWorkoutModal({
         <View className="mb-2 flex-row items-center justify-between px-5 pb-4">
           <View>
             <Text className="text-3xl font-bold text-white">
-              Edit Workout
+              {t.workout.builder.editTitle}
             </Text>
             <Text className="mt-1 text-sm text-neutral-400">
-              Update your routine
+              {t.workout.builder.editSubtitle}
             </Text>
           </View>
 
@@ -226,7 +169,7 @@ export default function EditWorkoutModal({
             selectedMuscles={selectedMuscles}
             exercisesAdded={exercisesAdded}
             createWorkout={handleEditWorkout}
-            buttonText="Save Workout"
+            buttonText={t.workout.builder.save}
           />
         )}
       </View>

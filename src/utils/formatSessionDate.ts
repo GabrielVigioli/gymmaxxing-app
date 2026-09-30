@@ -1,20 +1,7 @@
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const months = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+import { tr } from "@/i18n";
 
 export const formatSessionDate = (iso: string) => {
+  const { dates } = tr();
   const date = new Date(iso);
   const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 
@@ -22,10 +9,14 @@ export const formatSessionDate = (iso: string) => {
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) return `Today, ${time}`;
+  if (date.toDateString() === today.toDateString()) return dates.today(time);
   if (date.toDateString() === yesterday.toDateString()) {
-    return `Yesterday, ${time}`;
+    return dates.yesterday(time);
   }
 
-  return `${weekdays[date.getDay()]}, ${date.getDate()} ${months[date.getMonth()]}`;
+  return dates.dayMonth(
+    dates.weekdaysShort[date.getDay()],
+    date.getDate(),
+    dates.monthsShort[date.getMonth()],
+  );
 };

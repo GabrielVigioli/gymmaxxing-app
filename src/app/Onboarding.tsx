@@ -10,7 +10,10 @@ import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { usePreferences } from "@/lib/preferences";
+import { logBodyWeight } from "@/lib/bodyWeight";
 import SetStepper from "@/components/execute/SetStepper";
+import ChoiceCard from "@/components/ChoiceCard";
+import LanguageToggle from "@/components/LanguageToggle";
 import {
   CM_PER_INCH,
   KG_PER_LB,
@@ -18,6 +21,7 @@ import {
   cmToFeetInches,
   kgToLbs,
 } from "@/utils/units";
+import { LANGUAGES, useI18n } from "@/i18n";
 
 type Sex = "male" | "female";
 
@@ -28,68 +32,6 @@ const WEIGHT_KG_RANGE = { min: 30, max: 250 };
 const clamp = (value: number, range: { min: number; max: number }) =>
   Math.min(range.max, Math.max(range.min, value));
 
-const wizardSteps = [
-  {
-    title: "Which units do you use?",
-    helper: "You can switch anytime in your profile.",
-  },
-  {
-    title: "What's your sex?",
-    helper: "Strength standards differ, so this keeps comparisons fair.",
-  },
-  {
-    title: "How old are you?",
-    helper: "Age changes how fast you recover and progress.",
-  },
-  {
-    title: "How tall are you?",
-    helper: "Used together with your weight for strength levels.",
-  },
-  {
-    title: "How much do you weigh?",
-    helper: "Strength levels compare what you lift to your bodyweight.",
-  },
-];
-
-function ChoiceCard({
-  icon,
-  title,
-  subtitle,
-  selected,
-  onPress,
-}: {
-  icon: string;
-  title: string;
-  subtitle?: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      className={
-        selected ?
-          "mb-3 flex-row items-center rounded-3xl border-2 border-green-500 bg-green-500/10 p-5 active:opacity-80"
-        : "mb-3 flex-row items-center rounded-3xl border-2 border-neutral-800 bg-[#151515] p-5 active:opacity-80"
-      }
-    >
-      <View className="mr-4 h-12 w-12 items-center justify-center rounded-full bg-[#0A0A0A]">
-        <Text className="text-2xl">{icon}</Text>
-      </View>
-      <View className="flex-1">
-        <Text className="text-lg font-bold text-white">{title}</Text>
-        {subtitle && (
-          <Text className="mt-0.5 text-sm text-neutral-400">{subtitle}</Text>
-        )}
-      </View>
-      {selected && (
-        <View className="h-7 w-7 items-center justify-center rounded-full bg-green-500">
-          <Text className="font-bold text-white">✓</Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -136,6 +78,7 @@ function SegmentedControl<T extends string>({
 }
 
 export default function OnboardingScreen() {
+  const { t, language, setLanguage } = useI18n();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const isEdit = mode === "edit";
   const { profile, refresh } = usePreferences();
@@ -196,7 +139,7 @@ export default function OnboardingScreen() {
       if (nameError) {
         console.log("Erro ao salvar nome:", nameError);
         setSaving(false);
-        setErrorMessage("Couldn't save your profile. Check your connection.");
+        setErrorMessage(t.onboarding.saveFailed);
         return;
       }
     }
@@ -214,8 +157,14 @@ export default function OnboardingScreen() {
     if (error) {
       console.log("Erro ao salvar perfil:", error);
       setSaving(false);
-      setErrorMessage("Couldn't save your profile. Check your connection.");
+      setErrorMessage(t.onboarding.saveFailed);
       return;
+    }
+
+    // O peso informado vira um registro do Body weight (conta nova, ou peso
+    // mudado no perfil). Se falhar, o perfil já está salvo; não bloqueia
+    if (!skip && (!isEdit || weightKg !== profile?.weightKg)) {
+      await logBodyWeight(weightKg);
     }
 
     await refresh();
@@ -224,15 +173,17 @@ export default function OnboardingScreen() {
     if (isEdit) {
       router.back();
     } else {
-      router.replace("/(tabs)/Home");
+      // Conta nova: oferece um plano pronto antes de ir para o app
+      router.replace({ pathname: "/PlanSetup", params: { from: "onboarding" } });
     }
   };
 
   const canContinue = sex !== null && (!isEdit || name.trim() !== "");
 
   if (!isEdit) {
+    const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
-    const canGoNext = step !== 1 || sex !== null;
+    const canGoNext = step !== 2 || sex !== null;
 
     const heightControl =
       unitSystem === "metric" ?
@@ -262,6 +213,9 @@ export default function OnboardingScreen() {
 
     return (
       <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+        <View className="mb-4 flex-row justify-end">
+          <LanguageToggle />
+        </View>
         <View className="flex-row items-center justify-between">
           <View className="flex-1 flex-row gap-1.5 pr-6">
             {wizardSteps.map((item, index) => (
@@ -281,13 +235,13 @@ export default function OnboardingScreen() {
             className="py-2 active:opacity-70"
           >
             <Text className="text-base font-semibold text-neutral-500">
-              Skip
+              {t.common.skip}
             </Text>
           </Pressable>
         </View>
 
         <Text className="mt-10 text-sm text-neutral-500">
-          Step {step + 1} of {wizardSteps.length}
+          {t.onboarding.stepOf(step + 1, wizardSteps.length)}
         </Text>
         <Text className="mt-2 text-3xl font-bold text-white">
           {wizardSteps[step].title}
@@ -297,18 +251,29 @@ export default function OnboardingScreen() {
         </Text>
 
         <View className="mt-10 flex-1">
-          {step === 0 && (
+          {step === 0 &&
+            LANGUAGES.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                icon={option.flag}
+                title={option.label}
+                selected={language === option.value}
+                onPress={() => setLanguage(option.value)}
+              />
+            ))}
+
+          {step === 1 && (
             <>
               <ChoiceCard
                 icon="🌍"
-                title="Kilograms & centimeters"
+                title={t.onboarding.metric}
                 subtitle="kg, cm"
                 selected={unitSystem === "metric"}
                 onPress={() => setUnitSystem("metric")}
               />
               <ChoiceCard
                 icon="🇺🇸"
-                title="Pounds & feet"
+                title={t.onboarding.imperial}
                 subtitle="lbs, ft, in"
                 selected={unitSystem === "imperial"}
                 onPress={() => setUnitSystem("imperial")}
@@ -316,36 +281,36 @@ export default function OnboardingScreen() {
             </>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <>
               <ChoiceCard
                 icon="♂️"
-                title="Male"
+                title={t.onboarding.male}
                 selected={sex === "male"}
                 onPress={() => setSex("male")}
               />
               <ChoiceCard
                 icon="♀️"
-                title="Female"
+                title={t.onboarding.female}
                 selected={sex === "female"}
                 onPress={() => setSex("female")}
               />
             </>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <SetStepper
               label=""
               value={age}
-              unit="years"
+              unit={t.onboarding.years}
               onIncrease={() => setAge((prev) => clamp(prev + 1, AGE_RANGE))}
               onDecrease={() => setAge((prev) => clamp(prev - 1, AGE_RANGE))}
             />
           )}
 
-          {step === 3 && heightControl}
+          {step === 4 && heightControl}
 
-          {step === 4 && (
+          {step === 5 && (
             <SetStepper
               label=""
               value={
@@ -359,9 +324,9 @@ export default function OnboardingScreen() {
             />
           )}
 
-          {step >= 2 && (
+          {step >= 3 && (
             <Text className="mt-6 text-center text-sm text-neutral-500">
-              Hold − or + to change faster
+              {t.common.holdToChangeFaster}
             </Text>
           )}
         </View>
@@ -381,7 +346,7 @@ export default function OnboardingScreen() {
                 className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
               >
                 <Text className="text-center text-lg font-bold text-white">
-                  Back
+                  {t.common.back}
                 </Text>
               </Pressable>
             )}
@@ -406,10 +371,10 @@ export default function OnboardingScreen() {
                 }
               >
                 {saving ?
-                  "Saving..."
+                  t.common.saving
                 : isLastStep ?
-                  "Finish"
-                : "Next"}
+                  t.common.finish
+                : t.common.next}
               </Text>
             </Pressable>
           </View>
@@ -426,22 +391,22 @@ export default function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text className="text-3xl font-bold text-white">
-          {isEdit ? "Edit profile" : "Tell us about you"}
+          {isEdit ? t.onboarding.editTitle : t.onboarding.aboutYou}
         </Text>
         <Text className="mt-2 mb-8 text-base text-neutral-400">
           {isEdit ?
-            "Changes to units apply to the whole app."
-          : "We use this to estimate your strength level and track your progress. You can change it later in your profile."
+            t.onboarding.editHint
+          : t.onboarding.aboutHint
           }
         </Text>
 
         {isEdit && (
           <View className="mb-8">
-            <SectionLabel>Name</SectionLabel>
+            <SectionLabel>{t.onboarding.name}</SectionLabel>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Your name"
+              placeholder={t.onboarding.namePlaceholder}
               placeholderTextColor="#71717A"
               maxLength={40}
               className="rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
@@ -449,7 +414,33 @@ export default function OnboardingScreen() {
           </View>
         )}
 
-        <SectionLabel>Units</SectionLabel>
+        <SectionLabel>{t.onboarding.language}</SectionLabel>
+        <View className="mb-8 flex-row gap-3">
+          {LANGUAGES.map((option) => (
+            <Pressable
+              key={option.value}
+              onPress={() => setLanguage(option.value)}
+              className={
+                language === option.value ?
+                  "flex-1 items-center rounded-2xl border-2 border-green-500 bg-green-500/10 py-3"
+                : "flex-1 items-center rounded-2xl border-2 border-neutral-800 bg-[#151515] py-3"
+              }
+            >
+              <Text className="text-3xl">{option.flag}</Text>
+              <Text
+                className={
+                  language === option.value ?
+                    "mt-1 text-sm font-semibold text-white"
+                  : "mt-1 text-sm font-semibold text-neutral-400"
+                }
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <SectionLabel>{t.onboarding.units}</SectionLabel>
         <SegmentedControl
           options={[
             ["metric", "kg / cm"],
@@ -460,11 +451,11 @@ export default function OnboardingScreen() {
         />
 
         <View className="mt-8">
-          <SectionLabel>Sex</SectionLabel>
+          <SectionLabel>{t.onboarding.sex}</SectionLabel>
           <SegmentedControl
             options={[
-              ["male", "Male"],
-              ["female", "Female"],
+              ["male", t.onboarding.male],
+              ["female", t.onboarding.female],
             ] as const}
             value={sex}
             onChange={setSex}
@@ -473,9 +464,9 @@ export default function OnboardingScreen() {
 
         <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <SetStepper
-            label="Age"
+            label={t.onboarding.age}
             value={age}
-            unit="years"
+            unit={t.onboarding.years}
             onIncrease={() => setAge((prev) => clamp(prev + 1, AGE_RANGE))}
             onDecrease={() => setAge((prev) => clamp(prev - 1, AGE_RANGE))}
           />
@@ -484,7 +475,7 @@ export default function OnboardingScreen() {
 
           {unitSystem === "metric" ?
             <SetStepper
-              label="Height"
+              label={t.onboarding.height}
               value={Math.round(heightCm)}
               unit="cm"
               onIncrease={() => adjustHeight(1)}
@@ -492,7 +483,7 @@ export default function OnboardingScreen() {
             />
           : <>
               <SetStepper
-                label="Height"
+                label={t.onboarding.height}
                 value={imperialHeight.feet}
                 unit="ft"
                 onIncrease={() => adjustHeight(12 * CM_PER_INCH)}
@@ -512,7 +503,7 @@ export default function OnboardingScreen() {
           <View className="my-5 h-px bg-neutral-800" />
 
           <SetStepper
-            label="Weight"
+            label={t.onboarding.weight}
             value={
               unitSystem === "imperial" ?
                 Math.round(kgToLbs(weightKg))
@@ -534,8 +525,8 @@ export default function OnboardingScreen() {
         {!canContinue && !errorMessage && (
           <Text className="text-center text-sm text-neutral-400">
             {sex === null ?
-              "Pick your sex to continue."
-            : "Enter your name to continue."}
+              t.onboarding.pickSex
+            : t.onboarding.enterName}
           </Text>
         )}
 
@@ -557,10 +548,10 @@ export default function OnboardingScreen() {
             }
           >
             {saving ?
-              "Saving..."
+              t.common.saving
             : isEdit ?
-              "Save"
-            : "Continue"}
+              t.common.save
+            : t.onboarding.continue}
           </Text>
         </Pressable>
 
@@ -570,7 +561,7 @@ export default function OnboardingScreen() {
           className="py-2 active:opacity-70"
         >
           <Text className="text-center text-base font-semibold text-neutral-500">
-            {isEdit ? "Cancel" : "Skip for now"}
+            {isEdit ? t.common.cancel : t.onboarding.skipForNow}
           </Text>
         </Pressable>
       </View>

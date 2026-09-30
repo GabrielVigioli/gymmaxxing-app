@@ -6,32 +6,44 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getPostLoginRoute } from "@/lib/profile";
+import GoogleButton, { OrDivider } from "@/components/auth/GoogleButton";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useI18n } from "@/i18n";
 
 export default function Login() {
-  const [email, setEmail] = useState("");
+  const { t } = useI18n();
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [notConfirmed, setNotConfirmed] = useState(false);
 
   async function signInWithEmail(email: string, password: string) {
     if (loading) return;
 
     setLoading(true);
     setErrorMessage(null);
+    setNotConfirmed(false);
 
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
     if (error) {
       setLoading(false);
       console.log("Erro no login:", error.message);
-      setErrorMessage("Wrong email or password. Check them and try again.");
+      if (error.code === "email_not_confirmed") {
+        setNotConfirmed(true);
+        setErrorMessage(t.auth.login.notConfirmed);
+      } else {
+        setErrorMessage(t.auth.login.wrongCredentials);
+      }
       return;
     }
 
@@ -46,17 +58,28 @@ export default function Login() {
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="flex-1 justify-center px-6 py-12">
+        <View className="flex-row justify-end px-6 pt-14">
+          <LanguageToggle />
+        </View>
+        <View className="flex-1 justify-center px-6 pb-12 pt-6">
           <View className="mb-10">
-            <Text className="text-4xl font-bold text-white">Welcome back</Text>
+            <Text className="text-4xl font-bold text-white">
+              {t.auth.login.title}
+            </Text>
             <Text className="mt-2 text-base text-[#A1A1AA]">
-              Login to continue tracking your workouts.
+              {t.auth.login.subtitle}
             </Text>
           </View>
+          <GoogleButton disabled={loading} onError={setErrorMessage} />
+          <OrDivider />
+
           <View>
-            <Text className="mb-2 text-sm font-semibold text-white">Email</Text>
+            <Text className="mb-2 text-sm font-semibold text-white">
+              {t.auth.email}
+            </Text>
             <TextInput
-              placeholder="you@example.com"
+              value={email}
+              placeholder={t.auth.emailPlaceholder}
               placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -64,7 +87,7 @@ export default function Login() {
               onChangeText={(text) => setEmail(text)}
             />
             <Text className="mb-2 mt-5 text-sm font-semibold text-white">
-              Password
+              {t.auth.password}
             </Text>
             <TextInput
               placeholder="••••••••"
@@ -79,6 +102,21 @@ export default function Login() {
               {errorMessage}
             </Text>
           )}
+          {notConfirmed && (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/CheckEmail",
+                  params: { email: email.trim() },
+                })
+              }
+              className="mt-2 py-2 active:opacity-70"
+            >
+              <Text className="text-center text-sm font-bold text-green-500">
+                {t.auth.login.resendConfirmation}
+              </Text>
+            </Pressable>
+          )}
 
           <Pressable
             className={
@@ -91,13 +129,16 @@ export default function Login() {
           >
             {loading && <ActivityIndicator size="small" color="#ffffff" />}
             <Text className="text-center text-base font-bold text-white">
-              {loading ? "Logging in..." : "Login"}
+              {loading ? t.auth.login.submitting : t.auth.login.submit}
             </Text>
           </Pressable>
           <View className="mt-6 flex-row justify-center">
-            <Text className="text-[#A1A1AA]">Don't have an account?</Text>
+            <Text className="text-[#A1A1AA]">{t.auth.login.noAccount}</Text>
             <Pressable onPress={() => router.replace("/Register")}>
-              <Text className="font-bold text-green-500"> Create account</Text>
+              <Text className="font-bold text-green-500">
+                {" "}
+                {t.auth.login.createAccount}
+              </Text>
             </Pressable>
           </View>
         </View>

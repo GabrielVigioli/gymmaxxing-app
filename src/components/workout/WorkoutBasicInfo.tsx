@@ -1,6 +1,7 @@
 import { View, Text, Pressable, TextInput, ScrollView } from "react-native";
 import MuscleBody from "@/components/MuscleBody";
 import { MUSCLE_GROUPS } from "@/data/muscleGroups";
+import { muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutBasicInfoProps = {
   name: string;
@@ -12,9 +13,12 @@ type WorkoutBasicInfoProps = {
 };
 
 const suggestName = (muscles: string[]) => {
-  if (muscles.length === 0) return "My workout";
-  if (muscles.length <= 2) return muscles.join(" & ");
-  return `${muscles.slice(0, 2).join(", ")} & more`;
+  const { builder } = tr().workout;
+  const labels = muscles.map(muscleLabel);
+  if (labels.length === 0) return builder.defaultName;
+  if (labels.length === 1) return labels[0];
+  if (labels.length === 2) return builder.nameAnd(labels[0], labels[1]);
+  return builder.nameMore(labels[0], labels[1]);
 };
 
 export default function WorkoutBasicInfo({
@@ -25,6 +29,7 @@ export default function WorkoutBasicInfo({
   selectedMuscles,
   setSelectedMuscles,
 }: WorkoutBasicInfoProps) {
+  const { t } = useI18n();
   const toggleMuscle = (muscle: string) => {
     if (selectedMuscles.includes(muscle)) {
       setSelectedMuscles(
@@ -54,7 +59,7 @@ export default function WorkoutBasicInfo({
         showsVerticalScrollIndicator={false}
       >
         <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
-          Workout Name
+          {t.workout.builder.nameLabel}
         </Text>
 
         <TextInput
@@ -66,11 +71,11 @@ export default function WorkoutBasicInfo({
           className="rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
         />
         <Text className="mt-2 mb-8 text-xs text-neutral-500">
-          Leave it empty to use "{suggestedName}".
+          {t.workout.builder.leaveEmpty(suggestedName)}
         </Text>
 
         <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
-          Muscle Groups
+          {t.workout.builder.muscleGroups}
         </Text>
 
         <View className="flex-row flex-wrap gap-2">
@@ -93,7 +98,7 @@ export default function WorkoutBasicInfo({
                     : "font-semibold text-neutral-300"
                   }
                 >
-                  {muscle}
+                  {muscleLabel(muscle)}
                 </Text>
               </Pressable>
             );
@@ -110,7 +115,7 @@ export default function WorkoutBasicInfo({
             onGroupPress={toggleMuscle}
           />
           <Text className="mt-2 text-center text-xs text-neutral-500">
-            Tap a muscle to select it
+            {t.workout.builder.tapMuscle}
           </Text>
         </View>
       </ScrollView>
@@ -118,7 +123,7 @@ export default function WorkoutBasicInfo({
       <View className="gap-3 px-5 pb-10 pt-4">
         {!canContinue && (
           <Text className="text-center text-sm text-neutral-400">
-            Pick at least one muscle group to continue.
+            {t.workout.builder.pickMuscle}
           </Text>
         )}
 
@@ -138,7 +143,7 @@ export default function WorkoutBasicInfo({
               : "text-center text-lg font-bold text-neutral-500"
             }
           >
-            Next
+            {t.common.next}
           </Text>
         </Pressable>
 
@@ -147,7 +152,7 @@ export default function WorkoutBasicInfo({
           className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
         >
           <Text className="text-center text-lg font-bold text-white">
-            Cancel
+            {t.common.cancel}
           </Text>
         </Pressable>
       </View>

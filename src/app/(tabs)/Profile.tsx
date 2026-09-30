@@ -7,25 +7,38 @@ import {
 } from "react-native";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/lib/supabase";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
-import { computeRecovery, getRecoveryLabel } from "@/utils/recovery";
+import {
+  computeRecovery,
+  getRecoveryLabel,
+  recentMuscleWork,
+} from "@/utils/recovery";
 import {
   STRENGTH_LEVELS,
+  strengthLevelName,
   STRENGTH_LIFTS,
   estimateOneRepMax,
   getStrengthLevel,
 } from "@/utils/strengthLevels";
 import { usePreferences } from "@/lib/preferences";
 import { formatHeight, formatWeight, kgToLbs, weightUnit } from "@/utils/units";
+import { TRAINED_COLORS } from "@/components/MuscleBody";
+import {
+  MuscleSets,
+  effectiveSets,
+  formatMuscleSets,
+  sumMuscleSets,
+  toIntensityLevels,
+} from "@/utils/muscleWork";
+import { LANGUAGES, exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 const MUSCLE_MAP_DAYS = 30;
-const RECOVERY_LOOKBACK_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const trainedColors = ["#14532d", "#15803d", "#22c55e", "#86efac"];
 const recoveryColors = ["#dc2626", "#f59e0b", "#a3e635", "#22c55e"];
 
 type MapMode = "trained" | "recovery";
@@ -37,20 +50,6 @@ const getRecoveryIntensity = (percent: number) => {
   return 1;
 };
 
-const months = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -67,12 +66,15 @@ function StatTile({ label, value }: { label: string; value: string }) {
 }
 
 export default function ProfileScreen() {
+  const { t, language, setLanguage } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [memberSince, setMemberSince] = useState("");
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [totalVolume, setTotalVolume] = useState(0);
-  const [setsByGroup, setSetsByGroup] = useState<Record<string, number>>({});
+  const [setsByGroup, setSetsByGroup] = useState<Record<string, MuscleSets>>(
+    {},
+  );
   const [bestOneRepMax, setBestOneRepMax] = useState<Record<string, number>>(
     {},
   );
@@ -101,8 +103,7 @@ export default function ProfileScreen() {
     setName(user.user_metadata.name ?? "");
     setEmail(user.email ?? "");
 
-    const created = new Date(user.created_at);
-    setMemberSince(`${months[created.getMonth()]} ${created.getFullYear()}`);
+    setMemberSince(user.created_at);
 
     const { data, error } = await supabase
       .from("workout_sessions")
@@ -126,34 +127,33 @@ export default function ProfileScreen() {
       ),
     );
 
-    const recentWork = data
-      .filter(
-        (session) =>
-          new Date(session.started_at).getTime() >=
-          Date.now() - RECOVERY_LOOKBACK_DAYS * DAY_MS,
-      )
-      .flatMap((session) =>
-        session.session_exercises.map((exercise) => ({
-          startedAt: session.started_at,
+    const recentWork = recentMuscleWork(
+      data.map((session) => ({
+        startedAt: session.started_at,
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
           muscleGroup: exercise.muscle_group,
           sets: exercise.session_sets.length,
         })),
-      );
+      })),
+    );
 
     setRecoveryByGroup(computeRecovery(recentWork));
 
     const since = Date.now() - MUSCLE_MAP_DAYS * DAY_MS;
-    const counts: Record<string, number> = {};
 
-    data
-      .filter((session) => new Date(session.started_at).getTime() >= since)
-      .flatMap((session) => session.session_exercises)
-      .forEach((exercise) => {
-        counts[exercise.muscle_group] =
-          (counts[exercise.muscle_group] ?? 0) + exercise.session_sets.length;
-      });
-
-    setSetsByGroup(counts);
+    setSetsByGroup(
+      sumMuscleSets(
+        data
+          .filter((session) => new Date(session.started_at).getTime() >= since)
+          .flatMap((session) => session.session_exercises)
+          .map((exercise) => ({
+            name: exercise.name,
+            muscleGroup: exercise.muscle_group,
+            sets: exercise.session_sets.length,
+          })),
+      ),
+    );
 
     const bestByLift: Record<string, number> = {};
     data
@@ -221,7 +221,7 @@ export default function ProfileScreen() {
           <ActivityIndicator size="small" color="#22c55e" />
         </View>
         <Text className="text-lg font-bold text-white">
-          Loading your profile
+          {t.profile.loading}
         </Text>
       </View>
     );
@@ -230,21 +230,21 @@ export default function ProfileScreen() {
   const initial = (name || email).charAt(0).toUpperCase();
 
   const trainedRanked = Object.entries(setsByGroup)
-    .filter(([, sets]) => sets > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const maxSets = trainedRanked[0]?.[1] ?? 0;
+    .filter(([, sets]) => effectiveSets(sets) > 0)
+    .sort((a, b) => effectiveSets(b[1]) - effectiveSets(a[1]));
+  const maxSets = trainedRanked[0] ? effectiveSets(trainedRanked[0][1]) : 0;
 
-  const trainedIntensity = Object.fromEntries(
-    trainedRanked.map(([group, sets]) => [
-      group,
-      Math.max(1, Math.ceil((sets / maxSets) * trainedColors.length)),
-    ]),
+  const trainedIntensity = toIntensityLevels(
+    Object.fromEntries(
+      trainedRanked.map(([group, sets]) => [group, effectiveSets(sets)]),
+    ),
+    TRAINED_COLORS.length,
   );
 
   const trainedRows: MuscleRow[] = trainedRanked.map(([group, sets]) => ({
-    group,
-    detail: `${sets} ${sets === 1 ? "set" : "sets"}`,
-    fraction: sets / maxSets,
+    group: muscleLabel(group),
+    detail: formatMuscleSets(sets),
+    fraction: effectiveSets(sets) / maxSets,
     color: "#22c55e",
   }));
 
@@ -258,7 +258,7 @@ export default function ProfileScreen() {
   const recoveryRows: MuscleRow[] = Object.entries(recoveryByGroup)
     .sort((a, b) => a[1] - b[1])
     .map(([group, percent]) => ({
-      group,
+      group: muscleLabel(group),
       detail: `${getRecoveryLabel(percent)}, ${percent}%`,
       fraction: percent / 100,
       color: recoveryColors[getRecoveryIntensity(percent) - 1],
@@ -276,19 +276,24 @@ export default function ProfileScreen() {
             <Text className="text-4xl font-bold text-green-500">{initial}</Text>
           </View>
           <Text className="text-2xl font-bold text-white">
-            {name || "Your profile"}
+            {name || t.profile.yourProfile}
           </Text>
           <Text className="mt-1 text-sm text-neutral-400">{email}</Text>
           {memberSince !== "" && (
             <Text className="mt-1 text-xs text-neutral-500">
-              Member since {memberSince}
+              {t.profile.memberSince(
+                t.profile.monthYear(
+                  t.dates.months[new Date(memberSince).getMonth()],
+                  new Date(memberSince).getFullYear(),
+                ),
+              )}
             </Text>
           )}
 
           {profile?.heightCm && profile.weightKg && profile.birthYear ?
             <View className="mt-4 flex-row gap-2">
               {[
-                `${new Date().getFullYear() - profile.birthYear} years`,
+                t.profile.years(new Date().getFullYear() - profile.birthYear),
                 formatHeight(profile.heightCm, unitSystem),
                 formatWeight(profile.weightKg, unitSystem),
               ].map((item) => (
@@ -303,7 +308,7 @@ export default function ProfileScreen() {
               ))}
             </View>
           : <Text className="mt-4 text-sm text-neutral-500">
-              Add your age, height and weight to unlock strength levels.
+              {t.profile.addDetails}
             </Text>
           }
 
@@ -314,15 +319,15 @@ export default function ProfileScreen() {
             className="mt-4 rounded-full border border-neutral-700 px-5 py-2 active:opacity-70"
           >
             <Text className="text-sm font-semibold text-white">
-              Edit profile
+              {t.profile.edit}
             </Text>
           </Pressable>
         </View>
 
         <View className="mt-8 flex-row gap-3">
-          <StatTile label="Workouts" value={String(totalWorkouts)} />
+          <StatTile label={t.profile.workouts} value={String(totalWorkouts)} />
           <StatTile
-            label={`${weightUnit(unitSystem) === "kg" ? "Kg" : "Lbs"} lifted`}
+            label={t.profile.lifted(weightUnit(unitSystem))}
             value={Math.round(
               unitSystem === "imperial" ? kgToLbs(totalVolume) : totalVolume,
             ).toLocaleString()}
@@ -333,8 +338,8 @@ export default function ProfileScreen() {
           <View className="mb-4 flex-row rounded-xl bg-[#0A0A0A] p-1">
             {(
               [
-                ["recovery", "Recovery"],
-                ["trained", "Trained"],
+                ["recovery", t.profile.map.recovery],
+                ["trained", t.profile.map.trained],
               ] as const
             ).map(([value, label]) => (
               <Pressable
@@ -360,36 +365,41 @@ export default function ProfileScreen() {
           </View>
 
           <Text className="text-lg font-bold text-white">
-            {mapMode === "recovery" ? "Muscle recovery" : "Muscles trained"}
+            {mapMode === "recovery" ?
+              t.profile.map.recoveryTitle
+            : t.profile.map.trainedTitle}
           </Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
             {mapMode === "recovery" ?
-              "Estimated from your recent sets. Sleep and food matter too."
-            : `Sets per muscle group in the last ${MUSCLE_MAP_DAYS} days`}
+              t.profile.map.recoveryHint
+            : t.profile.map.trainedHint(MUSCLE_MAP_DAYS)
+            }
           </Text>
 
           {mapMode === "recovery" ?
             <MuscleMap
               intensityByGroup={recoveryIntensity}
               colors={recoveryColors}
-              legend={{ low: "Fatigued", high: "Ready" }}
+              legend={{ low: t.profile.map.fatigued, high: t.profile.map.ready }}
               rows={recoveryRows}
               emptyText=""
             />
           : <MuscleMap
               intensityByGroup={trainedIntensity}
-              colors={trainedColors}
-              legend={{ low: "Less", high: "More" }}
+              colors={TRAINED_COLORS}
+              legend={{ low: t.profile.map.less, high: t.profile.map.more }}
               rows={trainedRows}
-              emptyText="Finish a workout and the muscles you trained will light up."
+              emptyText={t.profile.map.trainedEmpty}
             />
           }
         </View>
 
         <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-          <Text className="text-lg font-bold text-white">Strength levels</Text>
+          <Text className="text-lg font-bold text-white">
+            {t.profile.strength.title}
+          </Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            Your best estimated 1-rep max compared to your bodyweight
+            {t.profile.strength.subtitle}
           </Text>
 
           {!profile?.weightKg || !profile.sex ?
@@ -403,7 +413,7 @@ export default function ProfileScreen() {
               className="rounded-2xl border border-dashed border-neutral-700 p-4 active:opacity-70"
             >
               <Text className="text-center text-sm text-neutral-400">
-                Add your sex and weight in Edit profile to see your levels.
+                {t.profile.strength.needProfile}
               </Text>
             </Pressable>
           : (
@@ -411,8 +421,9 @@ export default function ProfileScreen() {
             0
           ) ?
             <Text className="text-sm text-neutral-500">
-              Log a set of {STRENGTH_LIFTS.join(", ")} (12 reps or fewer) to see
-              your level.
+              {t.profile.strength.logLift(
+                STRENGTH_LIFTS.map(exerciseLabel).join(", "),
+              )}
             </Text>
           : <View className="gap-3">
               {STRENGTH_LIFTS.filter((lift) => bestOneRepMax[lift] > 0).map(
@@ -439,19 +450,72 @@ export default function ProfileScreen() {
           }
 
           <View className="mt-5 flex-row flex-wrap gap-x-3 gap-y-1">
-            {STRENGTH_LEVELS.map((level) => (
+            {STRENGTH_LEVELS.map((level, index) => (
               <View key={level.name} className="flex-row items-center gap-1.5">
                 <View
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: level.color }}
                 />
-                <Text className="text-xs text-neutral-500">{level.name}</Text>
+                <Text className="text-xs text-neutral-500">
+                  {strengthLevelName(index)}
+                </Text>
               </View>
             ))}
           </View>
           <Text className="mt-3 text-xs text-neutral-600">
-            Levels are rough estimates for motivation, not official standards.
+            {t.profile.strength.disclaimer}
           </Text>
+        </View>
+
+        <Pressable
+          onPress={() => router.push("/PersonalRecords")}
+          className="mt-8 flex-row items-center rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5 active:opacity-80"
+        >
+          <Text className="mr-4 text-3xl">🏆</Text>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-white">
+              {t.profile.prs.title}
+            </Text>
+            <Text className="mt-0.5 text-sm text-neutral-400">
+              {t.profile.prs.subtitle}
+            </Text>
+          </View>
+          <Text className="text-2xl text-neutral-500">›</Text>
+        </Pressable>
+
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <View className="flex-row items-center">
+            <Ionicons name="language" size={20} color="#a3a3a3" />
+            <Text className="ml-2 text-lg font-bold text-white">
+              {t.profile.language.title}
+            </Text>
+          </View>
+          <Text className="mt-1 mb-4 text-sm text-neutral-400">
+            {t.profile.language.subtitle}
+          </Text>
+          <View className="flex-row rounded-xl bg-[#0A0A0A] p-1">
+            {LANGUAGES.map((option) => (
+              <Pressable
+                key={option.value}
+                onPress={() => setLanguage(option.value)}
+                className={
+                  language === option.value ?
+                    "flex-1 rounded-lg bg-neutral-800 py-2.5"
+                  : "flex-1 rounded-lg py-2.5"
+                }
+              >
+                <Text
+                  className={
+                    language === option.value ?
+                      "text-center text-sm font-semibold text-white"
+                    : "text-center text-sm font-semibold text-neutral-500"
+                  }
+                >
+                  {option.flag} {option.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         <Pressable
@@ -459,7 +523,7 @@ export default function ProfileScreen() {
           className="mt-10 rounded-2xl border border-neutral-800 bg-[#151515] py-4 active:opacity-70"
         >
           <Text className="text-center text-base font-bold text-red-500">
-            Log out
+            {t.profile.logout.button}
           </Text>
         </Pressable>
 
@@ -468,7 +532,7 @@ export default function ProfileScreen() {
           className="mt-6 py-2 active:opacity-70"
         >
           <Text className="text-center text-sm font-semibold text-red-500/80">
-            Delete account
+            {t.profile.deleteAccount.button}
           </Text>
         </Pressable>
       </ScrollView>
@@ -476,20 +540,22 @@ export default function ProfileScreen() {
       <ConfirmDialog
         visible={deleteDialogVisible}
         title={
-          deleteFailed ? "Couldn't delete account" : "Delete your account?"
+          deleteFailed ?
+            t.profile.deleteAccount.failedTitle
+          : t.profile.deleteAccount.title
         }
         message={
           deleteFailed ?
-            "Check your internet connection and try again."
-          : "This permanently deletes your account, all your workouts and your whole history. This can't be undone."
+            t.common.connectionError
+          : t.profile.deleteAccount.message
         }
         confirmLabel={
-          deletingAccount ? "Deleting..."
+          deletingAccount ? t.common.deleting
           : deleteFailed ?
-            "Try again"
-          : "Delete account"
+            t.common.tryAgain
+          : t.profile.deleteAccount.button
         }
-        cancelLabel="Keep my account"
+        cancelLabel={t.profile.deleteAccount.keep}
         destructive
         onConfirm={deleteAccount}
         onCancel={() => {
@@ -501,10 +567,12 @@ export default function ProfileScreen() {
 
       <ConfirmDialog
         visible={logoutDialogVisible}
-        title="Log out?"
-        message="You'll need your email and password to sign back in."
-        confirmLabel={loggingOut ? "Logging out..." : "Log out"}
-        cancelLabel="Cancel"
+        title={t.profile.logout.title}
+        message={t.profile.logout.message}
+        confirmLabel={
+          loggingOut ? t.profile.logout.loggingOut : t.profile.logout.button
+        }
+        cancelLabel={t.common.cancel}
         destructive
         onConfirm={logOut}
         onCancel={() => {

@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      body_weights: {
+        Row: {
+          created_at: string
+          id: string
+          measured_on: string
+          user_id: string
+          weight_kg: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          measured_on?: string
+          user_id?: string
+          weight_kg: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          measured_on?: string
+          user_id?: string
+          weight_kg?: number
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_year: number | null
@@ -151,6 +175,8 @@ export type Database = {
           id: string
           muscle_group: string
           name: string
+          position: number
+          rest_seconds: number | null
           target_reps: number
           target_sets: number
           target_weight: number | null
@@ -161,6 +187,8 @@ export type Database = {
           id?: string
           muscle_group: string
           name: string
+          position?: number
+          rest_seconds?: number | null
           target_reps: number
           target_sets: number
           target_weight?: number | null
@@ -171,6 +199,8 @@ export type Database = {
           id?: string
           muscle_group?: string
           name?: string
+          position?: number
+          rest_seconds?: number | null
           target_reps?: number
           target_sets?: number
           target_weight?: number | null
@@ -231,6 +261,7 @@ export type Database = {
           id: string
           muscle_groups: string[]
           name: string | null
+          position: number
           user_id: string
         }
         Insert: {
@@ -239,6 +270,7 @@ export type Database = {
           id?: string
           muscle_groups?: string[]
           name?: string | null
+          position?: number
           user_id: string
         }
         Update: {
@@ -247,6 +279,7 @@ export type Database = {
           id?: string
           muscle_groups?: string[]
           name?: string | null
+          position?: number
           user_id?: string
         }
         Relationships: []
@@ -257,6 +290,17 @@ export type Database = {
     }
     Functions: {
       delete_account: { Args: never; Returns: undefined }
+      save_workout_session: {
+        Args: {
+          p_exercises: Json
+          p_finished_at: string
+          p_session_id: string
+          p_started_at: string
+          p_workout_id: string | null
+          p_workout_name: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

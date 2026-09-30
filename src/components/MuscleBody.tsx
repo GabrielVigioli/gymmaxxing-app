@@ -5,6 +5,9 @@ import { usePreferences } from "@/lib/preferences";
 
 const UNTRAINED_COLOR = "#3f3f3f";
 
+// Do mais fraco ao mais forte: músculo secundário fica mais apagado
+export const TRAINED_COLORS = ["#14532d", "#15803d", "#22c55e", "#86efac"];
+
 type MuscleBodyProps = {
   intensityByGroup: Record<string, number>;
   colors: string[];
