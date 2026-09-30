@@ -467,6 +467,20 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable
+          onPress={() => router.push("/PersonalRecords")}
+          className="mt-8 flex-row items-center rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5 active:opacity-80"
+        >
+          <Text className="mr-4 text-3xl">🏆</Text>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-white">PRs</Text>
+            <Text className="mt-0.5 text-sm text-neutral-400">
+              Your best lifts and every record you broke
+            </Text>
+          </View>
+          <Text className="text-2xl text-neutral-500">›</Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => setLogoutDialogVisible(true)}
           className="mt-10 rounded-2xl border border-neutral-800 bg-[#151515] py-4 active:opacity-70"
         >

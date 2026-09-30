@@ -116,3 +116,80 @@ export const countRecordsBySession = (
 
   return counts;
 };
+
+export type RecordMark = { value: number; sessionId: string; date: string };
+
+export type ExerciseRecords = {
+  name: string;
+  marks: Partial<Record<RecordKind, RecordMark>>;
+  // Data do recorde mais recente, para ordenar a lista
+  lastRecordAt: string;
+};
+
+export type RecordEvent = BeatenRecord & {
+  name: string;
+  sessionId: string;
+  date: string;
+};
+
+// Recordes atuais de cada exercício e a linha do tempo dos recordes batidos,
+// do mais recente ao mais antigo
+export const buildRecordBoard = (
+  sessions: SessionRow[],
+): { exercises: ExerciseRecords[]; events: RecordEvent[] } => {
+  const byName = new Map<string, ExerciseRecords>();
+  const bestByName = new Map<string, ExerciseBests>();
+  const events: RecordEvent[] = [];
+
+  [...sessions]
+    .sort(
+      (a, b) =>
+        new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+    )
+    .forEach((session) => {
+      session.exercises.forEach(({ name, sets }) => {
+        if (sets.length === 0) return;
+
+        const previous = bestByName.get(name);
+        const current = bestsOf(sets);
+        const entry = byName.get(name) ?? {
+          name,
+          marks: {},
+          lastRecordAt: session.startedAt,
+        };
+
+        (Object.keys(RECORD_LABELS) as RecordKind[]).forEach((kind) => {
+          const mark = entry.marks[kind];
+          if (current[kind] > 0 && (!mark || beats(current[kind], mark.value))) {
+            entry.marks[kind] = {
+              value: current[kind],
+              sessionId: session.id,
+              date: session.startedAt,
+            };
+          }
+        });
+
+        const beaten = beatenRecords(sets, previous);
+        if (beaten.length > 0) entry.lastRecordAt = session.startedAt;
+        beaten.forEach((record) =>
+          events.push({
+            ...record,
+            name,
+            sessionId: session.id,
+            date: session.startedAt,
+          }),
+        );
+
+        byName.set(name, entry);
+        bestByName.set(name, previous ? mergeBests(previous, current) : current);
+      });
+    });
+
+  return {
+    exercises: [...byName.values()].sort(
+      (a, b) =>
+        new Date(b.lastRecordAt).getTime() - new Date(a.lastRecordAt).getTime(),
+    ),
+    events: events.reverse(),
+  };
+};
