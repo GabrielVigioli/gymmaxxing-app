@@ -1,10 +1,13 @@
-import { useMemo } from "react";
+import { ReactNode, useMemo } from "react";
 import { Gesture, PanGesture } from "react-native-gesture-handler";
 import { useReorderableDrag } from "react-native-reorderable-list";
 
 // Quanto tempo segurar um item para começar a arrastar
 export const DRAG_DELAY_MS = 250;
 
+// Crie o gesto aqui dentro, junto com a lista: a biblioteca configura o objeto
+// ao montar e, se ele for reaproveitado depois de ir para a thread de
+// animação, o Reanimated reclama e ignora a mudança.
 // No Android o gesto de arrastar disputava com a rolagem e a tela travava.
 // Ativando só depois do toque longo, deslizar o dedo volta a apenas rolar.
 export const useReorderPanGesture = () =>
@@ -26,3 +29,14 @@ export const useLongPressDrag = (panGesture: PanGesture) => {
     [drag, panGesture],
   );
 };
+
+// Envolve a lista para o gesto nascer e morrer junto com ela (a lista some e
+// volta quando o modal fecha ou a tela recarrega)
+export function WithReorderPan({
+  children,
+}: {
+  children: (panGesture: PanGesture) => ReactNode;
+}) {
+  const panGesture = useReorderPanGesture();
+  return <>{children(panGesture)}</>;
+}

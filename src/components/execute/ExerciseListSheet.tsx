@@ -6,7 +6,7 @@ import {
 } from "react-native-gesture-handler";
 import ReorderableList, { reorderItems } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
 
 type ExerciseListSheetProps = {
@@ -26,7 +26,6 @@ export default function ExerciseListSheet({
   onReorder,
   onClose,
 }: ExerciseListSheetProps) {
-  const panGesture = useReorderPanGesture();
   return (
     <Modal visible={visible} animationType="slide" transparent>
       {/* Dentro de um Modal no Android os gestos precisam de um root próprio */}
@@ -47,28 +46,32 @@ export default function ExerciseListSheet({
               </Text>
             </View>
 
-            <ReorderableList
-              panGesture={panGesture}
-              data={exercises}
-              keyExtractor={(exercise) => exercise.id}
-              onReorder={({ from, to }) =>
-                onReorder(reorderItems(exercises, from, to))
-              }
-              // Encolhe e rola quando a lista é maior que a tela
-              style={{ flexGrow: 0, flexShrink: 1 }}
-              contentContainerStyle={{ paddingHorizontal: 20 }}
-              renderItem={({ item, index }) => (
-                <ExerciseListRow
+            <WithReorderPan>
+              {(panGesture) => (
+                <ReorderableList
                   panGesture={panGesture}
-                  exercise={item}
-                  isCurrent={index === currentIndex}
-                  onPress={() => {
-                    onSelect(index);
-                    onClose();
-                  }}
+                  data={exercises}
+                  keyExtractor={(exercise) => exercise.id}
+                  onReorder={({ from, to }) =>
+                    onReorder(reorderItems(exercises, from, to))
+                  }
+                  // Encolhe e rola quando a lista é maior que a tela
+                  style={{ flexGrow: 0, flexShrink: 1 }}
+                  contentContainerStyle={{ paddingHorizontal: 20 }}
+                  renderItem={({ item, index }) => (
+                    <ExerciseListRow
+                      panGesture={panGesture}
+                      exercise={item}
+                      isCurrent={index === currentIndex}
+                      onPress={() => {
+                        onSelect(index);
+                        onClose();
+                      }}
+                    />
+                  )}
                 />
               )}
-            />
+            </WithReorderPan>
 
             <View className="border-t border-neutral-800 px-5 pb-10 pt-4">
               <Pressable

@@ -10,7 +10,7 @@ import {
   reorderItems,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -41,7 +41,6 @@ export default function WorkoutDetailModal({
   workout,
 }: WorkoutDetailModalProps) {
   const { unitSystem } = usePreferences();
-  const panGesture = useReorderPanGesture();
 
   const muscleSets = Object.entries(
     sumMuscleSets(
@@ -125,24 +124,28 @@ export default function WorkoutDetailModal({
                   No exercises yet
                 </Text>
               </View>
-            : <NestedReorderableList
-                panGesture={panGesture}
-                // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
-                scrollEnabled={false}
-                data={workout.exercises}
-                keyExtractor={(exercise) => exercise.id}
-                onReorder={({ from, to }) =>
-                  onReorder(reorderItems(workout.exercises, from, to))
-                }
-                renderItem={({ item, index }) => (
-                  <DetailExerciseRow
+            : <WithReorderPan>
+                {(panGesture) => (
+                  <NestedReorderableList
                     panGesture={panGesture}
-                    exercise={item}
-                    index={index}
-                    unitSystem={unitSystem}
+                    // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+                    scrollEnabled={false}
+                    data={workout.exercises}
+                    keyExtractor={(exercise) => exercise.id}
+                    onReorder={({ from, to }) =>
+                      onReorder(reorderItems(workout.exercises, from, to))
+                    }
+                    renderItem={({ item, index }) => (
+                      <DetailExerciseRow
+                        panGesture={panGesture}
+                        exercise={item}
+                        index={index}
+                        unitSystem={unitSystem}
+                      />
+                    )}
                   />
                 )}
-              />
+              </WithReorderPan>
             }
 
             {muscleSets.length > 0 && (

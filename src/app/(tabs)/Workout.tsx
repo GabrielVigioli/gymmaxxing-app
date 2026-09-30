@@ -10,7 +10,7 @@ import {
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
 import { GestureDetector, PanGesture } from "react-native-gesture-handler";
-import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import {
   fetchWorkouts,
   saveExerciseOrder,
@@ -38,7 +38,6 @@ export default function WorkoutScreen() {
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
-  const panGesture = useReorderPanGesture();
   const loadWorkouts = async () => {
     const {
       data: { user },
@@ -228,25 +227,29 @@ export default function WorkoutScreen() {
               Hold and drag a workout to change the order.
             </Text>
 
-            <NestedReorderableList
-              panGesture={panGesture}
-              // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
-              scrollEnabled={false}
-              data={workouts}
-              keyExtractor={(workout) => workout.id}
-              onReorder={handleReorderWorkouts}
-              renderItem={({ item }) => (
-                <WorkoutListCard
-                  workout={item}
+            <WithReorderPan>
+              {(panGesture) => (
+                <NestedReorderableList
                   panGesture={panGesture}
-                  onOpen={() => {
-                    handleSelected(item);
-                    setVisibleDetail(true);
-                  }}
-                  onDelete={() => setWorkoutToDelete(item)}
+                  // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+                  scrollEnabled={false}
+                  data={workouts}
+                  keyExtractor={(workout) => workout.id}
+                  onReorder={handleReorderWorkouts}
+                  renderItem={({ item }) => (
+                    <WorkoutListCard
+                      workout={item}
+                      panGesture={panGesture}
+                      onOpen={() => {
+                        handleSelected(item);
+                        setVisibleDetail(true);
+                      }}
+                      onDelete={() => setWorkoutToDelete(item)}
+                    />
+                  )}
                 />
               )}
-            />
+            </WithReorderPan>
 
             {workoutToDelete && (
               <YouSureModal

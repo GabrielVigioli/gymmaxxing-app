@@ -10,7 +10,7 @@ import {
   reorderItems,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import AddExerciseModal from "./AddExerciseModal";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -43,7 +43,6 @@ export default function WorkoutExercises({
   setExercisesAdded,
 }: WorkoutExerciseProps) {
   const { unitSystem } = usePreferences();
-  const panGesture = useReorderPanGesture();
   const incomplete = exercisesAdded.find(
     (exercise) => !(exercise.targetSets > 0) || !(exercise.targetReps > 0),
   );
@@ -106,23 +105,27 @@ export default function WorkoutExercises({
                 Add exercises to build your workout
               </Text>
             </View>
-          : <NestedReorderableList
-              panGesture={panGesture}
-              // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
-              scrollEnabled={false}
-              data={exercisesAdded}
-              keyExtractor={(exercise) => exercise.id}
-              onReorder={({ from, to }) =>
-                setExercisesAdded((prev) => reorderItems(prev, from, to))
-              }
-              renderItem={({ item }) => (
-                <ExerciseRow
-                  exercise={item}
-                  unitSystem={unitSystem}
+          : <WithReorderPan>
+              {(panGesture) => (
+                <NestedReorderableList
                   panGesture={panGesture}
+                  // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+                  scrollEnabled={false}
+                  data={exercisesAdded}
+                  keyExtractor={(exercise) => exercise.id}
+                  onReorder={({ from, to }) =>
+                    setExercisesAdded((prev) => reorderItems(prev, from, to))
+                  }
+                  renderItem={({ item }) => (
+                    <ExerciseRow
+                      exercise={item}
+                      unitSystem={unitSystem}
+                      panGesture={panGesture}
+                    />
+                  )}
                 />
               )}
-            />
+            </WithReorderPan>
           }
         </View>
       </ScrollViewContainer>
