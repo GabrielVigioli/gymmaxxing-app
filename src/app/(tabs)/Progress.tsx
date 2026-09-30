@@ -26,7 +26,7 @@ import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 import { countRecordsBySession } from "@/utils/personalRecords";
-import { useI18n } from "@/i18n";
+import { exerciseLabel, useI18n } from "@/i18n";
 
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
@@ -275,7 +275,7 @@ export default function ProgressScreen() {
                           : "font-semibold text-neutral-300"
                         }
                       >
-                        {name}
+                        {exerciseLabel(name)}
                       </Text>
                       <Text className="ml-1.5 text-xs text-neutral-500">
                         {points.length}

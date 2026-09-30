@@ -16,7 +16,7 @@ import RestStepper from "./RestStepper";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutExerciseProps = {
   visible1: boolean;
@@ -51,7 +51,7 @@ export default function WorkoutExercises({
   );
   const validationMessage =
     exercisesAdded.length === 0 ? t.workout.builder.addAtLeastOne
-    : incomplete ? t.workout.builder.setSetsReps(incomplete.name)
+    : incomplete ? t.workout.builder.setSetsReps(exerciseLabel(incomplete.name))
     : null;
   const canContinue = validationMessage === null;
 
@@ -241,7 +241,7 @@ function ExerciseRow({
 
           <View className="flex-1 pr-3">
             <Text className="text-base font-semibold text-white">
-              {exercise.name}
+              {exerciseLabel(exercise.name)}
             </Text>
             <Text className="mt-1 text-xs text-neutral-500">
               {muscleLabel(exercise.muscleGroup)}

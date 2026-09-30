@@ -4,7 +4,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight } from "@/utils/units";
 import { formatRest, getRestSeconds } from "@/utils/restTime";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutReviewProps = {
   hide: () => void;
@@ -77,7 +77,7 @@ export default function WorkoutReview({
                   </Text>
 
                   <Text className="flex-1 text-base font-bold text-white">
-                    {exercise.name}
+                    {exerciseLabel(exercise.name)}
                   </Text>
                 </View>
 

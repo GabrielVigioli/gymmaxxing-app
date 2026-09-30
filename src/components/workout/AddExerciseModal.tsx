@@ -8,7 +8,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { ExerciseAdd } from "@/types/exerciseAdd";
 import AddExerciseSearch, { ExerciseOptionRow } from "./AddExerciseSearch";
 import AddedExercises, { ExerciseField } from "./AddedExercises";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, foldText, muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
   visible1: boolean;
@@ -58,12 +58,15 @@ export default function AddExerciseModal({
         added.name.toLowerCase() === exercise.name.toLowerCase(),
     );
 
+  // Busca pelo nome em inglês e no idioma atual, sem ligar para acentos
+  const query = foldText(search.trim());
   const results =
-    search.trim() === "" ?
+    query === "" ?
       []
     : exercises.filter(
         (exercise) =>
-          exercise.name.toLowerCase().includes(search.trim().toLowerCase()) &&
+          (foldText(exercise.name).includes(query) ||
+            foldText(exerciseLabel(exercise.name)).includes(query)) &&
           !isAdded(exercise),
       );
 

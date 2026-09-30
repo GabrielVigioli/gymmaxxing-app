@@ -28,7 +28,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { muscleLabel, tr, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
   workoutName: string;
@@ -333,7 +333,7 @@ export default function WorkoutSummary({
             {personalRecords.map((item) => (
               <View key={item.name} className="mb-3">
                 <Text className="mb-1 text-sm font-semibold text-white">
-                  {item.name}
+                  {exerciseLabel(item.name)}
                 </Text>
                 {item.records.map((record) => (
                   <View
@@ -381,7 +381,7 @@ export default function WorkoutSummary({
                 {t.execute.summary.bestSet}
               </Text>
               <Text className="mt-0.5 text-base font-bold text-white">
-                {bestSet.exerciseName}
+                {exerciseLabel(bestSet.exerciseName)}
               </Text>
             </View>
             <Text
@@ -435,7 +435,7 @@ export default function WorkoutSummary({
           >
             <View className="flex-row items-center justify-between">
               <Text className="flex-1 pr-3 text-base font-bold text-white">
-                {exercise.name}
+                {exerciseLabel(exercise.name)}
               </Text>
               <Text
                 className={

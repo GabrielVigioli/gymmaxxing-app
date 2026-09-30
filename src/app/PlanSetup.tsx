@@ -18,7 +18,7 @@ import {
   SESSION_MINUTES,
   generatePlan,
 } from "@/utils/workoutPlan";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type Step =
   | "choice"
@@ -379,7 +379,7 @@ export default function PlanSetupScreen() {
                     className="mt-1.5 flex-row items-center justify-between"
                   >
                     <Text className="flex-1 pr-3 text-sm text-neutral-300">
-                      {exercise.name}
+                      {exerciseLabel(exercise.name)}
                     </Text>
                     <Text
                       className="text-sm font-semibold text-neutral-400"

@@ -34,7 +34,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { LANGUAGES, muscleLabel, useI18n } from "@/i18n";
+import { LANGUAGES, exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 const MUSCLE_MAP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -421,7 +421,9 @@ export default function ProfileScreen() {
             0
           ) ?
             <Text className="text-sm text-neutral-500">
-              {t.profile.strength.logLift(STRENGTH_LIFTS.join(", "))}
+              {t.profile.strength.logLift(
+                STRENGTH_LIFTS.map(exerciseLabel).join(", "),
+              )}
             </Text>
           : <View className="gap-3">
               {STRENGTH_LIFTS.filter((lift) => bestOneRepMax[lift] > 0).map(

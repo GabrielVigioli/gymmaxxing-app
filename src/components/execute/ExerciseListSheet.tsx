@@ -8,7 +8,7 @@ import ReorderableList, { reorderItems } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
 import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseListSheetProps = {
   visible: boolean;
@@ -130,7 +130,7 @@ function ExerciseListRow({
               : "text-base font-semibold text-white"
             }
           >
-            {exercise.name}
+            {exerciseLabel(exercise.name)}
           </Text>
           <Text className="mt-1 text-xs text-neutral-500">
             {isCurrent ? t.execute.list.now : ""}

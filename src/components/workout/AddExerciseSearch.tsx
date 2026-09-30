@@ -1,6 +1,6 @@
 import { TextInput, View, Text, Pressable } from "react-native";
 import { ExerciseAdd } from "@/types/exerciseAdd";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseOptionRowProps = {
   exercise: ExerciseAdd;
@@ -15,7 +15,9 @@ export function ExerciseOptionRow({ exercise, onSelect }: ExerciseOptionRowProps
       onPress={() => onSelect(exercise)}
     >
       <View>
-        <Text className="text-base font-bold text-white">{exercise.name}</Text>
+        <Text className="text-base font-bold text-white">
+          {exerciseLabel(exercise.name)}
+        </Text>
         <Text className="mt-1 text-sm text-neutral-500">
           {muscleLabel(exercise.muscleGroup)}
         </Text>

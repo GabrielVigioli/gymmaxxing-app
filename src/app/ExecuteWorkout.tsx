@@ -70,7 +70,7 @@ import {
   weightStep,
   weightUnit,
 } from "@/utils/units";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 const REST_STEP_SECONDS = 15;
 const RECORD_FLASH_MS = 6000;
@@ -275,7 +275,7 @@ export default function ExecuteWorkoutScreen() {
     const label =
       next ?
         t.execute.notification.nextSet(
-          next.name,
+          exerciseLabel(next.name),
           Math.min(next.sets.length + 1, next.targetSets),
         )
       : t.execute.notification.nextSetGeneric;
@@ -677,7 +677,7 @@ export default function ExecuteWorkoutScreen() {
       >
         <View className="flex-row items-center justify-between">
           <Text className="flex-1 pr-3 text-2xl font-bold text-white">
-            {exercise.name}
+            {exerciseLabel(exercise.name)}
           </Text>
           <Pressable
             onPress={() => setGuideVisible(true)}
@@ -757,7 +757,7 @@ export default function ExecuteWorkoutScreen() {
                 {t.execute.newPr}
               </Text>
               <Text className="mt-0.5 text-sm text-neutral-300">
-                {recordFlash.exerciseName},{" "}
+                {exerciseLabel(recordFlash.exerciseName)},{" "}
                 {recordFlash.weight > 0 ?
                   `${formatWeight(recordFlash.weight, unitSystem)} × `
                 : ""}
@@ -777,7 +777,7 @@ export default function ExecuteWorkoutScreen() {
             nextLabel={
               isExerciseDone ?
                 nextExercise ?
-                  t.execute.rest.next(nextExercise.name)
+                  t.execute.rest.next(exerciseLabel(nextExercise.name))
                 : t.execute.rest.lastSetDone
               : t.execute.rest.nextSet(
                   currentSetNumber,
@@ -960,7 +960,7 @@ export default function ExecuteWorkoutScreen() {
                 {t.execute.upNext}
               </Text>
               <Text className="mt-1 text-base font-bold text-white">
-                {nextExercise.name}
+                {exerciseLabel(nextExercise.name)}
               </Text>
             </View>
             <Text className="text-sm font-semibold text-neutral-400">

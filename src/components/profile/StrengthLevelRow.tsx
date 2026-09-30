@@ -5,7 +5,7 @@ import {
   strengthLevelName,
 } from "@/utils/strengthLevels";
 import { formatWeight, UnitSystem } from "@/utils/units";
-import { useI18n } from "@/i18n";
+import { exerciseLabel, useI18n } from "@/i18n";
 
 type StrengthLevelRowProps = {
   lift: string;
@@ -26,7 +26,9 @@ export default function StrengthLevelRow({
     <View className="rounded-2xl bg-[#0A0A0A] p-4">
       <View className="flex-row items-start justify-between">
         <View className="flex-1 pr-3">
-          <Text className="text-base font-bold text-white">{lift}</Text>
+          <Text className="text-base font-bold text-white">
+            {exerciseLabel(lift)}
+          </Text>
           <Text
             className="mt-1 text-2xl font-bold text-white"
             style={{ fontVariant: ["tabular-nums"] }}

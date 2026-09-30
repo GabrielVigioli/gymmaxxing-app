@@ -23,7 +23,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutDetailModalProps = {
   visible: boolean;
@@ -241,7 +241,7 @@ function DetailExerciseRow({
             </Text>
 
             <Text className="flex-1 text-base font-bold text-white">
-              {exercise.name}
+              {exerciseLabel(exercise.name)}
             </Text>
           </View>
 

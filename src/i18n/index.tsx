@@ -8,6 +8,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import en, { Dictionary } from "@/i18n/en";
 import ptBR from "@/i18n/pt-BR";
+import { exerciseNamesPt } from "@/data/exerciseNamesPt";
 
 export type Language = "en" | "pt-BR";
 
@@ -85,3 +86,27 @@ export const useI18n = () => useContext(I18nContext);
 // Nome do grupo muscular no idioma atual; o banco guarda o nome em inglês
 export const muscleLabel = (group: string) =>
   (tr().muscles as Record<string, string>)[group] ?? group;
+
+const exerciseNamesPtLower = new Map(
+  Object.entries(exerciseNamesPt).map(([name, label]) => [
+    name.toLowerCase(),
+    label,
+  ]),
+);
+
+// Minúsculas e sem acentos, para busca
+export const foldText = (text: string) => {
+  const lower = text.toLowerCase();
+  try {
+    return lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  } catch {
+    return lower;
+  }
+};
+
+// Nome do exercício no idioma atual; o banco guarda o nome em inglês.
+// Exercício fora do catálogo aparece como foi salvo
+export const exerciseLabel = (name: string) =>
+  currentLanguage === "pt-BR" ?
+    (exerciseNamesPtLower.get(name.toLowerCase()) ?? name)
+  : name;

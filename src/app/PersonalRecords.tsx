@@ -19,7 +19,7 @@ import {
   RecordKind,
   buildRecordBoard,
 } from "@/utils/personalRecords";
-import { useI18n } from "@/i18n";
+import { exerciseLabel, useI18n } from "@/i18n";
 
 const RECENT_SHOWN = 10;
 
@@ -139,7 +139,7 @@ export default function PersonalRecordsScreen() {
                     <Text className="mr-3 text-xl">🏆</Text>
                     <View className="flex-1 pr-3">
                       <Text className="text-base font-bold text-white">
-                        {event.name}
+                        {exerciseLabel(event.name)}
                       </Text>
                       <Text className="mt-0.5 text-xs text-neutral-500">
                         {recordLabel(event.kind)} ·{" "}
@@ -169,7 +169,7 @@ export default function PersonalRecordsScreen() {
                 className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
               >
                 <Text className="mb-3 text-base font-bold text-white">
-                  {exercise.name}
+                  {exerciseLabel(exercise.name)}
                 </Text>
                 <View className="flex-row gap-2">
                   {RECORD_KINDS.map((kind) => {

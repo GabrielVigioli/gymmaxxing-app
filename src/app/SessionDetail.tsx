@@ -20,7 +20,7 @@ import {
   beatenRecords,
   recordSetIndexes,
 } from "@/utils/personalRecords";
-import { useI18n } from "@/i18n";
+import { exerciseLabel, useI18n } from "@/i18n";
 
 type DetailSet = {
   id: string;
@@ -237,7 +237,7 @@ export default function SessionDetailScreen() {
           >
             <View className="flex-row items-center justify-between">
               <Text className="flex-1 pr-3 text-base font-bold text-white">
-                {exercise.name}
+                {exerciseLabel(exercise.name)}
               </Text>
               <Text
                 className={

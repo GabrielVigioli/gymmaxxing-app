@@ -3,7 +3,7 @@ import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import { getMuscleInvolvement, toIntensityLevels } from "@/utils/muscleWork";
 
 import { ExerciseGuide } from "@/types/exerciseGuide";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type ExerciseGuideSheetProps = {
   visible: boolean;
@@ -78,7 +78,9 @@ export default function ExerciseGuideSheet({
             contentContainerClassName="px-5 pt-4 pb-4"
             showsVerticalScrollIndicator={false}
           >
-            <Text className="text-2xl font-bold text-white">{name}</Text>
+            <Text className="text-2xl font-bold text-white">
+              {exerciseLabel(name)}
+            </Text>
             <Text className="mt-1 text-sm text-neutral-400">
               {t.execute.guide.targets}{" "}
               {muscleLabel(muscleGroup).toLowerCase()}

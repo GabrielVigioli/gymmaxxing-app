@@ -16,7 +16,7 @@ import {
   UnitSystem,
   weightUnit,
 } from "@/utils/units";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 export type ExerciseField =
   "targetSets" | "targetReps" | "targetWeight" | "restSeconds";
@@ -109,7 +109,7 @@ function AddedExerciseRow({
 
         <View className="flex-1 pr-3">
           <Text className="text-base font-bold text-white">
-            {exercise.name}
+            {exerciseLabel(exercise.name)}
           </Text>
           <Text className="mt-1 text-sm text-neutral-500">
             {muscleLabel(exercise.muscleGroup)}
