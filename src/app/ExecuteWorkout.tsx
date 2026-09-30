@@ -689,7 +689,7 @@ export default function ExecuteWorkoutScreen() {
             </Text>
           </Pressable>
         </View>
-        <Text className="mt-1 text-sm text-neutral-400">
+        <Text className="mt-3 text-sm text-neutral-400">
           {t.execute.target(
             muscleLabel(exercise.muscleGroup),
             exercise.targetSets,

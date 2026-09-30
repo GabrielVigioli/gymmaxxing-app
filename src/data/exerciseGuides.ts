@@ -1,4 +1,6 @@
 import { ExerciseGuide } from "@/types/exerciseGuide";
+import { guidesPt } from "@/data/exerciseGuidesPt";
+import { getLanguage } from "@/i18n";
 
 // Passo a passo por nome de exercício (o mesmo nome salvo no treino)
 const guides: Record<string, ExerciseGuide> = {
@@ -1094,5 +1096,15 @@ const byName = new Map(
   Object.entries(guides).map(([name, guide]) => [name.toLowerCase(), guide]),
 );
 
-export const getExerciseGuide = (name: string): ExerciseGuide | null =>
-  byName.get(name.toLowerCase()) ?? null;
+const byNamePt = new Map(
+  Object.entries(guidesPt).map(([name, guide]) => [name.toLowerCase(), guide]),
+);
+
+// Passo a passo no idioma atual; sem tradução, cai no inglês
+export const getExerciseGuide = (name: string): ExerciseGuide | null => {
+  const key = name.toLowerCase();
+  if (getLanguage() === "pt-BR" && byNamePt.has(key)) {
+    return byNamePt.get(key)!;
+  }
+  return byName.get(key) ?? null;
+};
