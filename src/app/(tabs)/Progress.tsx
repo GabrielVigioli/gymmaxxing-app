@@ -12,16 +12,37 @@ import { formatTime } from "@/utils/formatTime";
 import { formatSessionDate } from "@/utils/formatSessionDate";
 import ExerciseProgressChart from "@/components/progress/ExerciseProgressChart";
 import WorkoutCalendar from "@/components/progress/WorkoutCalendar";
+import WeeklyVolumeChart from "@/components/progress/WeeklyVolumeChart";
 import { usePreferences } from "@/lib/preferences";
 import { formatVolume, kgToLbs, weightUnit } from "@/utils/units";
+import {
+  ExerciseSeries,
+  buildExerciseSeries,
+  computeWeeklyVolume,
+} from "@/utils/progressStats";
 
-type Metric = "heaviest" | "volume";
+type Metric = "oneRepMax" | "heaviest" | "volume";
 
-type ExercisePoint = {
-  date: string;
-  heaviest: number;
-  volume: number;
-};
+const metrics: { value: Metric; label: string; hint: string }[] = [
+  {
+    value: "oneRepMax",
+    label: "Est. 1RM",
+    hint: "Estimated 1-rep max of your best set, so more reps count too.",
+  },
+  {
+    value: "heaviest",
+    label: "Heaviest",
+    hint: "The heaviest weight you lifted, whatever the reps.",
+  },
+  {
+    value: "volume",
+    label: "Volume",
+    hint: "Weight × reps of every set, added up.",
+  },
+];
+
+const WEEKS_SHOWN = 8;
+const HISTORY_PAGE_SIZE = 10;
 
 type HistoryItem = {
   id: string;
@@ -35,14 +56,13 @@ type HistoryItem = {
 export default function ProgressScreen() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [exerciseSeries, setExerciseSeries] = useState<
-    Record<string, ExercisePoint[]>
-  >({});
-  const [exerciseNames, setExerciseNames] = useState<string[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [exerciseSeries, setExerciseSeries] = useState<ExerciseSeries[]>([]);
   const [selectedExercise, setSelectedExercise] = useState<string | null>(
     null,
   );
-  const [metric, setMetric] = useState<Metric>("heaviest");
+  const [metric, setMetric] = useState<Metric>("oneRepMax");
+  const [visibleHistory, setVisibleHistory] = useState(HISTORY_PAGE_SIZE);
   const { unitSystem } = usePreferences();
   const toUnit = (kg: number) =>
     unitSystem === "imperial" ? kgToLbs(kg) : kg;
@@ -55,6 +75,7 @@ export default function ProgressScreen() {
 
     if (error) {
       console.log("Erro ao buscar histórico:", error);
+      setLoadFailed(true);
       setLoading(false);
       return;
     }
@@ -81,47 +102,51 @@ export default function ProgressScreen() {
       };
     });
 
-    const series: Record<string, ExercisePoint[]> = {};
-    const names: string[] = [];
+    const series = buildExerciseSeries(
+      data.map((session) => ({
+        id: session.id,
+        startedAt: session.started_at,
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          sets: exercise.session_sets,
+        })),
+      })),
+    );
 
-    data.forEach((session) => {
-      session.session_exercises.forEach((exercise) => {
-        if (exercise.session_sets.length === 0) return;
-
-        if (!series[exercise.name]) {
-          series[exercise.name] = [];
-          names.push(exercise.name);
-        }
-
-        series[exercise.name].push({
-          date: session.started_at,
-          heaviest: Math.max(...exercise.session_sets.map((set) => set.weight)),
-          volume: exercise.session_sets.reduce(
-            (acc, set) => acc + set.weight * set.reps,
-            0,
-          ),
-        });
-      });
-    });
-
-    Object.values(series).forEach((points) => points.reverse());
-
+    setLoadFailed(false);
     setHistory(items);
     setExerciseSeries(series);
-    setExerciseNames(names);
     setSelectedExercise((prev) =>
-      prev && series[prev] ? prev : (names[0] ?? null),
+      prev && series.some((item) => item.name === prev) ?
+        prev
+      : (series[0]?.name ?? null),
     );
     setLoading(false);
   };
 
-  const chartPoints =
-    selectedExercise && exerciseSeries[selectedExercise] ?
-      exerciseSeries[selectedExercise].map((point) => ({
-        date: point.date,
-        value: toUnit(metric === "heaviest" ? point.heaviest : point.volume),
-      }))
-    : [];
+  const openSession = (sessionId: string) =>
+    router.push({ pathname: "/SessionDetail", params: { sessionId } });
+
+  const selectedSeries = exerciseSeries.find(
+    (item) => item.name === selectedExercise,
+  );
+  // Sem série de até 12 reps não dá para estimar o 1RM, então o ponto some
+  const chartPoints = (selectedSeries?.points ?? [])
+    .filter((point) => point[metric] > 0)
+    .map((point) => ({
+      sessionId: point.sessionId,
+      date: point.date,
+      value: toUnit(point[metric]),
+    }));
+  const activeMetric = metrics.find((item) => item.value === metric)!;
+
+  const weeklyVolume = computeWeeklyVolume(
+    history.map((item) => ({
+      startedAt: item.startedAt,
+      volume: item.totalVolume,
+    })),
+    WEEKS_SHOWN,
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -143,20 +168,6 @@ export default function ProgressScreen() {
           </Text>
         </View>
 
-        {!loading && (
-          <View className="mb-8">
-            <WorkoutCalendar
-              sessions={history}
-              onDayPress={(sessionId) =>
-                router.push({
-                  pathname: "/SessionDetail",
-                  params: { sessionId },
-                })
-              }
-            />
-          </View>
-        )}
-
         {loading ?
           <View className="items-center justify-center rounded-3xl border border-neutral-800 bg-[#151515] py-12">
             <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-green-500/10">
@@ -166,6 +177,21 @@ export default function ProgressScreen() {
               Loading your history
             </Text>
           </View>
+        : loadFailed ?
+          <Pressable
+            onPress={() => {
+              setLoading(true);
+              loadHistory();
+            }}
+            className="rounded-3xl border border-red-600/40 bg-red-600/10 p-5 active:opacity-80"
+          >
+            <Text className="text-lg font-bold text-white">
+              Couldn't load your progress
+            </Text>
+            <Text className="mt-1 text-sm text-neutral-400">
+              Check your connection. Tap to try again.
+            </Text>
+          </Pressable>
         : history.length === 0 ?
           <View className="items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-12">
             <View className="mb-6 h-20 w-20 items-center justify-center rounded-full bg-green-500/10">
@@ -175,50 +201,60 @@ export default function ProgressScreen() {
               No workouts yet
             </Text>
             <Text className="mt-3 max-w-[300px] text-center text-base leading-6 text-neutral-400">
-              Finish a workout and it will show up here.
+              Finish a workout and your progress will show up here.
             </Text>
           </View>
         : <View>
+            <View className="mb-8">
+              <WeeklyVolumeChart weeks={weeklyVolume} unitSystem={unitSystem} />
+            </View>
 
-            {exerciseNames.length > 0 && (
+            <View className="mb-8">
+              <WorkoutCalendar sessions={history} onDayPress={openSession} />
+            </View>
+
+            {exerciseSeries.length > 0 && (
               <View className="mb-8">
+                <Text className="mb-1 text-xl font-bold text-white">Lifts</Text>
+                <Text className="mb-4 text-sm text-neutral-400">
+                  Most trained first, with how many workouts had each
+                </Text>
+
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerClassName="gap-2"
                   className="mb-4"
                 >
-                  {exerciseNames.map((exerciseName) => (
+                  {exerciseSeries.map(({ name, points }) => (
                     <Pressable
-                      key={exerciseName}
-                      onPress={() => setSelectedExercise(exerciseName)}
+                      key={name}
+                      onPress={() => setSelectedExercise(name)}
                       className={
-                        exerciseName === selectedExercise ?
-                          "rounded-full border border-green-500 bg-green-500/10 px-4 py-2"
-                        : "rounded-full border border-neutral-800 bg-[#151515] px-4 py-2"
+                        name === selectedExercise ?
+                          "flex-row items-center rounded-full border border-green-500 bg-green-500/10 px-4 py-2"
+                        : "flex-row items-center rounded-full border border-neutral-800 bg-[#151515] px-4 py-2"
                       }
                     >
                       <Text
                         className={
-                          exerciseName === selectedExercise ?
+                          name === selectedExercise ?
                             "font-semibold text-green-500"
                           : "font-semibold text-neutral-300"
                         }
                       >
-                        {exerciseName}
+                        {name}
+                      </Text>
+                      <Text className="ml-1.5 text-xs text-neutral-500">
+                        {points.length}
                       </Text>
                     </Pressable>
                   ))}
                 </ScrollView>
 
                 <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-                  <View className="mb-5 flex-row rounded-xl bg-[#0A0A0A] p-1">
-                    {(
-                      [
-                        ["heaviest", "Heaviest set"],
-                        ["volume", "Volume"],
-                      ] as const
-                    ).map(([value, label]) => (
+                  <View className="flex-row rounded-xl bg-[#0A0A0A] p-1">
+                    {metrics.map(({ value, label }) => (
                       <Pressable
                         key={value}
                         onPress={() => setMetric(value)}
@@ -240,14 +276,22 @@ export default function ProgressScreen() {
                       </Pressable>
                     ))}
                   </View>
+                  <Text className="mb-5 mt-2 text-xs text-neutral-500">
+                    {activeMetric.hint}
+                  </Text>
 
-                  {chartPoints.length > 0 && (
+                  {chartPoints.length > 0 ?
                     <ExerciseProgressChart
                       key={`${selectedExercise}-${metric}`}
                       points={chartPoints}
                       unit={weightUnit(unitSystem)}
+                      onOpenSession={openSession}
                     />
-                  )}
+                  : <Text className="py-6 text-center text-sm text-neutral-500">
+                      Needs a set of 12 reps or fewer to estimate. Try Heaviest
+                      instead.
+                    </Text>
+                  }
                 </View>
               </View>
             )}
@@ -259,15 +303,10 @@ export default function ProgressScreen() {
               </Text>
             </View>
 
-            {history.map((item) => (
+            {history.slice(0, visibleHistory).map((item) => (
               <Pressable
                 key={item.id}
-                onPress={() =>
-                  router.push({
-                    pathname: "/SessionDetail",
-                    params: { sessionId: item.id },
-                  })
-                }
+                onPress={() => openSession(item.id)}
                 className="mb-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5 active:opacity-80"
               >
                 <View className="flex-row items-start justify-between">
@@ -309,6 +348,19 @@ export default function ProgressScreen() {
                 </View>
               </Pressable>
             ))}
+
+            {history.length > visibleHistory && (
+              <Pressable
+                onPress={() =>
+                  setVisibleHistory((prev) => prev + HISTORY_PAGE_SIZE)
+                }
+                className="rounded-2xl border border-neutral-800 py-4 active:opacity-70"
+              >
+                <Text className="text-center text-base font-semibold text-neutral-300">
+                  Show more ({history.length - visibleHistory} older)
+                </Text>
+              </Pressable>
+            )}
           </View>
         }
       </ScrollView>

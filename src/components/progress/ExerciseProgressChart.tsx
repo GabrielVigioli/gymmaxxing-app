@@ -1,9 +1,10 @@
-import { View, Text } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { useState } from "react";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { formatSessionDate } from "@/utils/formatSessionDate";
 
 export type ChartPoint = {
+  sessionId: string;
   date: string;
   value: number;
 };
@@ -11,6 +12,7 @@ export type ChartPoint = {
 type ExerciseProgressChartProps = {
   points: ChartPoint[];
   unit: string;
+  onOpenSession: (sessionId: string) => void;
 };
 
 const CHART_HEIGHT = 180;
@@ -18,7 +20,9 @@ const PADDING_TOP = 16;
 const PADDING_BOTTOM = 16;
 const PADDING_X = 12;
 const LINE_COLOR = "#22c55e";
+const BEST_COLOR = "#f59e0b";
 const GRID_COLOR = "#262626";
+const LABEL_COLOR = "#737373";
 const SURFACE_COLOR = "#151515";
 
 const formatValue = (value: number, unit: string) => {
@@ -28,9 +32,12 @@ const formatValue = (value: number, unit: string) => {
   return `${text} ${unit}`;
 };
 
+const formatAxisValue = (value: number) => Math.round(value).toLocaleString();
+
 export default function ExerciseProgressChart({
   points,
   unit,
+  onOpenSession,
 }: ExerciseProgressChartProps) {
   const [width, setWidth] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -39,6 +46,12 @@ export default function ExerciseProgressChart({
   const active = points[activeIndex];
   const first = points[0];
   const change = active.value - first.value;
+  // Em empate, o mais recente é o recorde
+  const bestIndex = points.reduce(
+    (best, point, index) => (point.value >= points[best].value ? index : best),
+    0,
+  );
+  const best = points[bestIndex];
 
   const values = points.map((point) => point.value);
   const rawMin = Math.min(...values);
@@ -75,29 +88,40 @@ export default function ExerciseProgressChart({
   return (
     <View>
       <View className="mb-4 flex-row items-end justify-between">
-        <View>
+        <View className="flex-1 pr-3">
           <Text
             className="text-3xl font-bold text-white"
             style={{ fontVariant: ["tabular-nums"] }}
           >
             {formatValue(active.value, unit)}
           </Text>
-          <Text className="mt-1 text-sm text-neutral-500">
-            {formatSessionDate(active.date)}
-          </Text>
+          <Pressable
+            onPress={() => onOpenSession(active.sessionId)}
+            hitSlop={8}
+            className="mt-1 active:opacity-70"
+          >
+            <Text className="text-sm text-neutral-500">
+              {formatSessionDate(active.date)}
+              {activeIndex === bestIndex && points.length > 1 ? " · Best" : ""}
+              <Text className="text-neutral-400"> · View ›</Text>
+            </Text>
+          </Pressable>
         </View>
 
         {points.length > 1 && activeIndex > 0 && (
-          <Text
-            className={
-              change >= 0 ?
-                "text-sm font-semibold text-green-500"
-              : "text-sm font-semibold text-neutral-400"
-            }
-          >
-            {change >= 0 ? "+" : "−"}
-            {formatValue(Math.abs(change), unit)} since first
-          </Text>
+          <View className="items-end">
+            <Text
+              className={
+                change >= 0 ?
+                  "text-base font-semibold text-green-500"
+                : "text-base font-semibold text-neutral-400"
+              }
+            >
+              {change >= 0 ? "+" : "−"}
+              {formatValue(Math.abs(change), unit)}
+            </Text>
+            <Text className="mt-1 text-xs text-neutral-500">since first</Text>
+          </View>
         )}
       </View>
 
@@ -119,6 +143,19 @@ export default function ExerciseProgressChart({
               />
             ))}
 
+            {gridValues.map((value) => (
+              <SvgText
+                key={`label-${value}`}
+                x={width - PADDING_X}
+                y={toY(value) - 4}
+                fontSize={10}
+                fill={LABEL_COLOR}
+                textAnchor="end"
+              >
+                {formatAxisValue(value)}
+              </SvgText>
+            ))}
+
             {coords.length > 1 && (
               <Path
                 d={linePath}
@@ -136,7 +173,11 @@ export default function ExerciseProgressChart({
                 cx={coord.x}
                 cy={coord.y}
                 r={index === activeIndex ? 6 : 4}
-                fill={LINE_COLOR}
+                fill={
+                  index === bestIndex && points.length > 1 ?
+                    BEST_COLOR
+                  : LINE_COLOR
+                }
                 stroke={SURFACE_COLOR}
                 strokeWidth={2}
               />
@@ -166,6 +207,23 @@ export default function ExerciseProgressChart({
           </Text>
         )}
       </View>
+
+      {points.length > 1 && (
+        <View className="mt-3 flex-row items-center justify-center gap-4">
+          <View className="flex-row items-center gap-1.5">
+            <View
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: BEST_COLOR }}
+            />
+            <Text className="text-xs text-neutral-500">
+              Best {formatValue(best.value, unit)}
+            </Text>
+          </View>
+          <Text className="text-xs text-neutral-500">
+            {points.length} sessions · tap a point
+          </Text>
+        </View>
+      )}
 
       {points.length === 1 && (
         <Text className="mt-3 text-center text-sm text-neutral-500">
