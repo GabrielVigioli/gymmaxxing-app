@@ -12,7 +12,13 @@ export type ChartPoint = {
 type ExerciseProgressChartProps = {
   points: ChartPoint[];
   unit: string;
-  onOpenSession: (sessionId: string) => void;
+  // Sem isso não aparece o "View ›" (ex.: peso corporal)
+  onOpenSession?: (sessionId: string) => void;
+  // Recorde só faz sentido para carga; no peso corporal fica desligado
+  highlightBest?: boolean;
+  formatDate?: (iso: string) => string;
+  countLabel?: string;
+  singlePointHint?: string;
 };
 
 const CHART_HEIGHT = 180;
@@ -38,6 +44,10 @@ export default function ExerciseProgressChart({
   points,
   unit,
   onOpenSession,
+  highlightBest = true,
+  formatDate = formatSessionDate,
+  countLabel = "sessions",
+  singlePointHint = "Do this exercise again to see your trend.",
 }: ExerciseProgressChartProps) {
   const [width, setWidth] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -52,6 +62,7 @@ export default function ExerciseProgressChart({
     0,
   );
   const best = points[bestIndex];
+  const showBest = highlightBest && points.length > 1;
 
   const values = points.map((point) => point.value);
   const rawMin = Math.min(...values);
@@ -96,14 +107,17 @@ export default function ExerciseProgressChart({
             {formatValue(active.value, unit)}
           </Text>
           <Pressable
-            onPress={() => onOpenSession(active.sessionId)}
+            onPress={() => onOpenSession?.(active.sessionId)}
+            disabled={!onOpenSession}
             hitSlop={8}
             className="mt-1 active:opacity-70"
           >
             <Text className="text-sm text-neutral-500">
-              {formatSessionDate(active.date)}
-              {activeIndex === bestIndex && points.length > 1 ? " · Best" : ""}
-              <Text className="text-neutral-400"> · View ›</Text>
+              {formatDate(active.date)}
+              {showBest && activeIndex === bestIndex ? " · Best" : ""}
+              {onOpenSession && (
+                <Text className="text-neutral-400"> · View ›</Text>
+              )}
             </Text>
           </Pressable>
         </View>
@@ -173,11 +187,7 @@ export default function ExerciseProgressChart({
                 cx={coord.x}
                 cy={coord.y}
                 r={index === activeIndex ? 6 : 4}
-                fill={
-                  index === bestIndex && points.length > 1 ?
-                    BEST_COLOR
-                  : LINE_COLOR
-                }
+                fill={showBest && index === bestIndex ? BEST_COLOR : LINE_COLOR}
                 stroke={SURFACE_COLOR}
                 strokeWidth={2}
               />
@@ -199,35 +209,37 @@ export default function ExerciseProgressChart({
 
       <View className="mt-2 flex-row justify-between px-3">
         <Text className="text-xs text-neutral-500">
-          {formatSessionDate(first.date)}
+          {formatDate(first.date)}
         </Text>
         {points.length > 1 && (
           <Text className="text-xs text-neutral-500">
-            {formatSessionDate(points[points.length - 1].date)}
+            {formatDate(points[points.length - 1].date)}
           </Text>
         )}
       </View>
 
       {points.length > 1 && (
         <View className="mt-3 flex-row items-center justify-center gap-4">
-          <View className="flex-row items-center gap-1.5">
-            <View
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: BEST_COLOR }}
-            />
-            <Text className="text-xs text-neutral-500">
-              Best {formatValue(best.value, unit)}
-            </Text>
-          </View>
+          {showBest && (
+            <View className="flex-row items-center gap-1.5">
+              <View
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: BEST_COLOR }}
+              />
+              <Text className="text-xs text-neutral-500">
+                Best {formatValue(best.value, unit)}
+              </Text>
+            </View>
+          )}
           <Text className="text-xs text-neutral-500">
-            {points.length} sessions · tap a point
+            {points.length} {countLabel} · tap a point
           </Text>
         </View>
       )}
 
       {points.length === 1 && (
         <Text className="mt-3 text-center text-sm text-neutral-500">
-          Do this exercise again to see your trend.
+          {singlePointHint}
         </Text>
       )}
     </View>

@@ -23,6 +23,8 @@ import {
 } from "@/utils/progressStats";
 import { ExerciseSets } from "@/utils/muscleWork";
 import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
+import BodyWeightCard from "@/components/progress/BodyWeightCard";
+import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
@@ -67,11 +69,19 @@ export default function ProgressScreen() {
   );
   const [metric, setMetric] = useState<Metric>("oneRepMax");
   const [visibleHistory, setVisibleHistory] = useState(HISTORY_PAGE_SIZE);
-  const { unitSystem } = usePreferences();
+  const [bodyWeights, setBodyWeights] = useState<BodyWeightEntry[]>([]);
+  const { unitSystem, refresh: refreshPreferences } = usePreferences();
   const toUnit = (kg: number) =>
     unitSystem === "imperial" ? kgToLbs(kg) : kg;
 
+  const loadBodyWeights = async () => {
+    const entries = await fetchBodyWeights();
+    if (entries) setBodyWeights(entries);
+  };
+
   const loadHistory = async () => {
+    loadBodyWeights();
+
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
@@ -153,6 +163,18 @@ export default function ProgressScreen() {
 
   const weeklyMuscleSets = computeWeeklyMuscleSets(history);
 
+  const bodyWeightCard = (
+    <BodyWeightCard
+      entries={bodyWeights}
+      unitSystem={unitSystem}
+      onChanged={() => {
+        loadBodyWeights();
+        // Perfil e níveis de força usam o peso mais recente
+        refreshPreferences();
+      }}
+    />
+  );
+
   const weeklyVolume = computeWeeklyVolume(
     history.map((item) => ({
       startedAt: item.startedAt,
@@ -206,17 +228,20 @@ export default function ProgressScreen() {
             </Text>
           </Pressable>
         : history.length === 0 ?
-          <View className="items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-12">
-            <View className="mb-6 h-20 w-20 items-center justify-center rounded-full bg-green-500/10">
-              <Text className="text-4xl">📈</Text>
+          <>
+            <View className="items-center rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-12">
+              <View className="mb-6 h-20 w-20 items-center justify-center rounded-full bg-green-500/10">
+                <Text className="text-4xl">📈</Text>
+              </View>
+              <Text className="text-center text-2xl font-bold text-white">
+                No workouts yet
+              </Text>
+              <Text className="mt-3 max-w-[300px] text-center text-base leading-6 text-neutral-400">
+                Finish a workout and your progress will show up here.
+              </Text>
             </View>
-            <Text className="text-center text-2xl font-bold text-white">
-              No workouts yet
-            </Text>
-            <Text className="mt-3 max-w-[300px] text-center text-base leading-6 text-neutral-400">
-              Finish a workout and your progress will show up here.
-            </Text>
-          </View>
+            <View className="mt-8">{bodyWeightCard}</View>
+          </>
         : <View>
             <View className="mb-8">
               <WeeklyVolumeChart weeks={weeklyVolume} unitSystem={unitSystem} />
@@ -227,6 +252,8 @@ export default function ProgressScreen() {
                 <WeeklyMuscleSets muscles={weeklyMuscleSets} />
               </View>
             )}
+
+            <View className="mb-8">{bodyWeightCard}</View>
 
             <View className="mb-8">
               <WorkoutCalendar sessions={history} onDayPress={openSession} />
