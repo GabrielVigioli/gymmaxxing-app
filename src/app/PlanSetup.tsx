@@ -5,7 +5,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { createWorkout } from "@/lib/workouts";
@@ -59,6 +59,9 @@ const stepText: Record<Step, { title: string; helper: string }> = {
   },
 };
 
+// Pausa curta para o usuário ver que o plano está sendo montado
+const GENERATING_MS = 1200;
+
 const days = Array.from(
   { length: DAYS_RANGE.max - DAYS_RANGE.min + 1 },
   (_, index) => DAYS_RANGE.min + index,
@@ -88,7 +91,29 @@ export default function PlanSetupScreen() {
   const [savedCount, setSavedCount] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [generating, setGenerating] = useState(false);
+
   const step = steps[stepIndex];
+
+  useEffect(() => {
+    if (!generating) return;
+
+    const timer = setTimeout(() => {
+      setGenerating(false);
+      setStepIndex((prev) => prev + 1);
+    }, GENERATING_MS);
+    return () => clearTimeout(timer);
+  }, [generating]);
+
+  const goNext = () => {
+    if (step === "preview") {
+      savePlan();
+    } else if (step === "equipment") {
+      setGenerating(true);
+    } else {
+      setStepIndex((prev) => prev + 1);
+    }
+  };
   const plan =
     goal && experience && equipment ?
       generatePlan({
@@ -163,6 +188,24 @@ export default function PlanSetupScreen() {
     step === "minutes" ||
     (step === "equipment" && equipment !== null) ||
     (step === "preview" && plan.length > 0);
+
+  if (generating || saving) {
+    return (
+      <View className="flex-1 items-center justify-center bg-[#0A0A0A] px-8">
+        <View className="mb-6 h-20 w-20 items-center justify-center rounded-full bg-green-500/10">
+          <ActivityIndicator size="large" color="#22c55e" />
+        </View>
+        <Text className="text-center text-2xl font-bold text-white">
+          {generating ? "Building your plan" : "Saving your workouts"}
+        </Text>
+        <Text className="mt-2 text-center text-base text-neutral-400">
+          {generating ?
+            "Picking exercises for your goal and equipment..."
+          : `Workout ${Math.min(savedCount + 1, plan.length)} of ${plan.length}`}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
@@ -398,11 +441,7 @@ export default function PlanSetupScreen() {
             )}
 
             <Pressable
-              onPress={() =>
-                step === "preview" ?
-                  savePlan()
-                : setStepIndex((prev) => prev + 1)
-              }
+              onPress={goNext}
               disabled={!canGoNext || saving}
               className={
                 canGoNext ?

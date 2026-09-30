@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { usePreferences } from "@/lib/preferences";
+import { logBodyWeight } from "@/lib/bodyWeight";
 import SetStepper from "@/components/execute/SetStepper";
 import ChoiceCard from "@/components/ChoiceCard";
 import {
@@ -177,6 +178,12 @@ export default function OnboardingScreen() {
       setSaving(false);
       setErrorMessage("Couldn't save your profile. Check your connection.");
       return;
+    }
+
+    // O peso informado vira um registro do Body weight (conta nova, ou peso
+    // mudado no perfil). Se falhar, o perfil já está salvo; não bloqueia
+    if (!skip && (!isEdit || weightKg !== profile?.weightKg)) {
+      await logBodyWeight(weightKg);
     }
 
     await refresh();
