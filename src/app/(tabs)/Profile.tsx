@@ -509,7 +509,7 @@ export default function ProfileScreen() {
                     : "text-center text-sm font-semibold text-neutral-500"
                   }
                 >
-                  {option.label}
+                  {option.flag} {option.label}
                 </Text>
               </Pressable>
             ))}

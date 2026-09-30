@@ -11,9 +11,9 @@ import ptBR from "@/i18n/pt-BR";
 
 export type Language = "en" | "pt-BR";
 
-export const LANGUAGES: { value: Language; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "pt-BR", label: "Português (Brasil)" },
+export const LANGUAGES: { value: Language; label: string; flag: string }[] = [
+  { value: "pt-BR", label: "Português (Brasil)", flag: "🇧🇷" },
+  { value: "en", label: "English", flag: "🇺🇸" },
 ];
 
 const dictionaries: Record<Language, Dictionary> = { en, "pt-BR": ptBR };

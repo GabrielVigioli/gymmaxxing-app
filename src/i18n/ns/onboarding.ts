@@ -1,6 +1,10 @@
 const en = {
   steps: [
     {
+      title: "Which language do you prefer?",
+      helper: "You can change it anytime in your profile.",
+    },
+    {
       title: "Which units do you use?",
       helper: "You can switch anytime in your profile.",
     },
@@ -36,6 +40,7 @@ const en = {
   name: "Name",
   namePlaceholder: "Your name",
   units: "Units",
+  language: "Language",
   sex: "Sex",
   age: "Age",
   height: "Height",
@@ -48,6 +53,10 @@ const en = {
 
 const pt: typeof en = {
   steps: [
+    {
+      title: "Qual idioma você prefere?",
+      helper: "Você pode mudar quando quiser no seu perfil.",
+    },
     {
       title: "Quais unidades você usa?",
       helper: "Você pode trocar quando quiser no seu perfil.",
@@ -84,6 +93,7 @@ const pt: typeof en = {
   name: "Nome",
   namePlaceholder: "Seu nome",
   units: "Unidades",
+  language: "Idioma",
   sex: "Sexo",
   age: "Idade",
   height: "Altura",

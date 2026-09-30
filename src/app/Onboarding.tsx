@@ -20,7 +20,7 @@ import {
   cmToFeetInches,
   kgToLbs,
 } from "@/utils/units";
-import { useI18n } from "@/i18n";
+import { LANGUAGES, useI18n } from "@/i18n";
 
 type Sex = "male" | "female";
 
@@ -77,7 +77,7 @@ function SegmentedControl<T extends string>({
 }
 
 export default function OnboardingScreen() {
-  const { t } = useI18n();
+  const { t, language, setLanguage } = useI18n();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const isEdit = mode === "edit";
   const { profile, refresh } = usePreferences();
@@ -182,7 +182,7 @@ export default function OnboardingScreen() {
   if (!isEdit) {
     const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
-    const canGoNext = step !== 1 || sex !== null;
+    const canGoNext = step !== 2 || sex !== null;
 
     const heightControl =
       unitSystem === "metric" ?
@@ -247,7 +247,18 @@ export default function OnboardingScreen() {
         </Text>
 
         <View className="mt-10 flex-1">
-          {step === 0 && (
+          {step === 0 &&
+            LANGUAGES.map((option) => (
+              <ChoiceCard
+                key={option.value}
+                icon={option.flag}
+                title={option.label}
+                selected={language === option.value}
+                onPress={() => setLanguage(option.value)}
+              />
+            ))}
+
+          {step === 1 && (
             <>
               <ChoiceCard
                 icon="🌍"
@@ -266,7 +277,7 @@ export default function OnboardingScreen() {
             </>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <>
               <ChoiceCard
                 icon="♂️"
@@ -283,7 +294,7 @@ export default function OnboardingScreen() {
             </>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <SetStepper
               label=""
               value={age}
@@ -293,9 +304,9 @@ export default function OnboardingScreen() {
             />
           )}
 
-          {step === 3 && heightControl}
+          {step === 4 && heightControl}
 
-          {step === 4 && (
+          {step === 5 && (
             <SetStepper
               label=""
               value={
@@ -309,7 +320,7 @@ export default function OnboardingScreen() {
             />
           )}
 
-          {step >= 2 && (
+          {step >= 3 && (
             <Text className="mt-6 text-center text-sm text-neutral-500">
               {t.common.holdToChangeFaster}
             </Text>
@@ -398,6 +409,32 @@ export default function OnboardingScreen() {
             />
           </View>
         )}
+
+        <SectionLabel>{t.onboarding.language}</SectionLabel>
+        <View className="mb-8 flex-row gap-3">
+          {LANGUAGES.map((option) => (
+            <Pressable
+              key={option.value}
+              onPress={() => setLanguage(option.value)}
+              className={
+                language === option.value ?
+                  "flex-1 items-center rounded-2xl border-2 border-green-500 bg-green-500/10 py-3"
+                : "flex-1 items-center rounded-2xl border-2 border-neutral-800 bg-[#151515] py-3"
+              }
+            >
+              <Text className="text-3xl">{option.flag}</Text>
+              <Text
+                className={
+                  language === option.value ?
+                    "mt-1 text-sm font-semibold text-white"
+                  : "mt-1 text-sm font-semibold text-neutral-400"
+                }
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
         <SectionLabel>{t.onboarding.units}</SectionLabel>
         <SegmentedControl

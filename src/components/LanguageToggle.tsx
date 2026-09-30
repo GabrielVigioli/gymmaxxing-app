@@ -1,7 +1,5 @@
 import { View, Text, Pressable } from "react-native";
-import { useI18n } from "@/i18n";
-
-const SHORT = { en: "EN", "pt-BR": "PT" } as const;
+import { LANGUAGES, useI18n } from "@/i18n";
 
 // Troca rápida de idioma antes do login; depois fica no Perfil
 export default function LanguageToggle() {
@@ -9,7 +7,7 @@ export default function LanguageToggle() {
 
   return (
     <View className="flex-row self-end rounded-full bg-[#151515] p-1">
-      {(["en", "pt-BR"] as const).map((value) => (
+      {LANGUAGES.map(({ value, flag }) => (
         <Pressable
           key={value}
           onPress={() => setLanguage(value)}
@@ -20,14 +18,8 @@ export default function LanguageToggle() {
             : "rounded-full px-3 py-1"
           }
         >
-          <Text
-            className={
-              language === value ?
-                "text-xs font-bold text-white"
-              : "text-xs font-bold text-neutral-500"
-            }
-          >
-            {SHORT[value]}
+          <Text className={language === value ? "text-lg" : "text-lg opacity-40"}>
+            {flag}
           </Text>
         </Pressable>
       ))}
