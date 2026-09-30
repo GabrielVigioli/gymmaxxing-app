@@ -18,8 +18,11 @@ import { formatVolume, kgToLbs, weightUnit } from "@/utils/units";
 import {
   ExerciseSeries,
   buildExerciseSeries,
+  computeWeeklyMuscleSets,
   computeWeeklyVolume,
 } from "@/utils/progressStats";
+import { ExerciseSets } from "@/utils/muscleWork";
+import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
@@ -51,6 +54,7 @@ type HistoryItem = {
   durationSeconds: number;
   totalSets: number;
   totalVolume: number;
+  exercises: ExerciseSets[];
 };
 
 export default function ProgressScreen() {
@@ -70,7 +74,9 @@ export default function ProgressScreen() {
   const loadHistory = async () => {
     const { data, error } = await supabase
       .from("workout_sessions")
-      .select("*, session_exercises(name, session_sets(weight, reps))")
+      .select(
+        "*, session_exercises(name, muscle_group, session_sets(weight, reps))",
+      )
       .order("started_at", { ascending: false });
 
     if (error) {
@@ -99,6 +105,11 @@ export default function ProgressScreen() {
         ),
         totalSets: sets.length,
         totalVolume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: exercise.session_sets.length,
+        })),
       };
     });
 
@@ -139,6 +150,8 @@ export default function ProgressScreen() {
       value: toUnit(point[metric]),
     }));
   const activeMetric = metrics.find((item) => item.value === metric)!;
+
+  const weeklyMuscleSets = computeWeeklyMuscleSets(history);
 
   const weeklyVolume = computeWeeklyVolume(
     history.map((item) => ({
@@ -208,6 +221,12 @@ export default function ProgressScreen() {
             <View className="mb-8">
               <WeeklyVolumeChart weeks={weeklyVolume} unitSystem={unitSystem} />
             </View>
+
+            {weeklyMuscleSets.length > 0 && (
+              <View className="mb-8">
+                <WeeklyMuscleSets muscles={weeklyMuscleSets} />
+              </View>
+            )}
 
             <View className="mb-8">
               <WorkoutCalendar sessions={history} onDayPress={openSession} />

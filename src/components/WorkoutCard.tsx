@@ -4,12 +4,14 @@ import { Workout } from "@/types/workout";
 type WorkoutCardProps = {
   workout: Workout;
   lastDoneLabel: string;
+  readiness?: number;
   onStart: () => void;
 };
 
 export default function WorkoutCard({
   workout,
   lastDoneLabel,
+  readiness,
   onStart,
 }: WorkoutCardProps) {
   return (
@@ -23,6 +25,18 @@ export default function WorkoutCard({
               workout.muscleGroups.join(" • ")
             : "No muscle groups selected"}
           </Text>
+
+          {readiness !== undefined && (
+            <Text
+              className={
+                readiness >= 70 ?
+                  "mt-2 text-sm font-semibold text-green-500"
+                : "mt-2 text-sm font-semibold text-amber-500"
+              }
+            >
+              Muscles {readiness}% recovered
+            </Text>
+          )}
         </View>
 
         <View className="rounded-xl bg-green-500/10 px-3 py-2">

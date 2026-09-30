@@ -1,4 +1,5 @@
 import { MUSCLE_GROUPS } from "@/data/muscleGroups";
+import { ExerciseSets, getMuscleInvolvement } from "@/utils/muscleWork";
 
 export type SessionMuscleWork = {
   startedAt: string;
@@ -69,4 +70,54 @@ export const getRecoveryLabel = (percent: number) => {
   if (percent >= 70) return "Almost ready";
   if (percent >= 40) return "Recovering";
   return "Fatigued";
+};
+
+const DAY_MS = 24 * HOUR_MS;
+// Nenhum músculo leva mais que isso para recuperar, então basta olhar 7 dias
+export const RECOVERY_LOOKBACK_DAYS = 7;
+
+// Transforma treinos recentes em trabalho por músculo, incluindo os
+// secundários na proporção do quanto trabalham
+export const recentMuscleWork = (
+  sessions: { startedAt: string; exercises: ExerciseSets[] }[],
+  now = Date.now(),
+): SessionMuscleWork[] =>
+  sessions
+    .filter(
+      (session) =>
+        new Date(session.startedAt).getTime() >=
+        now - RECOVERY_LOOKBACK_DAYS * DAY_MS,
+    )
+    .flatMap((session) =>
+      session.exercises.flatMap((exercise) =>
+        Object.entries(
+          getMuscleInvolvement(exercise.name, exercise.muscleGroup),
+        ).map(([muscleGroup, weight]) => ({
+          startedAt: session.startedAt,
+          muscleGroup,
+          sets: exercise.sets * weight,
+        })),
+      ),
+    );
+
+// Quanto os músculos do treino estão recuperados (0 a 100), pesando cada
+// músculo pelas séries planejadas e pelo quanto ele trabalha
+export const workoutReadiness = (
+  exercises: { name: string; muscleGroup: string; targetSets: number }[],
+  recovery: Record<string, number>,
+) => {
+  let total = 0;
+  let weightSum = 0;
+
+  exercises.forEach((exercise) => {
+    Object.entries(
+      getMuscleInvolvement(exercise.name, exercise.muscleGroup),
+    ).forEach(([group, weight]) => {
+      const share = weight * exercise.targetSets;
+      total += (recovery[group] ?? 100) * share;
+      weightSum += share;
+    });
+  });
+
+  return weightSum > 0 ? Math.round(total / weightSum) : 100;
 };

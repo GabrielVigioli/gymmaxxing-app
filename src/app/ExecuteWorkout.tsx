@@ -40,6 +40,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
 import { createUuid, isUuid } from "@/utils/uuid";
 import {
+  cancelRestEnd,
+  scheduleRestEnd,
+  setupRestNotifications,
+} from "@/lib/restNotification";
+import {
   UNKNOWN_REST_SECONDS,
   formatRest,
   getRestSeconds,
@@ -248,6 +253,28 @@ export default function ExecuteWorkoutScreen() {
 
     wasResting.current = restingNow;
   }, [now, restEndsAt]);
+
+  useEffect(() => {
+    setupRestNotifications();
+  }, []);
+
+  // Aviso de fim do descanso para quando o app estiver em segundo plano.
+  // Muda o descanso (ajuste, pular, fim do treino, sair da tela): cancela e
+  // agenda de novo se ainda houver descanso
+  useEffect(() => {
+    if (!restEndsAt || !session) return;
+
+    const next = session.exercises[currentExerciseIndex];
+    const label =
+      next ?
+        `Next: ${next.name}, set ${Math.min(next.sets.length + 1, next.targetSets)}`
+      : "Time for your next set.";
+    const pending = scheduleRestEnd((restEndsAt - Date.now()) / 1000, label);
+
+    return () => {
+      pending.then(cancelRestEnd);
+    };
+  }, [restEndsAt]);
 
   useEffect(() => {
     if (!session || session.finishedAt) return;

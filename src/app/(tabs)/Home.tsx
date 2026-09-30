@@ -23,12 +23,20 @@ import {
   loadActiveWorkout,
 } from "@/lib/activeWorkout";
 import { formatSessionDate } from "@/utils/formatSessionDate";
+import {
+  computeRecovery,
+  recentMuscleWork,
+  workoutReadiness,
+} from "@/utils/recovery";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 
 type TodayWorkout = {
   workout: Workout;
   lastDoneLabel: string;
+  readiness: number;
 };
+
+const READINESS_MARGIN = 10;
 
 const getGreeting = () => {
   const hour = new Date().getHours();
@@ -70,7 +78,7 @@ export default function HomeScreen() {
       supabase
         .from("workout_sessions")
         .select(
-          "id, workout_id, workout_name, started_at, finished_at, session_exercises(session_sets(weight, reps, rpe))",
+          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe))",
         )
         .order("started_at", { ascending: false })
         .limit(200),
@@ -98,6 +106,11 @@ export default function HomeScreen() {
         finishedAt: session.finished_at,
         sets,
         volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: exercise.session_sets.length,
+        })),
       };
     });
 
@@ -131,21 +144,32 @@ export default function HomeScreen() {
     const lastDoneAt = (workoutId: string) =>
       sessions.find((session) => session.workoutId === workoutId)?.startedAt;
 
-    const next = [...workouts].sort((a, b) => {
-      const aTime = lastDoneAt(a.id);
-      const bTime = lastDoneAt(b.id);
-      if (!aTime) return -1;
-      if (!bTime) return 1;
-      return new Date(aTime).getTime() - new Date(bTime).getTime();
-    })[0];
+    // Entre os treinos com os músculos mais recuperados (até 10 pontos do
+    // melhor), vai o que foi feito há mais tempo
+    const recovery = computeRecovery(recentMuscleWork(sessions));
+    const scored = workouts.map((workout) => ({
+      workout,
+      readiness: workoutReadiness(workout.exercises, recovery),
+    }));
+    const bestReadiness = Math.max(0, ...scored.map((item) => item.readiness));
+    const next = scored
+      .filter((item) => item.readiness >= bestReadiness - READINESS_MARGIN)
+      .sort((a, b) => {
+        const aTime = lastDoneAt(a.workout.id);
+        const bTime = lastDoneAt(b.workout.id);
+        if (!aTime) return -1;
+        if (!bTime) return 1;
+        return new Date(aTime).getTime() - new Date(bTime).getTime();
+      })[0];
 
     setToday(
       next ?
         {
-          workout: next,
+          workout: next.workout,
+          readiness: next.readiness,
           lastDoneLabel:
-            lastDoneAt(next.id) ?
-              formatDaysAgo(lastDoneAt(next.id)!)
+            lastDoneAt(next.workout.id) ?
+              formatDaysAgo(lastDoneAt(next.workout.id)!)
             : "Not done yet",
         }
       : null,
@@ -252,13 +276,14 @@ export default function HomeScreen() {
         <View className="mb-8">
           <Text className="text-xl font-bold text-white">Today's Workout</Text>
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            The routine you haven't done in the longest time
+            Your most recovered routine, favoring the one done longest ago
           </Text>
 
           {today ?
             <WorkoutCard
               workout={today.workout}
               lastDoneLabel={today.lastDoneLabel}
+              readiness={today.readiness}
               onStart={() =>
                 router.push({
                   pathname: "/ExecuteWorkout",

@@ -11,7 +11,11 @@ import { supabase } from "@/lib/supabase";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
-import { computeRecovery, getRecoveryLabel } from "@/utils/recovery";
+import {
+  computeRecovery,
+  getRecoveryLabel,
+  recentMuscleWork,
+} from "@/utils/recovery";
 import {
   STRENGTH_LEVELS,
   STRENGTH_LIFTS,
@@ -25,13 +29,11 @@ import {
   MuscleSets,
   effectiveSets,
   formatMuscleSets,
-  getMuscleInvolvement,
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
 
 const MUSCLE_MAP_DAYS = 30;
-const RECOVERY_LOOKBACK_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const recoveryColors = ["#dc2626", "#f59e0b", "#a3e635", "#22c55e"];
@@ -136,24 +138,16 @@ export default function ProfileScreen() {
       ),
     );
 
-    const recentWork = data
-      .filter(
-        (session) =>
-          new Date(session.started_at).getTime() >=
-          Date.now() - RECOVERY_LOOKBACK_DAYS * DAY_MS,
-      )
-      .flatMap((session) =>
-        session.session_exercises.flatMap((exercise) =>
-          // Músculos secundários também cansam, na proporção do quanto trabalham
-          Object.entries(
-            getMuscleInvolvement(exercise.name, exercise.muscle_group),
-          ).map(([muscleGroup, weight]) => ({
-            startedAt: session.started_at,
-            muscleGroup,
-            sets: exercise.session_sets.length * weight,
-          })),
-        ),
-      );
+    const recentWork = recentMuscleWork(
+      data.map((session) => ({
+        startedAt: session.started_at,
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: exercise.session_sets.length,
+        })),
+      })),
+    );
 
     setRecoveryByGroup(computeRecovery(recentWork));
 
