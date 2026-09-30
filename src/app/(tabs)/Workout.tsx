@@ -227,6 +227,8 @@ export default function WorkoutScreen() {
             </Text>
 
             <NestedReorderableList
+              // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+              scrollEnabled={false}
               data={workouts}
               keyExtractor={(workout) => workout.id}
               onReorder={handleReorderWorkouts}

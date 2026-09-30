@@ -40,6 +40,8 @@ export default function AddedExercises({
         </Text>
       )}
       <NestedReorderableList
+        // A lista cresce com o conteúdo; quem rola é o ScrollViewContainer
+        scrollEnabled={false}
         data={exercises}
         keyExtractor={(exercise) => exercise.id}
         onReorder={({ from, to }) =>
