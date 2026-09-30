@@ -210,6 +210,15 @@ export default function WorkoutScreen() {
                 + Create Workout
               </Text>
             </Pressable>
+
+            <Pressable
+              onPress={() => router.push("/PlanSetup")}
+              className="mt-3 w-full rounded-2xl border border-green-500 bg-green-500/10 py-4 active:opacity-70"
+            >
+              <Text className="text-center text-lg font-bold text-green-500">
+                ✨ Get a plan for me
+              </Text>
+            </Pressable>
           </View>
         : <View>
             <View className="mb-4 flex-row items-center justify-between">
@@ -267,6 +276,15 @@ export default function WorkoutScreen() {
             >
               <Text className="text-center text-base font-bold text-green-500">
                 + Create Another Workout
+              </Text>
+            </Pressable>
+
+            <Pressable
+              className="mt-3 py-2 active:opacity-70"
+              onPress={() => router.push("/PlanSetup")}
+            >
+              <Text className="text-center text-sm font-semibold text-neutral-400">
+                ✨ Get a plan from a few questions
               </Text>
             </Pressable>
           </View>

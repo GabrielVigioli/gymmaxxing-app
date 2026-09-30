@@ -7,8 +7,7 @@ import StepIndicator from "./StepIndicator";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { Workout } from "@/types/workout";
 import { supabase } from "@/lib/supabase";
-import { fetchWorkout } from "@/lib/workouts";
-import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+import { createWorkout, fetchWorkout } from "@/lib/workouts";
 
 type CreateWorkoutModalProps = {
   visible: boolean;
@@ -49,49 +48,19 @@ export default function CreateWorkoutModal({
       return;
     }
 
-    const { data: created, error } = await supabase
-      .from("workouts")
-      .insert({
-        user_id: user.id,
-        name,
-        muscle_groups: selectedMuscles,
-        estimated_time: calculateEstimateTime(exercisesAdded),
-        position: nextPosition,
-      })
-      .select()
-      .single();
+    const createdId = await createWorkout(
+      user.id,
+      { name, muscleGroups: selectedMuscles, exercises: exercisesAdded },
+      nextPosition,
+    );
 
-    if (error) {
-      console.log("Erro ao criar workout:", error);
-      setLoading(false);
-      return;
-    }
-
-    const exercisesToInsert = exercisesAdded.map((exercise, index) => ({
-      workout_id: created.id,
-      position: index,
-      name: exercise.name,
-      muscle_group: exercise.muscleGroup,
-      target_sets: exercise.targetSets,
-      target_reps: exercise.targetReps,
-      target_weight: exercise.targetWeight ?? null,
-      rest_seconds: exercise.restSeconds ?? null,
-    }));
-
-    const { error: exerciseError } = await supabase
-      .from("workout_exercises")
-      .insert(exercisesToInsert);
-
-    if (exerciseError) {
-      console.log("Erro ao salvar exercícios:", exerciseError);
-      // Sem os exercícios o treino ficaria vazio no banco
-      await supabase.from("workouts").delete().eq("id", created.id);
+    if (!createdId) {
       setLoading(false);
       return;
     }
 
     // Busca de volta para ter os ids do banco; o edit depende deles
-    const newWorkout = await fetchWorkout(created.id);
+    const newWorkout = await fetchWorkout(createdId);
     if (newWorkout) {
       setWorkouts((prev) => [...prev, newWorkout]);
     }

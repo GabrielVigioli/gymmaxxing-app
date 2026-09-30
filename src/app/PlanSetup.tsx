@@ -1,0 +1,433 @@
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
+import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { supabase } from "@/lib/supabase";
+import { createWorkout } from "@/lib/workouts";
+import ChoiceCard from "@/components/ChoiceCard";
+import {
+  DAYS_RANGE,
+  PlanEquipment,
+  PlanExperience,
+  PlanGoal,
+  SESSION_MINUTES,
+  generatePlan,
+} from "@/utils/workoutPlan";
+
+type Step =
+  | "choice"
+  | "goal"
+  | "experience"
+  | "days"
+  | "minutes"
+  | "equipment"
+  | "preview";
+
+const stepText: Record<Step, { title: string; helper: string }> = {
+  choice: {
+    title: "How do you want to start?",
+    helper: "You can always edit, add or delete workouts later.",
+  },
+  goal: {
+    title: "What's your main goal?",
+    helper: "This sets your reps and sets.",
+  },
+  experience: {
+    title: "How long have you been lifting?",
+    helper: "More experience means a bit more volume.",
+  },
+  days: {
+    title: "How many days a week can you train?",
+    helper: "Pick what you can keep up, not the most you could do.",
+  },
+  minutes: {
+    title: "How long is each workout?",
+    helper: "Shorter workouts get fewer exercises.",
+  },
+  equipment: {
+    title: "What equipment do you have?",
+    helper: "Every exercise will match it.",
+  },
+  preview: {
+    title: "Your plan",
+    helper: "Weights start empty. After your first workout the app suggests them.",
+  },
+};
+
+const days = Array.from(
+  { length: DAYS_RANGE.max - DAYS_RANGE.min + 1 },
+  (_, index) => DAYS_RANGE.min + index,
+);
+
+export default function PlanSetupScreen() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromOnboarding = from === "onboarding";
+  const steps: Step[] = [
+    ...(fromOnboarding ? (["choice"] as Step[]) : []),
+    "goal",
+    "experience",
+    "days",
+    "minutes",
+    "equipment",
+    "preview",
+  ];
+
+  const [stepIndex, setStepIndex] = useState(0);
+  const [goal, setGoal] = useState<PlanGoal | null>(null);
+  const [experience, setExperience] = useState<PlanExperience | null>(null);
+  const [daysPerWeek, setDaysPerWeek] = useState(3);
+  const [minutesPerSession, setMinutesPerSession] = useState(60);
+  const [equipment, setEquipment] = useState<PlanEquipment | null>(null);
+  const [saving, setSaving] = useState(false);
+  // Treinos do plano já salvos: tentar de novo continua daqui, sem duplicar
+  const [savedCount, setSavedCount] = useState(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const step = steps[stepIndex];
+  const plan =
+    goal && experience && equipment ?
+      generatePlan({
+        goal,
+        experience,
+        daysPerWeek,
+        minutesPerSession,
+        equipment,
+      })
+    : [];
+
+  const leave = () => {
+    if (fromOnboarding) {
+      router.replace("/(tabs)/Home");
+    } else {
+      router.back();
+    }
+  };
+
+  const buildOwn = () => router.replace("/(tabs)/Workout");
+
+  const savePlan = async () => {
+    if (saving) return;
+
+    setSaving(true);
+    setErrorMessage(null);
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setSaving(false);
+      router.replace("/Login");
+      return;
+    }
+
+    // Entra depois dos treinos que já existem, incluindo os deste plano
+    const { count } = await supabase
+      .from("workouts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+
+    for (let index = savedCount; index < plan.length; index++) {
+      const id = await createWorkout(
+        user.id,
+        plan[index],
+        (count ?? 0) + index - savedCount,
+      );
+      if (!id) {
+        setSaving(false);
+        setErrorMessage(
+          "Couldn't save your plan. Check your connection and try again.",
+        );
+        return;
+      }
+      setSavedCount(index + 1);
+    }
+
+    setSaving(false);
+    if (fromOnboarding) {
+      router.replace("/(tabs)/Workout");
+    } else {
+      router.back();
+    }
+  };
+
+  const canGoNext =
+    (step === "goal" && goal !== null) ||
+    (step === "experience" && experience !== null) ||
+    step === "days" ||
+    step === "minutes" ||
+    (step === "equipment" && equipment !== null) ||
+    (step === "preview" && plan.length > 0);
+
+  return (
+    <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+      <View className="flex-row items-center justify-between">
+        <View className="flex-1 flex-row gap-1.5 pr-6">
+          {steps.map((item, index) => (
+            <View
+              key={item}
+              className={
+                index <= stepIndex ?
+                  "h-1.5 flex-1 rounded-full bg-green-500"
+                : "h-1.5 flex-1 rounded-full bg-neutral-800"
+              }
+            />
+          ))}
+        </View>
+        <Pressable
+          onPress={leave}
+          disabled={saving}
+          className="py-2 active:opacity-70"
+        >
+          <Text className="text-base font-semibold text-neutral-500">
+            {fromOnboarding ? "Skip" : "Cancel"}
+          </Text>
+        </Pressable>
+      </View>
+
+      <Text className="mt-10 text-3xl font-bold text-white">
+        {stepText[step].title}
+      </Text>
+      <Text className="mt-2 text-base text-neutral-400">
+        {stepText[step].helper}
+      </Text>
+
+      <ScrollView
+        className="mt-8 flex-1"
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="pb-4"
+      >
+        {step === "choice" && (
+          <>
+            <ChoiceCard
+              icon="✨"
+              title="Get a plan for me"
+              subtitle="Answer 5 quick questions"
+              selected={false}
+              onPress={() => setStepIndex((prev) => prev + 1)}
+            />
+            <ChoiceCard
+              icon="🛠️"
+              title="Build my own workouts"
+              subtitle="Pick every exercise yourself"
+              selected={false}
+              onPress={buildOwn}
+            />
+          </>
+        )}
+
+        {step === "goal" && (
+          <>
+            <ChoiceCard
+              icon="💪"
+              title="Build muscle"
+              subtitle="Moderate weight, 8 to 12 reps"
+              selected={goal === "muscle"}
+              onPress={() => setGoal("muscle")}
+            />
+            <ChoiceCard
+              icon="🏋️"
+              title="Get stronger"
+              subtitle="Heavy weight, 5 reps on the big lifts"
+              selected={goal === "strength"}
+              onPress={() => setGoal("strength")}
+            />
+            <ChoiceCard
+              icon="❤️"
+              title="Stay fit"
+              subtitle="Lighter weight, 10 to 12 reps"
+              selected={goal === "general"}
+              onPress={() => setGoal("general")}
+            />
+          </>
+        )}
+
+        {step === "experience" && (
+          <>
+            <ChoiceCard
+              icon="🌱"
+              title="Just starting"
+              subtitle="Less than 6 months"
+              selected={experience === "beginner"}
+              onPress={() => setExperience("beginner")}
+            />
+            <ChoiceCard
+              icon="📈"
+              title="Some experience"
+              subtitle="6 months to 2 years"
+              selected={experience === "intermediate"}
+              onPress={() => setExperience("intermediate")}
+            />
+            <ChoiceCard
+              icon="🔥"
+              title="Experienced"
+              subtitle="More than 2 years"
+              selected={experience === "advanced"}
+              onPress={() => setExperience("advanced")}
+            />
+          </>
+        )}
+
+        {step === "days" && (
+          <>
+            <View className="flex-row gap-2">
+              {days.map((value) => (
+                <Pressable
+                  key={value}
+                  onPress={() => setDaysPerWeek(value)}
+                  className={
+                    value === daysPerWeek ?
+                      "h-16 flex-1 items-center justify-center rounded-2xl border-2 border-green-500 bg-green-500/10"
+                    : "h-16 flex-1 items-center justify-center rounded-2xl border-2 border-neutral-800 bg-[#151515]"
+                  }
+                >
+                  <Text className="text-2xl font-bold text-white">{value}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text className="mt-4 text-center text-sm text-neutral-400">
+              {daysPerWeek <= 3 ?
+                "Full body workouts"
+              : daysPerWeek === 4 ?
+                "Upper and lower body split"
+              : "Push, pull and legs split"}
+            </Text>
+          </>
+        )}
+
+        {step === "minutes" &&
+          SESSION_MINUTES.map((value) => (
+            <ChoiceCard
+              key={value}
+              icon="⏱️"
+              title={
+                value === SESSION_MINUTES[SESSION_MINUTES.length - 1] ?
+                  `${value}+ min`
+                : `${value} min`
+              }
+              selected={minutesPerSession === value}
+              onPress={() => setMinutesPerSession(value)}
+            />
+          ))}
+
+        {step === "equipment" && (
+          <>
+            <ChoiceCard
+              icon="🏢"
+              title="Full gym"
+              subtitle="Barbells, machines and cables"
+              selected={equipment === "gym"}
+              onPress={() => setEquipment("gym")}
+            />
+            <ChoiceCard
+              icon="🏠"
+              title="Dumbbells"
+              subtitle="Dumbbells and a bench at home"
+              selected={equipment === "dumbbells"}
+              onPress={() => setEquipment("dumbbells")}
+            />
+            <ChoiceCard
+              icon="🤸"
+              title="Bodyweight"
+              subtitle="A pull-up bar and dip bars at most"
+              selected={equipment === "bodyweight"}
+              onPress={() => setEquipment("bodyweight")}
+            />
+          </>
+        )}
+
+        {step === "preview" &&
+          plan.map((workout) => (
+            <View
+              key={workout.name}
+              className="mb-3 rounded-3xl border border-neutral-800 bg-[#151515] p-5"
+            >
+              <Text className="text-lg font-bold text-white">
+                {workout.name}
+              </Text>
+              <Text className="mt-1 text-sm text-neutral-400">
+                {workout.muscleGroups.join(" • ")}
+              </Text>
+              <View className="mt-4 border-t border-neutral-800 pt-3">
+                {workout.exercises.map((exercise) => (
+                  <View
+                    key={exercise.id}
+                    className="mt-1.5 flex-row items-center justify-between"
+                  >
+                    <Text className="flex-1 pr-3 text-sm text-neutral-300">
+                      {exercise.name}
+                    </Text>
+                    <Text
+                      className="text-sm font-semibold text-neutral-400"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {exercise.targetSets} × {exercise.targetReps}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+      </ScrollView>
+
+      {step !== "choice" && (
+        <View className="gap-3 pb-10 pt-4">
+          {errorMessage && (
+            <Text className="text-center text-sm font-semibold text-red-500">
+              {errorMessage}
+            </Text>
+          )}
+
+          <View className="flex-row gap-3">
+            {/* Com parte do plano salva, mudar as respostas geraria outro plano */}
+            {stepIndex > 0 && savedCount === 0 && (
+              <Pressable
+                onPress={() => setStepIndex((prev) => prev - 1)}
+                disabled={saving}
+                className="flex-1 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
+              >
+                <Text className="text-center text-lg font-bold text-white">
+                  Back
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={() =>
+                step === "preview" ?
+                  savePlan()
+                : setStepIndex((prev) => prev + 1)
+              }
+              disabled={!canGoNext || saving}
+              className={
+                canGoNext ?
+                  "flex-1 flex-row items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 active:opacity-80"
+                : "flex-1 rounded-2xl bg-neutral-800 py-4"
+              }
+            >
+              {saving && <ActivityIndicator size="small" color="#ffffff" />}
+              <Text
+                className={
+                  canGoNext ?
+                    "text-center text-lg font-bold text-white"
+                  : "text-center text-lg font-bold text-neutral-500"
+                }
+              >
+                {saving ?
+                  "Saving..."
+                : step === "preview" ?
+                  `Save ${plan.length} workouts`
+                : "Next"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}

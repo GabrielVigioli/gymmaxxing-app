@@ -25,6 +25,10 @@ export default function RootLayout() {
               options={{ headerShown: false }}
             />
             <Stack.Screen
+              name="PlanSetup"
+              options={{ headerShown: false, gestureEnabled: false }}
+            />
+            <Stack.Screen
               name="Onboarding"
               options={{ headerShown: false, gestureEnabled: false }}
             />
