@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
+import WeeklyGoalCard from "@/components/profile/WeeklyGoalCard";
 import {
   computeRecovery,
   getRecoveryLabel,
@@ -107,7 +108,7 @@ export default function ProfileScreen() {
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
-        "id, started_at, session_exercises(name, muscle_group, session_sets(weight, reps))",
+        "id, started_at, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
       );
 
     if (error) {
@@ -122,6 +123,7 @@ export default function ProfileScreen() {
         data
           .flatMap((session) => session.session_exercises)
           .flatMap((exercise) => exercise.session_sets)
+          // Volume inclui o aquecimento
           .reduce((acc, set) => acc + set.weight * set.reps, 0),
       ),
     );
@@ -132,7 +134,7 @@ export default function ProfileScreen() {
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
-          sets: exercise.session_sets.length,
+          sets: exercise.session_sets.filter((set) => !set.is_warmup).length,
         })),
       })),
     );
@@ -149,7 +151,7 @@ export default function ProfileScreen() {
           .map((exercise) => ({
             name: exercise.name,
             muscleGroup: exercise.muscle_group,
-            sets: exercise.session_sets.length,
+            sets: exercise.session_sets.filter((set) => !set.is_warmup).length,
           })),
       ),
     );
@@ -159,7 +161,7 @@ export default function ProfileScreen() {
       .flatMap((session) => session.session_exercises)
       .filter((exercise) => STRENGTH_LIFTS.includes(exercise.name))
       .forEach((exercise) => {
-        exercise.session_sets.forEach((set) => {
+        exercise.session_sets.filter((set) => !set.is_warmup).forEach((set) => {
           bestByLift[exercise.name] = Math.max(
             bestByLift[exercise.name] ?? 0,
             estimateOneRepMax(set.weight, set.reps),
@@ -497,6 +499,8 @@ export default function ProfileScreen() {
           </View>
           <Text className="text-2xl text-neutral-500">›</Text>
         </Pressable>
+
+        <WeeklyGoalCard />
 
         <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="flex-row items-center">

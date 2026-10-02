@@ -71,6 +71,11 @@ const en = {
     bodyweightHint: "A pull-up bar and dip bars at most",
   },
   save: (count: number) => `Save ${count} workouts`,
+  goalReminder: {
+    title: "Remind me to train",
+    hint: (days: number) =>
+      `Your weekly goal will be ${days} ${days === 1 ? "workout" : "workouts"}. A daily reminder at 18:00 skips days you already trained. Change both in Profile.`,
+  },
   days: {
     "Full Body": "Full Body",
     Upper: "Upper",
@@ -157,6 +162,11 @@ const pt: typeof en = {
     bodyweightHint: "No máximo uma barra fixa e paralelas",
   },
   save: (count: number) => `Salvar ${count} treinos`,
+  goalReminder: {
+    title: "Me lembre de treinar",
+    hint: (days: number) =>
+      `Sua meta semanal será de ${days} ${days === 1 ? "treino" : "treinos"}. Um lembrete diário às 18:00 pula os dias em que você já treinou. Mude os dois no Perfil.`,
+  },
   days: {
     "Full Body": "Corpo inteiro",
     Upper: "Superior",

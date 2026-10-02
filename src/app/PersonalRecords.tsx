@@ -42,7 +42,8 @@ export default function PersonalRecordsScreen() {
   const loadRecords = async () => {
     const { data, error } = await supabase
       .from("workout_sessions")
-      .select("id, started_at, session_exercises(name, session_sets(weight, reps))");
+      .select("id, started_at, session_exercises(name, session_sets(weight, reps))")
+      .eq("session_exercises.session_sets.is_warmup", false);
 
     if (error) {
       console.log("Erro ao buscar recordes:", error);

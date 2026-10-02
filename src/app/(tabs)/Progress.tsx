@@ -25,6 +25,7 @@ import { ExerciseSets } from "@/utils/muscleWork";
 import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import BodyMeasurementsCard from "@/components/progress/BodyMeasurementsCard";
+import CardioCard from "@/components/progress/CardioCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 import { countRecordsBySession } from "@/utils/personalRecords";
 import { exerciseLabel, useI18n } from "@/i18n";
@@ -74,7 +75,7 @@ export default function ProgressScreen() {
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
-        "*, session_exercises(name, muscle_group, session_sets(weight, reps))",
+        "*, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
       )
       .order("started_at", { ascending: false });
 
@@ -90,15 +91,17 @@ export default function ProgressScreen() {
       startedAt: session.started_at,
       exercises: session.session_exercises.map((exercise) => ({
         name: exercise.name,
-        sets: exercise.session_sets,
+        sets: exercise.session_sets.filter((set) => !set.is_warmup),
       })),
     }));
     const recordsBySession = countRecordsBySession(sessionRows);
 
     const items: HistoryItem[] = data.map((session) => {
-      const sets = session.session_exercises.flatMap(
+      const allSets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
       );
+      // Volume inclui o aquecimento; séries e recordes usam só as de trabalho
+      const sets = allSets.filter((set) => !set.is_warmup);
 
       return {
         id: session.id,
@@ -113,12 +116,12 @@ export default function ProgressScreen() {
           ),
         ),
         totalSets: sets.length,
-        totalVolume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        totalVolume: allSets.reduce((acc, set) => acc + set.weight * set.reps, 0),
         records: recordsBySession[session.id] ?? 0,
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
-          sets: exercise.session_sets.length,
+          sets: exercise.session_sets.filter((set) => !set.is_warmup).length,
         })),
       };
     });
@@ -166,6 +169,7 @@ export default function ProgressScreen() {
         }}
       />
       <BodyMeasurementsCard />
+      <CardioCard />
     </View>
   );
 

@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  Switch,
 } from "react-native";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -21,6 +22,11 @@ import {
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import {
+  loadWeeklyGoal,
+  refreshReminders,
+  saveWeeklyGoal,
+} from "@/lib/weeklyGoal";
 type Step =
   | "choice"
   | "goal"
@@ -57,6 +63,13 @@ export default function PlanSetupScreen() {
   const [goal, setGoal] = useState<PlanGoal | null>(null);
   const [experience, setExperience] = useState<PlanExperience | null>(null);
   const [daysPerWeek, setDaysPerWeek] = useState(3);
+  // Os dias por semana viram a meta semanal; o lembrete já vem ligado, mas à vista
+  const [remind, setRemind] = useState(true);
+  useEffect(() => {
+    loadWeeklyGoal().then((goal) => {
+      if (goal.perWeek > 0) setRemind(goal.reminder);
+    });
+  }, []);
   const [minutesPerSession, setMinutesPerSession] = useState(60);
   const [equipment, setEquipment] = useState<PlanEquipment | null>(null);
   const [saving, setSaving] = useState(false);
@@ -143,6 +156,10 @@ export default function PlanSetupScreen() {
       }
       setSavedCount(index + 1);
     }
+
+    const goal = await loadWeeklyGoal();
+    await saveWeeklyGoal({ ...goal, perWeek: daysPerWeek, reminder: remind });
+    refreshReminders();
 
     setSaving(false);
     if (fromOnboarding) {
@@ -314,6 +331,25 @@ export default function PlanSetupScreen() {
                 t.plan.split.upperLower
               : t.plan.split.ppl}
             </Text>
+
+            <View className="mt-6 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 pr-3">
+                  <Text className="text-base font-semibold text-white">
+                    {t.plan.goalReminder.title}
+                  </Text>
+                  <Text className="mt-0.5 text-xs text-neutral-400">
+                    {t.plan.goalReminder.hint(daysPerWeek)}
+                  </Text>
+                </View>
+                <Switch
+                  value={remind}
+                  onValueChange={setRemind}
+                  trackColor={{ false: "#404040", true: "#16a34a" }}
+                  thumbColor="#fff"
+                />
+              </View>
+            </View>
           </>
         )}
 

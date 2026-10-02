@@ -15,6 +15,7 @@ import RecentWorkoutCard, {
 import { supabase } from "@/lib/supabase";
 import { fetchWorkouts } from "@/lib/workouts";
 import { flushPendingSaves } from "@/lib/pendingSaves";
+import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { Workout } from "@/types/workout";
 import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
@@ -66,6 +67,8 @@ export default function HomeScreen() {
   );
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
+  const goal = useWeeklyGoal();
+
   const getData = async () => {
     const user = await getCurrentUser();
 
@@ -81,7 +84,7 @@ export default function HomeScreen() {
       supabase
         .from("workout_sessions")
         .select(
-          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe))",
+          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe, is_warmup))",
         )
         .order("started_at", { ascending: false })
         .limit(200),
@@ -97,9 +100,11 @@ export default function HomeScreen() {
     setLoadFailed(false);
 
     const sessions = sessionsResult.data.map((session) => {
-      const sets = session.session_exercises.flatMap(
+      const allSets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
       );
+      // Volume inclui o aquecimento; séries e recordes usam só as de trabalho
+      const sets = allSets.filter((set) => !set.is_warmup);
 
       return {
         id: session.id,
@@ -108,11 +113,11 @@ export default function HomeScreen() {
         startedAt: session.started_at,
         finishedAt: session.finished_at,
         sets,
-        volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        volume: allSets.reduce((acc, set) => acc + set.weight * set.reps, 0),
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
-          sets: exercise.session_sets.length,
+          sets: exercise.session_sets.filter((set) => !set.is_warmup).length,
         })),
       };
     });
@@ -330,7 +335,7 @@ export default function HomeScreen() {
             {t.home.week.subtitle}
           </Text>
 
-          <YourWeek week={week} />
+          <YourWeek week={week} goal={goal.perWeek} />
         </View>
 
         <View>

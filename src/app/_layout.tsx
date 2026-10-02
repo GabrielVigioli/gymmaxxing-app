@@ -8,13 +8,14 @@ import "../global.css";
 import { PreferencesProvider } from "@/lib/preferences";
 import { I18nProvider } from "@/i18n";
 import { flushPendingSaves } from "@/lib/pendingSaves";
+import { refreshReminders } from "@/lib/weeklyGoal";
 
 export default function RootLayout() {
   // Envia treinos que ficaram pendentes sem rede: ao abrir o app e ao voltar a ele
   useEffect(() => {
-    flushPendingSaves();
+    flushPendingSaves().then(refreshReminders);
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") flushPendingSaves();
+      if (state === "active") flushPendingSaves().then(refreshReminders);
     });
     return () => subscription.remove();
   }, []);
@@ -56,6 +57,10 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="ExecuteWorkout"
+                options={{ headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="RecordCardio"
                 options={{ headerShown: false, gestureEnabled: false }}
               />
             </Stack>

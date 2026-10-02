@@ -48,6 +48,7 @@ import type { ExerciseAdd } from "@/types/exerciseAdd";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
 import { enqueuePendingSave } from "@/lib/pendingSaves";
+import { refreshReminders } from "@/lib/weeklyGoal";
 import { createUuid, isUuid } from "@/utils/uuid";
 import {
   cancelRestEnd,
@@ -86,6 +87,20 @@ const quickWeightSteps = (unitSystem: UnitSystem) =>
   unitSystem === "imperial" ? [-10, -5, 5, 10] : [-5, -2.5, 2.5, 5];
 
 // Alturas do botão de concluir e do "pular exercício"; o timer de descanso ocupa a soma
+const WARMUP_REST_SECONDS = 30;
+const WARMUP_REPS = 10;
+// Fração da carga de trabalho em cada aquecimento (1º, 2º, 3º...)
+const WARMUP_FRACTIONS = [0.5, 0.7, 0.85];
+
+// Carga do aquecimento n (0 = primeiro), arredondada de 2,5 em 2,5 na unidade do usuário
+const warmupLoad = (working: number, index: number, unitSystem: UnitSystem) => {
+  if (working <= 0) return 0;
+  const fraction = WARMUP_FRACTIONS[Math.min(index, WARMUP_FRACTIONS.length - 1)];
+  const display = toDisplayWeight(working * fraction, unitSystem);
+  const rounded = Math.max(2.5, Math.round(display / 2.5) * 2.5);
+  return fromDisplayWeight(rounded, unitSystem);
+};
+
 const ACTION_HEIGHT = 60;
 const SKIP_HEIGHT = 48;
 
@@ -123,6 +138,8 @@ export default function ExecuteWorkoutScreen() {
 
   const [guideVisible, setGuideVisible] = useState(false);
   const [swapVisible, setSwapVisible] = useState(false);
+  // Carga e reps de trabalho do exercício atual enquanto a tela mostra um aquecimento
+  const workingRef = useRef<{ weight: number; reps: number } | null>(null);
   const [exerciseListVisible, setExerciseListVisible] = useState(false);
   const { workoutId, resume } = useLocalSearchParams<{
     workoutId: string;
@@ -416,6 +433,10 @@ export default function ExecuteWorkoutScreen() {
   const isResting = restSecondsLeft > 0;
   const isExerciseDone = exercise.sets.length >= exercise.targetSets;
   const isAllDone = isExerciseDone && !nextExercise;
+  const warmupSlots = exercise.warmupSlots ?? 0;
+  const warmupsDone = exercise.warmups?.length ?? 0;
+  const warming =
+    warmupSlots > warmupsDone && exercise.sets.length === 0 && !isExerciseDone;
   const totalSets = session.exercises.reduce((acc, cur) => {
     return acc + cur.sets.length;
   }, 0);
@@ -427,8 +448,9 @@ export default function ExecuteWorkoutScreen() {
     (acc, cur) => acc + Math.max(cur.targetSets, cur.sets.length),
     0,
   );
+  // Volume inclui o aquecimento; contagem de séries e recordes não
   const totalVolume = session.exercises.reduce((acc, cur) => {
-    const exerciseVolume = cur.sets.reduce((setAcc, set) => {
+    const exerciseVolume = [...(cur.warmups ?? []), ...cur.sets].reduce((setAcc, set) => {
       return setAcc + set.weight * set.reps;
     }, 0);
 
@@ -447,10 +469,74 @@ export default function ExecuteWorkoutScreen() {
     setRestTotal((prev) => Math.max(1, prev + deltaSeconds));
   };
 
+  const updateCurrent = (patch: (item: ExerciseSession) => ExerciseSession) =>
+    setSession({
+      ...session,
+      exercises: session.exercises.map((item, index) =>
+        index === currentExerciseIndex ? patch(item) : item,
+      ),
+    });
+
+  const workingValues = () =>
+    workingRef.current ?? getStartingValues(exercise, history, unitSystem);
+
+  // Abre uma série de aquecimento antes das de trabalho: vira o passo atual, com
+  // carga sugerida (50%, 70%, 85% da de trabalho) que o usuário pode ajustar
+  const addWarmupSlot = () => {
+    const base = { weight, reps };
+    workingRef.current = base;
+    updateCurrent((item) => ({ ...item, warmupSlots: warmupsDone + 1 }));
+    setWeight(warmupLoad(base.weight, warmupsDone, unitSystem));
+    setReps(WARMUP_REPS);
+  };
+
+  // Desiste do aquecimento pendente e volta para a carga de trabalho
+  const dropWarmupSlot = () => {
+    const base = workingValues();
+    updateCurrent((item) => ({ ...item, warmupSlots: warmupsDone }));
+    setWeight(base.weight);
+    setReps(base.reps);
+  };
+
+  // Aquecimento: não conta na meta de séries, só guarda carga e reps. Descanso curto
+  const logWarmup = () => {
+    const warmup: SetLog = {
+      id: `w${Date.now()}`,
+      setNumber: warmupsDone + 1,
+      weight,
+      reps,
+      rpe: null,
+      completedAt: new Date().toISOString(),
+    };
+    updateCurrent((item) => ({
+      ...item,
+      warmups: [...(item.warmups ?? []), warmup],
+    }));
+    startRest(WARMUP_REST_SECONDS);
+
+    const base = workingValues();
+    if (warmupSlots > warmupsDone + 1) {
+      setWeight(warmupLoad(base.weight, warmupsDone + 1, unitSystem));
+      setReps(WARMUP_REPS);
+    } else {
+      setWeight(base.weight);
+      setReps(base.reps);
+    }
+  };
+
   // Tira a última série do exercício atual (toque errado) e volta os valores
   const undoLastSet = () => {
     const last = exercise.sets[exercise.sets.length - 1];
-    if (!last) return;
+    if (!last) {
+      // Sem séries de trabalho: desfaz o último aquecimento (volta a ser o passo atual)
+      const lastWarmup = exercise.warmups?.[warmupsDone - 1];
+      if (!lastWarmup) return;
+      updateCurrent((item) => ({ ...item, warmups: item.warmups?.slice(0, -1) }));
+      setWeight(lastWarmup.weight);
+      setReps(lastWarmup.reps);
+      setRestEndsAt(null);
+      return;
+    }
 
     setSession({
       ...session,
@@ -502,6 +588,8 @@ export default function ExecuteWorkoutScreen() {
       name: next.name,
       muscleGroup: next.muscleGroup,
       targetWeight: undefined,
+      warmups: [],
+      warmupSlots: 0,
     };
     const own = await loadExerciseHistory([next.name]);
     if (!mounted.current) return;
@@ -522,6 +610,7 @@ export default function ExecuteWorkoutScreen() {
       : prev,
     );
     const start = getStartingValues(swapped, merged, unitSystem);
+    workingRef.current = null;
     setWeight(start.weight);
     setReps(start.reps);
   };
@@ -550,8 +639,14 @@ export default function ExecuteWorkoutScreen() {
     const start = getStartingValues(target, history, unitSystem);
 
     setCurrentExerciseIndex(index);
-    setWeight(start.weight);
-    setReps(start.reps);
+    workingRef.current = start;
+    const pendingWarmup = (target.warmupSlots ?? 0) > (target.warmups?.length ?? 0);
+    setWeight(
+      pendingWarmup ?
+        warmupLoad(start.weight, target.warmups?.length ?? 0, unitSystem)
+      : start.weight,
+    );
+    setReps(pendingWarmup ? WARMUP_REPS : start.reps);
   };
 
   // Muda só a ordem deste treino; o exercício atual continua o mesmo
@@ -572,6 +667,10 @@ export default function ExecuteWorkoutScreen() {
   };
 
   const handleCompleteSet = () => {
+    if (warming) {
+      logWarmup();
+      return;
+    }
     const newSet: SetLog = {
       id: String(Date.now()),
       setNumber: currentSetNumber,
@@ -653,6 +752,8 @@ export default function ExecuteWorkoutScreen() {
 
     setSyncPending(!saved);
     await clearActiveWorkout();
+    // Treinou hoje: tira o lembrete de hoje (e os da semana se bateu a meta)
+    refreshReminders();
     setRestEndsAt(null);
     setFinishDialogVisible(false);
     setSession(finishedSession);
@@ -831,10 +932,51 @@ export default function ExecuteWorkoutScreen() {
         </Text>
 
         <View className="mt-4 mb-3 flex-row gap-2">
+          {Array.from({ length: warmupSlots }).map((_, index) => {
+            const done = exercise.warmups?.[index];
+            const isCurrent = warming && index === warmupsDone;
+            return (
+              <View
+                key={`w${index}`}
+                className={
+                  done ?
+                    "h-11 flex-1 items-center justify-center rounded-xl bg-amber-500/15"
+                  : isCurrent ?
+                    "h-11 flex-1 items-center justify-center rounded-xl border-2 border-amber-500"
+                  : "h-11 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-[#151515]"
+                }
+              >
+                <Text
+                  className={
+                    done ? "text-xs font-bold text-amber-400"
+                    : isCurrent ? "font-bold text-amber-300"
+                    : "font-semibold text-amber-500/60"
+                  }
+                >
+                  {done && warmupSlots + exercise.targetSets <= 5 ?
+                    done.weight > 0 ?
+                      `${toDisplayWeight(done.weight, unitSystem)}×${done.reps}`
+                    : t.execute.repsChip(done.reps)
+                  : done ? "✓"
+                  : t.execute.warmup.short}
+                </Text>
+              </View>
+            );
+          })}
+          {warmupSlots === 0 && exercise.sets.length === 0 && !isExerciseDone && (
+            <Pressable
+              onPress={addWarmupSlot}
+              accessibilityRole="button"
+              accessibilityLabel={t.execute.warmup.add}
+              className="h-11 w-11 items-center justify-center rounded-xl border border-dashed border-amber-500/50 active:opacity-70"
+            >
+              <Ionicons name="flame-outline" size={18} color="#fbbf24" />
+            </Pressable>
+          )}
           {Array.from({ length: exercise.targetSets }).map((_, index) => {
             const setNumber = index + 1;
             const isDone = setNumber < currentSetNumber;
-            const isCurrent = setNumber === currentSetNumber;
+            const isCurrent = !warming && setNumber === currentSetNumber;
 
             return (
               <View
@@ -935,19 +1077,39 @@ export default function ExecuteWorkoutScreen() {
 
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-4">
           <View className="mb-3 flex-row items-baseline justify-between">
-            <Text className="text-lg font-bold text-white">
-              {currentSetNumber > exercise.targetSets ?
+            <Text
+              className={
+                warming ?
+                  "text-lg font-bold text-amber-400"
+                : "text-lg font-bold text-white"
+              }
+            >
+              {warming ?
+                t.execute.warmup.title(warmupsDone + 1)
+              : currentSetNumber > exercise.targetSets ?
                 t.execute.allSetsDone
               : t.execute.setOf(currentSetNumber, exercise.targetSets)}
             </Text>
-            <Text className="ml-3 flex-1 text-right text-xs text-neutral-500">
+            {warming ?
+              <Pressable
+                onPress={dropWarmupSlot}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t.execute.warmup.remove}
+                className="ml-3 flex-1 items-end"
+              >
+                <Text className="text-xs font-semibold text-neutral-400">
+                  {t.execute.warmup.drop}
+                </Text>
+              </Pressable>
+            : <Text className="ml-3 flex-1 text-right text-xs text-neutral-500">
               {lastTimeSet ?
                 t.execute.lastTime(
                   formatWeight(lastTimeSet.weight, unitSystem),
                   lastTimeSet.reps,
                 )
               : t.execute.firstTime}
-            </Text>
+            </Text>}
           </View>
 
           <View className="flex-row">
@@ -1000,7 +1162,7 @@ export default function ExecuteWorkoutScreen() {
           </View>
         </View>
 
-        {exercise.sets.length > 0 && (
+        {(exercise.sets.length > 0 || warmupsDone > 0) && (
           <View className="mt-6">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-base font-bold text-white">
@@ -1018,16 +1180,35 @@ export default function ExecuteWorkoutScreen() {
               </Pressable>
             </View>
 
+            {(exercise.warmups ?? []).map((warmup) => (
+              <View
+                key={warmup.id}
+                className="mb-2 flex-row items-center rounded-2xl border border-amber-500/30 bg-[#151515] px-4 py-3"
+              >
+                <Text className="flex-1 font-semibold text-amber-400">
+                  {t.execute.warmup.title(warmup.setNumber)}
+                </Text>
+                <Text
+                  className="text-base font-bold text-white"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {warmup.weight > 0 ?
+                    `${formatWeight(warmup.weight, unitSystem)} × ${warmup.reps}`
+                  : t.execute.repsChip(warmup.reps)}
+                </Text>
+                <Text className="flex-1 text-right text-sm"> </Text>
+              </View>
+            ))}
             {exercise.sets.map((set, index) => (
               <View
                 key={set.id}
                 className={
                   recordSets.has(index) ?
-                    "mb-2 flex-row items-center justify-between rounded-2xl border border-amber-500/40 bg-[#151515] px-4 py-3"
-                  : "mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
+                    "mb-2 flex-row items-center rounded-2xl border border-amber-500/40 bg-[#151515] px-4 py-3"
+                  : "mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3"
                 }
               >
-                <Text className="font-semibold text-neutral-400">
+                <Text className="flex-1 font-semibold text-neutral-400">
                   {t.execute.setChip(set.setNumber)}
                   {recordSets.has(index) && (
                     <Text className="font-bold text-amber-400">
@@ -1041,7 +1222,7 @@ export default function ExecuteWorkoutScreen() {
                 >
                   {formatWeight(set.weight, unitSystem)} × {set.reps}
                 </Text>
-                <Text className="text-sm font-semibold text-green-500">
+                <Text className="flex-1 text-right text-sm font-semibold text-green-500">
                   {set.rpe !== null ? `RPE ${set.rpe}` : ""}
                 </Text>
               </View>
@@ -1097,6 +1278,11 @@ export default function ExecuteWorkoutScreen() {
                   t.execute.finishWorkout
                 : isExerciseDone ?
                   t.execute.nextExercise
+                : warming ?
+                  t.execute.warmup.complete(
+                    weight > 0 ? formatWeight(weight, unitSystem) : null,
+                    reps,
+                  )
                 : t.execute.completeSet(
                     weight > 0 ? formatWeight(weight, unitSystem) : null,
                     reps,

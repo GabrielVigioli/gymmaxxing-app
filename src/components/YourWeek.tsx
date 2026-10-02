@@ -6,9 +6,10 @@ import { useI18n } from "@/i18n";
 
 type WeekProps = {
   week: Week;
+  goal?: number; // treinos por semana; 0 ou vazio = sem meta
 };
 
-export default function YourWeek({ week }: WeekProps) {
+export default function YourWeek({ week, goal = 0 }: WeekProps) {
   const { unitSystem } = usePreferences();
   const { t } = useI18n();
   const volume = Math.round(
@@ -22,8 +23,16 @@ export default function YourWeek({ week }: WeekProps) {
           <Text className="text-lg">🏋️‍♀️</Text>
         </View>
 
-        <Text className="text-xl font-bold text-white">
-          {week.workoutsThisWeek}
+        <Text
+          className={
+            goal > 0 && week.workoutsThisWeek >= goal ?
+              "text-xl font-bold text-green-500"
+            : "text-xl font-bold text-white"
+          }
+        >
+          {goal > 0 ?
+            `${week.workoutsThisWeek}/${goal}`
+          : week.workoutsThisWeek}
         </Text>
 
         <Text className="mt-1 text-center text-xs text-neutral-500">

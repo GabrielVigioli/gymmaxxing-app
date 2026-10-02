@@ -85,6 +85,15 @@ const en = {
     comingSoon: "Step-by-step instructions for this exercise are coming soon.",
     gotIt: "Got it",
   },
+  warmup: {
+    add: "Warm-up",
+    short: "Warm",
+    remove: "Remove warm-up set",
+    drop: "Remove",
+    title: (n: number) => `Warm-up ${n}`,
+    complete: (weight: string | null, reps: number) =>
+      weight ? `Log warm-up · ${weight} × ${reps}` : `Log warm-up · ${reps} reps`,
+  },
   swap: {
     button: "Swap exercise",
     title: "Swap exercise",
@@ -245,6 +254,15 @@ const pt: typeof en = {
     mistakes: "Erros comuns",
     comingSoon: "O passo a passo deste exercício chega em breve.",
     gotIt: "Entendi",
+  },
+  warmup: {
+    add: "Aquecimento",
+    short: "Aq.",
+    remove: "Remover série de aquecimento",
+    drop: "Remover",
+    title: (n: number) => `Aquecimento ${n}`,
+    complete: (weight: string | null, reps: number) =>
+      weight ? `Registrar aquecimento · ${weight} × ${reps}` : `Registrar aquecimento · ${reps} reps`,
   },
   swap: {
     button: "Trocar exercício",

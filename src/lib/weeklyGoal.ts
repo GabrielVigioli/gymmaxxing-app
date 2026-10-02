@@ -1,0 +1,144 @@
+import { useCallback, useState } from "react";
+import { Platform } from "react-native";
+import { useFocusEffect } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "@/lib/supabase";
+import { Notifications, canNotify } from "@/lib/restNotification";
+import { getWeekStart } from "@/utils/weekStats";
+import { todayKey } from "@/lib/bodyWeight";
+import { tr } from "@/i18n";
+
+// Meta semanal e lembrete de treino, guardados só no aparelho (sem banco)
+export type WeeklyGoal = {
+  perWeek: number; // 0 = sem meta
+  reminder: boolean;
+  hour: number;
+  minute: number;
+};
+
+export const MIN_GOAL = 1;
+export const MAX_GOAL = 7;
+
+const GOAL_KEY = "weekly-goal";
+const IDS_KEY = "weekly-goal-reminder-ids";
+const CHANNEL_ID = "workout-reminder";
+const HORIZON_DAYS = 7;
+
+export const DEFAULT_GOAL: WeeklyGoal = {
+  perWeek: 0,
+  reminder: false,
+  hour: 18,
+  minute: 0,
+};
+
+export async function loadWeeklyGoal(): Promise<WeeklyGoal> {
+  try {
+    const raw = await AsyncStorage.getItem(GOAL_KEY);
+    return raw ? { ...DEFAULT_GOAL, ...JSON.parse(raw) } : DEFAULT_GOAL;
+  } catch (error) {
+    console.log("Erro ao ler meta semanal:", error);
+    return DEFAULT_GOAL;
+  }
+}
+
+export async function saveWeeklyGoal(goal: WeeklyGoal) {
+  try {
+    await AsyncStorage.setItem(GOAL_KEY, JSON.stringify(goal));
+  } catch (error) {
+    console.log("Erro ao salvar meta semanal:", error);
+  }
+}
+
+// Meta atual na tela; relê ao focar (a Profile pode ter mudado)
+export function useWeeklyGoal() {
+  const [goal, setGoal] = useState<WeeklyGoal>(DEFAULT_GOAL);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadWeeklyGoal().then(setGoal);
+    }, []),
+  );
+
+  return goal;
+}
+
+async function cancelOldReminders() {
+  const notifications = Notifications;
+  if (!notifications) return;
+  try {
+    const raw = await AsyncStorage.getItem(IDS_KEY);
+    const ids: string[] = raw ? JSON.parse(raw) : [];
+    await Promise.all(
+      ids.map((id) => notifications.cancelScheduledNotificationAsync(id)),
+    );
+    await AsyncStorage.removeItem(IDS_KEY);
+  } catch (error) {
+    console.log("Erro ao cancelar lembretes:", error);
+  }
+}
+
+// Dias treinados desta semana (AAAA-MM-DD). Sem rede, assume que nenhum
+async function trainedDaysThisWeek(): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("started_at")
+    .gte("started_at", getWeekStart(new Date()).toISOString());
+
+  if (error || !data) return new Set();
+  return new Set(data.map((row) => todayKey(new Date(row.started_at))));
+}
+
+// Reagenda os próximos 7 dias: pula hoje se já treinou e pula o resto da semana
+// quando a meta já foi batida. Chamar ao abrir o app, ao terminar um treino e
+// ao mudar a configuração
+export async function refreshReminders(): Promise<void> {
+  try {
+    if (!Notifications) return;
+    await cancelOldReminders();
+
+    const goal = await loadWeeklyGoal();
+    if (!goal.reminder || goal.perWeek < MIN_GOAL) return;
+    if (!(await canNotify())) return;
+
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+        name: tr().profile.goal.channel,
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
+
+    const trained = await trainedDaysThisWeek();
+    const goalMet = trained.size >= goal.perWeek;
+    const thisWeekStart = getWeekStart(new Date()).getTime();
+    const now = Date.now();
+    const ids: string[] = [];
+
+    for (let offset = 0; offset < HORIZON_DAYS; offset++) {
+      const when = new Date();
+      when.setDate(when.getDate() + offset);
+      when.setHours(goal.hour, goal.minute, 0, 0);
+
+      if (when.getTime() <= now) continue;
+      if (trained.has(todayKey(when))) continue;
+      if (goalMet && getWeekStart(when).getTime() === thisWeekStart) continue;
+
+      ids.push(
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: tr().profile.goal.notificationTitle,
+            body: tr().profile.goal.notificationBody(goal.perWeek),
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: when,
+            channelId: CHANNEL_ID,
+          },
+        }),
+      );
+    }
+
+    await AsyncStorage.setItem(IDS_KEY, JSON.stringify(ids));
+  } catch (error) {
+    console.log("Erro ao agendar lembretes:", error);
+  }
+}

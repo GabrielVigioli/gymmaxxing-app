@@ -18,6 +18,11 @@ export type ExerciseSession = {
   // Descanso escolhido no treino; treinos salvos antes não têm
   restSeconds?: number;
   sets: SetLog[];           // séries já completadas nessa sessão
+  // Séries de aquecimento: ficam só no treino em andamento, não entram no
+  // volume, nos recordes nem na progressão e não são enviadas ao banco
+  warmups?: SetLog[];
+  // Quantas séries de aquecimento o usuário abriu (feitas ou pendentes)
+  warmupSlots?: number;
 };
 
 export type WorkoutSession = {

@@ -80,6 +80,42 @@ export type Database = {
         }
         Relationships: []
       }
+      cardio_sessions: {
+        Row: {
+          created_at: string
+          distance_m: number | null
+          duration_seconds: number
+          id: string
+          kind: string
+          performed_on: string
+          source: string
+          started_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          distance_m?: number | null
+          duration_seconds: number
+          id?: string
+          kind: string
+          performed_on?: string
+          source?: string
+          started_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          distance_m?: number | null
+          duration_seconds?: number
+          id?: string
+          kind?: string
+          performed_on?: string
+          source?: string
+          started_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_year: number | null
@@ -174,6 +210,7 @@ export type Database = {
         Row: {
           completed_at: string
           id: string
+          is_warmup: boolean
           reps: number
           rpe: number | null
           session_exercise_id: string
@@ -184,6 +221,7 @@ export type Database = {
         Insert: {
           completed_at: string
           id?: string
+          is_warmup?: boolean
           reps: number
           rpe?: number | null
           session_exercise_id: string
@@ -194,6 +232,7 @@ export type Database = {
         Update: {
           completed_at?: string
           id?: string
+          is_warmup?: boolean
           reps?: number
           rpe?: number | null
           session_exercise_id?: string

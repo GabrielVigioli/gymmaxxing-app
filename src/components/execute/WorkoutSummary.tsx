@@ -502,7 +502,7 @@ export default function WorkoutSummary({
             <Pressable
               key={exercise.id}
               onPress={() => toggleExpanded(exercise.id)}
-              disabled={exercise.sets.length === 0}
+              disabled={exercise.sets.length === 0 && !exercise.warmups?.length}
               accessibilityRole="button"
               accessibilityState={{ expanded: open }}
               className="mb-2 rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
@@ -516,9 +516,12 @@ export default function WorkoutSummary({
                     {exercise.sets.length > 0 && top ?
                       `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatWeight(top.weight, unitSystem)} × ${top.reps}`
                     : t.progress.session.skipped}
+                    {exercise.warmups?.length ?
+                      ` · +${exercise.warmups.length} ${t.execute.warmup.add.toLowerCase()}`
+                    : ""}
                   </Text>
                 </View>
-                {exercise.sets.length > 0 && (
+                {(exercise.sets.length > 0 || !!exercise.warmups?.length) && (
                   <Ionicons
                     name={open ? "chevron-up" : "chevron-down"}
                     size={18}
@@ -528,13 +531,24 @@ export default function WorkoutSummary({
               </View>
 
               {open &&
-                exercise.sets.map((set) => (
+                [
+                  ...(exercise.warmups ?? []).map((set) => ({ set, warm: true })),
+                  ...exercise.sets.map((set) => ({ set, warm: false })),
+                ].map(({ set, warm }) => (
                   <View
                     key={set.id}
-                    className="mt-2 flex-row items-center justify-between"
+                    className="mt-2 flex-row items-center"
                   >
-                    <Text className="text-sm text-neutral-500">
-                      {t.progress.session.set(set.setNumber)}
+                    <Text
+                      className={
+                        warm ?
+                          "flex-1 text-sm text-amber-400"
+                        : "flex-1 text-sm text-neutral-500"
+                      }
+                    >
+                      {warm ?
+                        t.execute.warmup.title(set.setNumber)
+                      : t.progress.session.set(set.setNumber)}
                     </Text>
                     <Text
                       className="text-sm font-semibold text-neutral-300"
@@ -542,7 +556,7 @@ export default function WorkoutSummary({
                     >
                       {formatWeight(set.weight, unitSystem)} × {set.reps}
                     </Text>
-                    <Text className="text-sm text-neutral-500">
+                    <Text className="flex-1 text-right text-sm text-neutral-500">
                       {set.rpe !== null ? `RPE ${set.rpe}` : ""}
                     </Text>
                   </View>

@@ -42,6 +42,23 @@ const en = {
     title: "Body measurements",
     subtitle: "Log waist, chest, arm and more in the Progress tab",
   },
+  goal: {
+    title: "Weekly goal",
+    subtitle: "How many workouts a week do you want to do?",
+    off: "Off",
+    perWeek: (n: number): string =>
+      n === 1 ? "workout a week" : "workouts a week",
+    less: "Fewer workouts",
+    more: "More workouts",
+    reminder: "Daily reminder",
+    reminderHint: "Skipped on days you already trained or once the goal is met.",
+    earlier: "Earlier",
+    later: "Later",
+    channel: "Workout reminder",
+    notificationTitle: "Time to train",
+    notificationBody: (n: number) =>
+      `Your goal is ${n} ${n === 1 ? "workout" : "workouts"} this week.`,
+  },
   language: {
     title: "Language",
     subtitle: "Choose the app language",
@@ -109,6 +126,22 @@ const pt: typeof en = {
   measurements: {
     title: "Medidas corporais",
     subtitle: "Registre cintura, peito, braço e mais na aba Progresso",
+  },
+  goal: {
+    title: "Meta semanal",
+    subtitle: "Quantos treinos por semana você quer fazer?",
+    off: "Sem meta",
+    perWeek: (n: number) => (n === 1 ? "treino por semana" : "treinos por semana"),
+    less: "Menos treinos",
+    more: "Mais treinos",
+    reminder: "Lembrete diário",
+    reminderHint: "Não avisa nos dias em que você já treinou nem depois de bater a meta.",
+    earlier: "Mais cedo",
+    later: "Mais tarde",
+    channel: "Lembrete de treino",
+    notificationTitle: "Hora de treinar",
+    notificationBody: (n: number) =>
+      `Sua meta é ${n} ${n === 1 ? "treino" : "treinos"} nesta semana.`,
   },
   language: {
     title: "Idioma",
