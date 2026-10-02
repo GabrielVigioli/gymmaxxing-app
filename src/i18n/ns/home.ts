@@ -82,7 +82,7 @@ const pt: typeof en = {
     subtitle: "Desde segunda-feira",
     workouts: (count: number) => (count === 1 ? "Treino" : "Treinos"),
     volume: (unit: string) => `Volume (${unit})`,
-    streak: "Streak",
+    streak: "Semanas seguidas",
   },
   cardio: {
     title: "Cardio",

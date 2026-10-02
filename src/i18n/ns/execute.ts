@@ -156,6 +156,9 @@ const en = {
           "th";
       return `${n}${suffix} workout this week`;
     },
+    goalMet: "Weekly goal done!",
+    toGoal: (n: number) =>
+      `${n} more ${n === 1 ? "workout" : "workouts"} to hit your weekly goal.`,
     startStreak: "Train again next week to start a streak.",
     streak: (weeks: number) => `${weeks}-week streak. Keep it going!`,
     bestSet: "Best set",
@@ -319,6 +322,9 @@ const pt: typeof en = {
       `${minutes} min ${faster ? "mais rápido" : "mais longo"}`,
     newPrs: (count: number) => (count === 1 ? "Novo PR!" : `${count} novos PRs!`),
     workoutThisWeek: (n: number) => `${n}º treino da semana`,
+    goalMet: "Meta da semana batida!",
+    toGoal: (n: number) =>
+      `Falta${n === 1 ? "" : "m"} ${n} ${n === 1 ? "treino" : "treinos"} para bater a meta da semana.`,
     startStreak: "Treine de novo na próxima semana para começar uma sequência.",
     streak: (weeks: number) =>
       `${weeks} semanas seguidas. Continue assim!`,

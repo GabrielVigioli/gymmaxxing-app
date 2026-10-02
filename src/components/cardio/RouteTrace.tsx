@@ -14,10 +14,14 @@ export default function RouteTrace({
   path,
   paused,
   height = 150,
+  bare,
+  color: colorOverride,
 }: {
   path: [number, number][][];
   paused?: boolean;
   height?: number;
+  bare?: boolean; // sem caixa nem grade (cartão de compartilhar)
+  color?: string;
 }) {
   const [width, setWidth] = useState(0);
   const points = path.flat();
@@ -51,7 +55,7 @@ export default function RouteTrace({
 
     const start = project(points[0]);
     const current = project(points[points.length - 1]);
-    const color = paused ? "#fbbf24" : "#22c55e";
+    const color = colorOverride ?? (paused ? "#fbbf24" : "#22c55e");
 
     content = (
       <>
@@ -78,7 +82,7 @@ export default function RouteTrace({
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      className="overflow-hidden rounded-2xl border border-neutral-900 bg-[#101010]"
+      className={bare ? "" : "overflow-hidden rounded-2xl border border-neutral-900 bg-[#101010]"}
       style={{ height }}
     >
       {width > 0 && (
@@ -88,7 +92,7 @@ export default function RouteTrace({
               <Rect width="24" height="24" fill="none" stroke="#1f1f1f" strokeWidth="1" />
             </Pattern>
           </Defs>
-          <Rect width={width} height={height} fill="url(#grid)" />
+          {!bare && <Rect width={width} height={height} fill="url(#grid)" />}
           {content}
         </Svg>
       )}

@@ -33,6 +33,7 @@ export type WorkoutShareCardProps = {
   unitSystem: UnitSystem;
   width: number; // altura = width * 16/9
   muscles?: Record<string, number>; // séries efetivas por grupo muscular
+  streak?: number; // semanas seguidas; aparece a partir de 2
   background?: ShareBackgroundValue;
 };
 
@@ -83,6 +84,7 @@ export default function WorkoutShareCard({
   unitSystem,
   width,
   muscles = {},
+  streak = 0,
   background = DEFAULT_SHARE_BACKGROUND,
 }: WorkoutShareCardProps) {
   const { t } = useI18n();
@@ -131,6 +133,7 @@ export default function WorkoutShareCard({
         }}
       >
         {dateLabel.toUpperCase()}
+        {streak >= 2 && `  ·  🔥 ${t.progress.session.shareStreak(streak).toUpperCase()}`}
       </Text>
       <Text
         numberOfLines={2}

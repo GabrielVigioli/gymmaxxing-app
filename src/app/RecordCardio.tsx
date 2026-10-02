@@ -34,6 +34,9 @@ import {
 } from "@/lib/gpsTracker";
 import { CARDIO_ICONS } from "@/components/cardio/cardioIcons";
 import RouteTrace from "@/components/cardio/RouteTrace";
+import ShareSheet from "@/components/share/ShareSheet";
+import CardioShareCard from "@/components/share/CardioShareCard";
+import { formatCardDate } from "@/utils/formatSessionDate";
 import { usePreferences } from "@/lib/preferences";
 import {
   GpsTrack,
@@ -139,6 +142,7 @@ export default function RecordCardio() {
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [discardVisible, setDiscardVisible] = useState(false);
+  const [shareVisible, setShareVisible] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -696,6 +700,17 @@ export default function RecordCardio() {
             )}
           </ScrollView>
 
+          {/* Antes de salvar: depois disso o trajeto é apagado do aparelho */}
+          <Pressable
+            onPress={() => setShareVisible(true)}
+            accessibilityRole="button"
+            className="mt-3 flex-row items-center justify-center rounded-2xl border border-green-500 bg-green-500/10 py-4 active:opacity-70"
+          >
+            <Ionicons name="share-outline" size={20} color="#22c55e" />
+            <Text className="ml-2 text-base font-bold text-green-500">
+              {text.share}
+            </Text>
+          </Pressable>
           <Pressable
             onPress={save}
             disabled={!canSave}
@@ -732,6 +747,39 @@ export default function RecordCardio() {
             </Pressable>
           </View>
         </>
+      )}
+
+      {active && (
+        <ShareSheet
+          visible={shareVisible}
+          onClose={() => setShareVisible(false)}
+          renderCard={(width, background) => (
+            <CardioShareCard
+              kindLabel={text.kinds[active.kind]}
+              dateLabel={formatCardDate(new Date(active.startedAt).toISOString())}
+              duration={formatClock(elapsed)}
+              durationLabel={text.total}
+              distance={
+                distance !== "" && distanceValid && distanceNumber > 0 ?
+                  { value: distance, unit }
+                : null
+              }
+              rate={
+                distance !== "" && distanceValid && distanceNumber > 0 ?
+                  {
+                    value: `${formatRate(
+                      displayToMeters(distanceNumber, unitSystem) / (elapsed / 1000),
+                    )} ${rateUnit}`,
+                    label: usesSpeed(active.kind) ? text.avgSpeed : text.avgPace,
+                  }
+                : null
+              }
+              path={active.gps ? (track?.path ?? []) : []}
+              width={width}
+              background={background}
+            />
+          )}
+        />
       )}
 
       <ConfirmDialog

@@ -6,9 +6,11 @@ import { supabase } from "@/lib/supabase";
 import { Notifications, canNotify } from "@/lib/restNotification";
 import { getWeekStart } from "@/utils/weekStats";
 import { todayKey } from "@/lib/bodyWeight";
+import { getCurrentUser } from "@/lib/currentUser";
 import { tr } from "@/i18n";
 
-// Meta semanal e lembrete de treino, guardados só no aparelho (sem banco)
+// Meta semanal e lembrete de treino. O lembrete fica só no aparelho; a meta também
+// vai para profiles.weekly_goal, para a sequência sobreviver à troca de celular
 export type WeeklyGoal = {
   perWeek: number; // 0 = sem meta
   reminder: boolean;
@@ -34,11 +36,18 @@ export const DEFAULT_GOAL: WeeklyGoal = {
 export async function loadWeeklyGoal(): Promise<WeeklyGoal> {
   try {
     const raw = await AsyncStorage.getItem(GOAL_KEY);
-    return raw ? { ...DEFAULT_GOAL, ...JSON.parse(raw) } : DEFAULT_GOAL;
+    if (raw) return { ...DEFAULT_GOAL, ...JSON.parse(raw) };
   } catch (error) {
     console.log("Erro ao ler meta semanal:", error);
     return DEFAULT_GOAL;
   }
+
+  // Aparelho novo: recupera a meta do perfil
+  const { data } = await supabase.from("profiles").select("weekly_goal").maybeSingle();
+  if (!data?.weekly_goal) return DEFAULT_GOAL;
+  const goal = { ...DEFAULT_GOAL, perWeek: data.weekly_goal };
+  await AsyncStorage.setItem(GOAL_KEY, JSON.stringify(goal)).catch(() => {});
+  return goal;
 }
 
 export async function saveWeeklyGoal(goal: WeeklyGoal) {
@@ -47,6 +56,14 @@ export async function saveWeeklyGoal(goal: WeeklyGoal) {
   } catch (error) {
     console.log("Erro ao salvar meta semanal:", error);
   }
+
+  const user = await getCurrentUser();
+  if (!user) return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ weekly_goal: goal.perWeek })
+    .eq("user_id", user.id);
+  if (error) console.log("Erro ao salvar meta no perfil:", error);
 }
 
 // Meta atual na tela; relê ao focar (a Profile pode ter mudado)
@@ -126,7 +143,9 @@ export async function refreshReminders(): Promise<void> {
         await Notifications.scheduleNotificationAsync({
           content: {
             title: tr().profile.goal.notificationTitle,
-            body: tr().profile.goal.notificationBody(goal.perWeek),
+            body: tr().profile.goal.notificationBody(
+              Math.max(1, goal.perWeek - trained.size),
+            ),
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,

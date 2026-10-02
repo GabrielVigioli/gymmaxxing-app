@@ -8,6 +8,7 @@ const en = {
   edit: "Edit profile",
   workouts: "Workouts",
   lifted: (unit: string) => `${unit} lifted`,
+  bestStreak: "Best week streak",
   map: {
     recovery: "Recovery",
     trained: "Trained",
@@ -57,7 +58,7 @@ const en = {
     channel: "Workout reminder",
     notificationTitle: "Time to train",
     notificationBody: (n: number) =>
-      `Your goal is ${n} ${n === 1 ? "workout" : "workouts"} this week.`,
+      `${n} more ${n === 1 ? "workout" : "workouts"} to hit your weekly goal.`,
   },
   language: {
     title: "Language",
@@ -90,6 +91,7 @@ const pt: typeof en = {
   edit: "Editar perfil",
   workouts: "Treinos",
   lifted: (unit: string) => `${unit} levantados`,
+  bestStreak: "Melhor sequência (semanas)",
   map: {
     recovery: "Recuperação",
     trained: "Treinados",
@@ -141,7 +143,7 @@ const pt: typeof en = {
     channel: "Lembrete de treino",
     notificationTitle: "Hora de treinar",
     notificationBody: (n: number) =>
-      `Sua meta é ${n} ${n === 1 ? "treino" : "treinos"} nesta semana.`,
+      `Falta${n === 1 ? "" : "m"} ${n} ${n === 1 ? "treino" : "treinos"} para bater a meta da semana.`,
   },
   language: {
     title: "Idioma",

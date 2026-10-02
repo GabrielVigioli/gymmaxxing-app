@@ -13,6 +13,8 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
 import WeeklyGoalCard from "@/components/profile/WeeklyGoalCard";
+import { useWeeklyGoal } from "@/lib/weeklyGoal";
+import { computeStreak } from "@/utils/streak";
 import {
   computeRecovery,
   getRecoveryLabel,
@@ -62,7 +64,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
       >
         {value}
       </Text>
-      <Text className="mt-1 text-xs text-neutral-500">{label}</Text>
+      <Text className="mt-1 text-center text-xs text-neutral-500">{label}</Text>
     </View>
   );
 }
@@ -73,6 +75,8 @@ export default function ProfileScreen() {
   const [email, setEmail] = useState("");
   const [memberSince, setMemberSince] = useState("");
   const [totalWorkouts, setTotalWorkouts] = useState(0);
+  const [startedAts, setStartedAts] = useState<string[]>([]);
+  const goal = useWeeklyGoal();
   const [totalVolume, setTotalVolume] = useState(0);
   const [setsByGroup, setSetsByGroup] = useState<Record<string, MuscleSets>>(
     {},
@@ -118,6 +122,7 @@ export default function ProfileScreen() {
     }
 
     setTotalWorkouts(data.length);
+    setStartedAts(data.map((session) => session.started_at));
     setTotalVolume(
       Math.round(
         data
@@ -327,6 +332,10 @@ export default function ProfileScreen() {
 
         <View className="mt-8 flex-row gap-3">
           <StatTile label={t.profile.workouts} value={String(totalWorkouts)} />
+          <StatTile
+            label={t.profile.bestStreak}
+            value={String(computeStreak(startedAts, goal.perWeek).best)}
+          />
           <StatTile
             label={t.profile.lifted(weightUnit(unitSystem))}
             value={Math.round(

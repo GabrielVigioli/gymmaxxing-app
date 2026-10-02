@@ -30,8 +30,11 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
-import { toShareExercises, toShareMuscles } from "@/components/share/WorkoutShareCard";
+import ShareSheet from "@/components/share/ShareSheet";
+import WorkoutShareCard, {
+  toShareExercises,
+  toShareMuscles,
+} from "@/components/share/WorkoutShareCard";
 import { formatCardDate } from "@/utils/formatSessionDate";
 import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
@@ -44,6 +47,7 @@ type WorkoutSummaryProps = {
   personalRecords: { name: string; records: BeatenRecord[] }[];
   previous: PreviousWorkout | null;
   week: Week;
+  goal?: number; // treinos por semana; 0 = sem meta
   syncPending?: boolean;
   onDone: () => void;
 };
@@ -138,6 +142,7 @@ export default function WorkoutSummary({
   personalRecords,
   previous,
   week,
+  goal = 0,
   syncPending = false,
   onDone,
 }: WorkoutSummaryProps) {
@@ -435,10 +440,14 @@ export default function WorkoutSummary({
           <Text className="mr-3 text-2xl">🔥</Text>
           <View className="flex-1">
             <Text className="text-sm font-bold text-white">
-              {t.execute.summary.workoutThisWeek(week.workoutsThisWeek)}
+              {goal > 0 && week.workoutsThisWeek === goal ?
+                t.execute.summary.goalMet
+              : t.execute.summary.workoutThisWeek(week.workoutsThisWeek)}
             </Text>
             <Text className="mt-0.5 text-xs text-neutral-400">
-              {week.streak <= 1 ?
+              {goal > week.workoutsThisWeek ?
+                t.execute.summary.toGoal(goal - week.workoutsThisWeek)
+              : week.streak <= 1 ?
                 t.execute.summary.startStreak
               : t.execute.summary.streak(week.streak)}
             </Text>
@@ -592,33 +601,38 @@ export default function WorkoutSummary({
         </Pressable>
       </View>
 
-      <ShareWorkoutSheet
+      <ShareSheet
         visible={shareVisible}
         onClose={() => setShareVisible(false)}
-        card={{
-          workoutName,
-          dateLabel: formatCardDate(finishedAt),
-          durationSeconds,
-          totalSets,
-          totalVolume,
-          unitSystem,
-          muscles: toShareMuscles(
-            exercises.map((exercise) => ({
-              name: exercise.name,
-              muscleGroup: exercise.muscleGroup,
-              sets: exercise.sets.length,
-            })),
-          ),
-          exercises: toShareExercises(
-            exercises.map((exercise) => ({
-              name: exercise.name,
-              sets: exercise.sets,
-              hasRecord: personalRecords.some(
-                (item) => item.name === exercise.name,
-              ),
-            })),
-          ),
-        }}
+        renderCard={(width, background) => (
+          <WorkoutShareCard
+            workoutName={workoutName}
+            dateLabel={formatCardDate(finishedAt)}
+            streak={week.streak}
+            durationSeconds={durationSeconds}
+            totalSets={totalSets}
+            totalVolume={totalVolume}
+            unitSystem={unitSystem}
+            muscles={toShareMuscles(
+              exercises.map((exercise) => ({
+                name: exercise.name,
+                muscleGroup: exercise.muscleGroup,
+                sets: exercise.sets.length,
+              })),
+            )}
+            exercises={toShareExercises(
+              exercises.map((exercise) => ({
+                name: exercise.name,
+                sets: exercise.sets,
+                hasRecord: personalRecords.some(
+                  (item) => item.name === exercise.name,
+                ),
+              })),
+            )}
+            width={width}
+            background={background}
+          />
+        )}
       />
     </View>
   );

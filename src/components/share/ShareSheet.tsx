@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
-import WorkoutShareCard, { WorkoutShareCardProps } from "./WorkoutShareCard";
 import {
   DEFAULT_SHARE_BACKGROUND,
   SHARE_THEMES,
@@ -21,13 +20,14 @@ import { useI18n } from "@/i18n";
 type Props = {
   visible: boolean;
   onClose: () => void;
-  card: Omit<WorkoutShareCardProps, "width" | "background">;
+  // Desenha o cartão (treino, cardio...) no tamanho e fundo escolhidos aqui
+  renderCard: (width: number, background: ShareBackgroundValue) => ReactNode;
 };
 
 // Espaço reservado para os botões abaixo do preview
 const CONTROLS_HEIGHT = 230;
 
-export default function ShareWorkoutSheet({ visible, onClose, card }: Props) {
+export default function ShareSheet({ visible, onClose, renderCard }: Props) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -95,7 +95,7 @@ export default function ShareWorkoutSheet({ visible, onClose, card }: Props) {
         style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
       >
         <View ref={cardRef} collapsable={false}>
-          <WorkoutShareCard {...card} width={cardWidth} background={background} />
+          {renderCard(cardWidth, background)}
         </View>
 
         <View className="mt-4 flex-row items-center gap-3">

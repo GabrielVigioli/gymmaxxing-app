@@ -125,6 +125,7 @@ export type Database = {
           unit_system: string
           updated_at: string
           user_id: string
+          weekly_goal: number
           weight_kg: number | null
         }
         Insert: {
@@ -135,6 +136,7 @@ export type Database = {
           unit_system?: string
           updated_at?: string
           user_id?: string
+          weekly_goal?: number
           weight_kg?: number | null
         }
         Update: {
@@ -145,6 +147,7 @@ export type Database = {
           unit_system?: string
           updated_at?: string
           user_id?: string
+          weekly_goal?: number
           weight_kg?: number | null
         }
         Relationships: []

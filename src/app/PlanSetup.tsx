@@ -13,6 +13,8 @@ import { createWorkout } from "@/lib/workouts";
 import ChoiceCard from "@/components/ChoiceCard";
 import {
   DAYS_RANGE,
+  PROGRAMS,
+  ProgramId,
   PlanEquipment,
   PlanExperience,
   PlanGoal,
@@ -29,6 +31,7 @@ import {
 } from "@/lib/weeklyGoal";
 type Step =
   | "choice"
+  | "program"
   | "goal"
   | "experience"
   | "days"
@@ -49,15 +52,13 @@ export default function PlanSetupScreen() {
   const { t } = useI18n();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const fromOnboarding = from === "onboarding";
-  const steps: Step[] = [
-    ...(fromOnboarding ? (["choice"] as Step[]) : []),
-    "goal",
-    "experience",
-    "days",
-    "minutes",
-    "equipment",
-    "preview",
-  ];
+  // Programa pronto pula o questionário: escolhe e vai direto para a prévia
+  const [program, setProgram] = useState<ProgramId | null>(null);
+  const [usingPrograms, setUsingPrograms] = useState(false);
+  const steps: Step[] =
+    usingPrograms ?
+      ["choice", "program", "preview"]
+    : ["choice", "goal", "experience", "days", "minutes", "equipment", "preview"];
 
   const [stepIndex, setStepIndex] = useState(0);
   const [goal, setGoal] = useState<PlanGoal | null>(null);
@@ -121,6 +122,21 @@ export default function PlanSetupScreen() {
 
   const buildOwn = () => router.replace("/(tabs)/Workout");
 
+  const chooseMode = (programs: boolean) => {
+    setUsingPrograms(programs);
+    setStepIndex(1);
+  };
+
+  const pickProgram = (id: ProgramId) => {
+    const answers = PROGRAMS.find((item) => item.id === id)!.answers;
+    setProgram(id);
+    setGoal(answers.goal);
+    setExperience(answers.experience);
+    setDaysPerWeek(answers.daysPerWeek);
+    setMinutesPerSession(answers.minutesPerSession);
+    setEquipment(answers.equipment);
+  };
+
   const savePlan = async () => {
     if (saving) return;
 
@@ -170,6 +186,7 @@ export default function PlanSetupScreen() {
   };
 
   const canGoNext =
+    (step === "program" && program !== null) ||
     (step === "goal" && goal !== null) ||
     (step === "experience" && experience !== null) ||
     step === "days" ||
@@ -239,21 +256,46 @@ export default function PlanSetupScreen() {
         {step === "choice" && (
           <>
             <ChoiceCard
+              icon="📋"
+              title={t.plan.choice.program}
+              subtitle={t.plan.choice.programHint}
+              selected={false}
+              onPress={() => chooseMode(true)}
+            />
+            <ChoiceCard
               icon="✨"
               title={t.plan.choice.plan}
               subtitle={t.plan.choice.planHint}
               selected={false}
-              onPress={() => setStepIndex((prev) => prev + 1)}
+              onPress={() => chooseMode(false)}
             />
-            <ChoiceCard
-              icon="🛠️"
-              title={t.plan.choice.own}
-              subtitle={t.plan.choice.ownHint}
-              selected={false}
-              onPress={buildOwn}
-            />
+            {fromOnboarding && (
+              <ChoiceCard
+                icon="🛠️"
+                title={t.plan.choice.own}
+                subtitle={t.plan.choice.ownHint}
+                selected={false}
+                onPress={buildOwn}
+              />
+            )}
           </>
         )}
+
+        {step === "program" &&
+          PROGRAMS.map((item) => (
+            <ChoiceCard
+              key={item.id}
+              icon={item.icon}
+              title={t.plan.programs[item.id].name}
+              subtitle={`${t.plan.programs[item.id].description}
+${t.plan.programMeta(
+                item.answers.daysPerWeek,
+                item.answers.minutesPerSession,
+              )}`}
+              selected={program === item.id}
+              onPress={() => pickProgram(item.id)}
+            />
+          ))}
 
         {step === "goal" && (
           <>
@@ -427,6 +469,26 @@ export default function PlanSetupScreen() {
               </View>
             </View>
           ))}
+        {step === "preview" && usingPrograms && (
+          <View className="mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-base font-semibold text-white">
+                  {t.plan.goalReminder.title}
+                </Text>
+                <Text className="mt-0.5 text-xs text-neutral-400">
+                  {t.plan.goalReminder.hint(daysPerWeek)}
+                </Text>
+              </View>
+              <Switch
+                value={remind}
+                onValueChange={setRemind}
+                trackColor={{ false: "#404040", true: "#16a34a" }}
+                thumbColor="#fff"
+              />
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {step !== "choice" && (

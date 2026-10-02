@@ -18,7 +18,6 @@ import { fetchWorkouts } from "@/lib/workouts";
 import { flushPendingSaves } from "@/lib/pendingSaves";
 import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { Workout } from "@/types/workout";
-import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
 import {
   ActiveWorkout,
@@ -57,11 +56,10 @@ export default function HomeScreen() {
   const [isReady, setIsReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [today, setToday] = useState<TodayWorkout | null>(null);
-  const [week, setWeek] = useState<Week>({
-    workoutsThisWeek: 0,
-    totalVolume: 0,
-    streak: 0,
-  });
+  // Calculada na renderização: a meta pode chegar depois dos treinos
+  const [weekSessions, setWeekSessions] = useState<
+    { startedAt: string; volume: number }[]
+  >([]);
   const [recent, setRecent] = useState<RecentWorkout | null>(null);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(
     null,
@@ -69,6 +67,7 @@ export default function HomeScreen() {
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
   const goal = useWeeklyGoal();
+  const week = computeWeekStats(weekSessions, goal.perWeek);
 
   const getData = async () => {
     const user = await getCurrentUser();
@@ -123,7 +122,7 @@ export default function HomeScreen() {
       };
     });
 
-    setWeek(computeWeekStats(sessions));
+    setWeekSessions(sessions);
 
     const last = sessions[0];
     setRecent(

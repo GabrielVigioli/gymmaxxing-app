@@ -48,7 +48,7 @@ import type { ExerciseAdd } from "@/types/exerciseAdd";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
 import { enqueuePendingSave } from "@/lib/pendingSaves";
-import { refreshReminders } from "@/lib/weeklyGoal";
+import { refreshReminders, useWeeklyGoal } from "@/lib/weeklyGoal";
 import { createUuid, isUuid } from "@/utils/uuid";
 import {
   cancelRestEnd,
@@ -187,6 +187,7 @@ export default function ExecuteWorkoutScreen() {
   } | null>(null);
 
   const [loadIssue, setLoadIssue] = useState<"error" | "empty" | null>(null);
+  const goal = useWeeklyGoal();
   const mounted = useRef(true);
 
   const getWorkout = async (skipActiveCheck = false) => {
@@ -805,7 +806,8 @@ export default function ExecuteWorkoutScreen() {
         week={computeWeekStats([
           ...workoutContext.pastSessions,
           { startedAt: session.startedAt, volume: totalVolume },
-        ])}
+        ], goal.perWeek)}
+        goal={goal.perWeek}
         syncPending={syncPending}
         onDone={() => router.back()}
       />

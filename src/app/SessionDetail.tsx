@@ -6,8 +6,11 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useEffect, useState } from "react";
-import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
-import { toShareExercises, toShareMuscles } from "@/components/share/WorkoutShareCard";
+import ShareSheet from "@/components/share/ShareSheet";
+import WorkoutShareCard, {
+  toShareExercises,
+  toShareMuscles,
+} from "@/components/share/WorkoutShareCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
@@ -350,31 +353,35 @@ export default function SessionDetailScreen() {
         </Pressable>
       </ScrollView>
 
-      <ShareWorkoutSheet
+      <ShareSheet
         visible={shareVisible}
         onClose={() => setShareVisible(false)}
-        card={{
-          workoutName: detail.workoutName,
-          dateLabel: formatCardDate(detail.startedAt),
-          durationSeconds: detail.durationSeconds,
-          totalSets: allSets.length,
-          totalVolume,
-          unitSystem,
-          muscles: toShareMuscles(
-            detail.exercises.map((exercise) => ({
-              name: exercise.name,
-              muscleGroup: exercise.muscleGroup,
-              sets: exercise.sets.length,
-            })),
-          ),
-          exercises: toShareExercises(
-            detail.exercises.map((exercise) => ({
-              name: exercise.name,
-              sets: exercise.sets,
-              hasRecord: exercise.records.length > 0,
-            })),
-          ),
-        }}
+        renderCard={(width, background) => (
+          <WorkoutShareCard
+            workoutName={detail.workoutName}
+            dateLabel={formatCardDate(detail.startedAt)}
+            durationSeconds={detail.durationSeconds}
+            totalSets={allSets.length}
+            totalVolume={totalVolume}
+            unitSystem={unitSystem}
+            muscles={toShareMuscles(
+              detail.exercises.map((exercise) => ({
+                name: exercise.name,
+                muscleGroup: exercise.muscleGroup,
+                sets: exercise.sets.length,
+              })),
+            )}
+            exercises={toShareExercises(
+              detail.exercises.map((exercise) => ({
+                name: exercise.name,
+                sets: exercise.sets,
+                hasRecord: exercise.records.length > 0,
+              })),
+            )}
+            width={width}
+            background={background}
+          />
+        )}
       />
 
       <ConfirmDialog
