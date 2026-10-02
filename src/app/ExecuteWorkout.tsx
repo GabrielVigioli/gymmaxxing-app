@@ -33,6 +33,7 @@ import { getExerciseGuide } from "@/data/exerciseGuides";
 import { Workout } from "@/types/workout";
 import { formatTime } from "@/utils/formatTime";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
+import WorkoutLoadIssue from "@/components/execute/WorkoutLoadIssue";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
 import {
@@ -153,42 +154,46 @@ export default function ExecuteWorkoutScreen() {
     until: number;
   } | null>(null);
 
+  const [loadIssue, setLoadIssue] = useState<"error" | "empty" | null>(null);
+  const mounted = useRef(true);
+
   const getWorkout = async (skipActiveCheck = false) => {
-    if (resume !== "1" && !skipActiveCheck) {
-      const active = await loadActiveWorkout();
-      if (active) {
-        setPendingActive(active);
-        return;
-      }
+    const saved = skipActiveCheck ? null : await loadActiveWorkout();
+    if (!mounted.current) return;
+
+    if (resume === "1" && saved && saved.session.workoutId === workoutId) {
+      const loadedHistory = await loadExerciseHistory(
+        saved.session.exercises.map((exercise) => exercise.name),
+      );
+      if (!mounted.current) return;
+
+      setHistory(loadedHistory);
+      setName(saved.workoutName);
+      setCurrentExerciseIndex(saved.currentExerciseIndex);
+      setWeight(saved.weight);
+      setReps(saved.reps);
+      setRpe(saved.rpe);
+      setRestEndsAt(saved.restEndsAt);
+      setRestTotal(saved.restTotal);
+      setSession(saved.session);
+      return;
     }
 
-    if (resume === "1") {
-      const saved = await loadActiveWorkout();
-
-      if (saved && saved.session.workoutId === workoutId) {
-        const loadedHistory = await loadExerciseHistory(
-          saved.session.exercises.map((exercise) => exercise.name),
-        );
-
-        setHistory(loadedHistory);
-        setName(saved.workoutName);
-        setCurrentExerciseIndex(saved.currentExerciseIndex);
-        setWeight(saved.weight);
-        setReps(saved.reps);
-        setRpe(saved.rpe);
-        setRestEndsAt(saved.restEndsAt);
-        setRestTotal(saved.restTotal);
-        setSession(saved.session);
-        return;
-      }
+    // Rascunho de outro treino (ou resume sem rascunho válido): nunca
+    // sobrescrever sem perguntar
+    if (saved) {
+      setPendingActive(saved);
+      return;
     }
 
     const { data: workoutData, error: workoutError } = await supabase
       .from("workouts")
       .select("*")
       .eq("id", workoutId);
+    if (!mounted.current) return;
     if (workoutError) {
       console.log("Erro iniciando Workout:", workoutError);
+      setLoadIssue("error");
       return;
     }
     setName(
@@ -201,8 +206,14 @@ export default function ExecuteWorkoutScreen() {
       .eq("workout_id", workoutId)
       .order("position");
 
+    if (!mounted.current) return;
     if (exerciseError) {
       console.log("Erro colentando exercicios", exerciseError);
+      setLoadIssue("error");
+      return;
+    }
+    if (exerciseData.length === 0) {
+      setLoadIssue("empty");
       return;
     }
 
@@ -223,13 +234,12 @@ export default function ExecuteWorkoutScreen() {
     const loadedHistory = await loadExerciseHistory(
       exercises.map((exercise) => exercise.name),
     );
+    if (!mounted.current) return;
     setHistory(loadedHistory);
 
-    if (exercises[0]) {
-      const start = getStartingValues(exercises[0], loadedHistory, unitSystem);
-      setWeight(start.weight);
-      setReps(start.reps);
-    }
+    const start = getStartingValues(exercises[0], loadedHistory, unitSystem);
+    setWeight(start.weight);
+    setReps(start.reps);
 
     setSession({
       id: createUuid(),
@@ -240,7 +250,11 @@ export default function ExecuteWorkoutScreen() {
   };
 
   useEffect(() => {
+    mounted.current = true;
     getWorkout();
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -320,17 +334,37 @@ export default function ExecuteWorkoutScreen() {
           <Text className="text-base font-bold text-white">✕</Text>
         </Pressable>
 
-        <View className="flex-1 items-center justify-center pb-24">
-          <View className="mb-5 h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
-            <ActivityIndicator size="small" color="#22c55e" />
+        {loadIssue === "error" ?
+          <WorkoutLoadIssue
+            title={t.execute.loadFailed}
+            message={t.common.connectionError}
+            primaryLabel={t.common.tryAgain}
+            onPrimary={() => {
+              setLoadIssue(null);
+              getWorkout();
+            }}
+            secondaryLabel={t.common.back}
+            onSecondary={() => router.back()}
+          />
+        : loadIssue === "empty" ?
+          <WorkoutLoadIssue
+            title={t.execute.noExercises}
+            message={t.execute.noExercisesHint}
+            secondaryLabel={t.common.back}
+            onSecondary={() => router.back()}
+          />
+        : <View className="flex-1 items-center justify-center pb-24">
+            <View className="mb-5 h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
+              <ActivityIndicator size="small" color="#22c55e" />
+            </View>
+            <Text className="text-xl font-bold text-white">
+              {t.execute.loading}
+            </Text>
+            <Text className="mt-2 text-sm text-neutral-500">
+              {t.execute.loadingHint}
+            </Text>
           </View>
-          <Text className="text-xl font-bold text-white">
-            {t.execute.loading}
-          </Text>
-          <Text className="mt-2 text-sm text-neutral-500">
-            {t.execute.loadingHint}
-          </Text>
-        </View>
+        }
 
         <ConfirmDialog
           visible={pendingActive !== null}
@@ -418,6 +452,7 @@ export default function ExecuteWorkoutScreen() {
     setReps(last.reps);
     setRpe(last.rpe);
     setRestEndsAt(null);
+    setRecordFlash(null);
   };
 
   const addSet = () => {

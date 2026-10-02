@@ -3,6 +3,9 @@ const en = {
   notFound: "Workout not found",
   loading: "Getting your workout ready",
   loadingHint: "Loading your exercises and targets",
+  loadFailed: "Couldn't load the workout",
+  noExercises: "This workout has no exercises",
+  noExercisesHint: "Add exercises to the workout before starting it.",
   pending: {
     title: "Workout in progress",
     message: (name: string | undefined) =>
@@ -142,6 +145,9 @@ const pt: typeof en = {
   notFound: "Treino não encontrado",
   loading: "Preparando seu treino",
   loadingHint: "Carregando seus exercícios e metas",
+  loadFailed: "Não foi possível carregar o treino",
+  noExercises: "Este treino não tem exercícios",
+  noExercisesHint: "Adicione exercícios ao treino para poder iniciá-lo.",
   pending: {
     title: "Treino em andamento",
     message: (name: string | undefined) =>

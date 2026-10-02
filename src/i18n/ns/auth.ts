@@ -20,6 +20,8 @@ const en = {
       "Wrong email or password. If you signed up with Google, use Continue with Google.",
     notConfirmed: "Confirm your email before logging in.",
     resendConfirmation: "Resend confirmation email",
+    maybeConfirmed:
+      "Your email may already be confirmed. Log in with your password.",
     noAccount: "Don't have an account?",
     createAccount: "Create account",
   },
@@ -84,6 +86,8 @@ const pt: typeof en = {
       "Email ou senha incorretos. Se você se cadastrou com o Google, use Continuar com Google.",
     notConfirmed: "Confirme seu email antes de entrar.",
     resendConfirmation: "Reenviar email de confirmação",
+    maybeConfirmed:
+      "Seu e-mail pode já estar confirmado. Entre com sua senha.",
     noAccount: "Não tem uma conta?",
     createAccount: "Criar conta",
   },

@@ -15,6 +15,9 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // PKCE: o code do link só vale com o verifier guardado neste aparelho,
+      // então um link plantado por outro app não cria sessão
+      flowType: "pkce",
     },
   }
 );

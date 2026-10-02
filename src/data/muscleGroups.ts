@@ -1,4 +1,4 @@
-import { Slug } from "react-native-body-highlighter";
+import type { Slug } from "react-native-body-highlighter";
 
 export type MuscleGroup =
   | "Chest"

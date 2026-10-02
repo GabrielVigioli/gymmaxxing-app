@@ -10,8 +10,8 @@ WebBrowser.maybeCompleteAuthSession();
 // Expo Go. Os dois precisam estar em Redirect URLs no Supabase
 export const authRedirectUrl = Linking.createURL("auth-callback");
 
-// Junta os parâmetros da query e do fragmento (#), onde o Supabase manda
-// os tokens. Feito à mão porque o URLSearchParams do React Native é incompleto
+// Junta os parâmetros da query e do fragmento (#), onde podem vir os erros.
+// Feito à mão porque o URLSearchParams do React Native é incompleto
 const readUrlParams = (url: string) => {
   const params: Record<string, string> = {};
   const [beforeHash, hash = ""] = url.split("#");
@@ -47,15 +47,8 @@ export async function createSessionFromUrl(url: string): Promise<boolean> {
     return true;
   }
 
-  if (params.access_token && params.refresh_token) {
-    const { error } = await supabase.auth.setSession({
-      access_token: params.access_token,
-      refresh_token: params.refresh_token,
-    });
-    if (error) throw error;
-    return true;
-  }
-
+  // Tokens crus no link são ignorados de propósito (login CSRF): só o code
+  // PKCE, validado pelo verifier local, cria sessão
   return false;
 }
 
@@ -99,6 +92,10 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
   try {
     return (await createSessionFromUrl(result.url)) ? "success" : "failed";
   } catch (sessionError) {
+    // Com PKCE o code só troca uma vez: se o auth-callback trocou primeiro,
+    // a sessão já existe e o login deu certo
+    const { data: current } = await supabase.auth.getSession();
+    if (current.session) return "success";
     console.log("Erro no login com Google:", sessionError);
     return "failed";
   }

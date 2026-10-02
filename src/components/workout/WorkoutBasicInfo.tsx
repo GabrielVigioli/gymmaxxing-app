@@ -74,8 +74,11 @@ export default function WorkoutBasicInfo({
           {t.workout.builder.leaveEmpty(suggestedName)}
         </Text>
 
-        <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
+        <Text className="mb-1 text-sm font-bold uppercase tracking-wider text-neutral-400">
           {t.workout.builder.muscleGroups}
+        </Text>
+        <Text className="mb-3 text-xs text-neutral-500">
+          {t.workout.builder.focusHint}
         </Text>
 
         <View className="flex-row flex-wrap gap-2">

@@ -1,4 +1,4 @@
-import { ExerciseAdd } from "@/types/exerciseAdd";
+import type { ExerciseAdd } from "@/types/exerciseAdd";
 
 // Quanto o exercício trabalha um músculo secundário (o principal vale 1)
 const HIGH = 0.5;
