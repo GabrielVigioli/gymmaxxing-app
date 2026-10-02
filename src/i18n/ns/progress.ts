@@ -52,6 +52,35 @@ const en = {
     saveFailed: "Couldn't save. Check your connection and try again.",
     today: "Today",
   },
+  bodyMeasurements: {
+    title: "Body measurements",
+    hint: "Track how your body changes beyond the scale",
+    add: "Add measurements",
+    empty:
+      "Measure your waist, chest, hips, neck, arm, thigh or calf with a tape. Same time of day, relaxed, tape snug but not tight. Tap Add measurements to start.",
+    loadFailed: "Couldn't load your measurements",
+    keys: {
+      waist: "Waist",
+      chest: "Chest",
+      hips: "Hips",
+      neck: "Neck",
+      arm: "Arm",
+      thigh: "Thigh",
+      calf: "Calf",
+    },
+    noneFor: (name: string) => `No ${name.toLowerCase()} entries yet.`,
+    measurements: "measurements",
+    againForTrend: "Measure again on another day to see your trend.",
+    logTitle: "Add measurements",
+    tip: "Fill only what you measured. Other fields stay as they were.",
+    date: "Date",
+    dateInvalid: "Use a past or today's date as YYYY-MM-DD.",
+    rangeInvalid: (range: string) => `Use values between ${range}.`,
+    deleteTitle: "Delete measurements?",
+    deleteMessage: (date: string) =>
+      `This removes every measurement logged on ${date}. This can't be undone.`,
+    deleteFailedTitle: "Couldn't delete measurements",
+  },
   muscleSets: {
     title: "Sets per muscle",
     hint: (min: number, max: number) =>
@@ -156,6 +185,35 @@ const pt: typeof en = {
     saveFailed:
       "Não foi possível salvar. Confira sua conexão e tente de novo.",
     today: "Hoje",
+  },
+  bodyMeasurements: {
+    title: "Medidas corporais",
+    hint: "Acompanhe como seu corpo muda além da balança",
+    add: "Adicionar medidas",
+    empty:
+      "Meça cintura, peito, quadril, pescoço, braço, coxa ou panturrilha com uma fita. Sempre no mesmo horário, relaxado, com a fita justa mas sem apertar. Toque em Adicionar medidas para começar.",
+    loadFailed: "Não foi possível carregar suas medidas",
+    keys: {
+      waist: "Cintura",
+      chest: "Peito",
+      hips: "Quadril",
+      neck: "Pescoço",
+      arm: "Braço",
+      thigh: "Coxa",
+      calf: "Panturrilha",
+    },
+    noneFor: (name: string) => `Nenhum registro de ${name.toLowerCase()} ainda.`,
+    measurements: "medições",
+    againForTrend: "Meça de novo em outro dia para ver sua evolução.",
+    logTitle: "Adicionar medidas",
+    tip: "Preencha só o que você mediu. Os outros campos ficam como estavam.",
+    date: "Data",
+    dateInvalid: "Use hoje ou uma data passada no formato AAAA-MM-DD.",
+    rangeInvalid: (range: string) => `Use valores entre ${range}.`,
+    deleteTitle: "Apagar medidas?",
+    deleteMessage: (date: string) =>
+      `Isso remove todas as medidas registradas em ${date}. Isso não pode ser desfeito.`,
+    deleteFailedTitle: "Não foi possível apagar as medidas",
   },
   muscleSets: {
     title: "Séries por músculo",

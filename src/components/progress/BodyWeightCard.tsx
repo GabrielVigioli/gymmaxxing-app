@@ -36,9 +36,9 @@ type BodyWeightCardProps = {
 const RECENT_SHOWN = 5;
 
 // Meio-dia local, para a data não voltar um dia por causa do fuso
-const toIso = (date: string) => `${date}T12:00:00`;
+export const toIso =(date: string) => `${date}T12:00:00`;
 
-const formatDay = (iso: string) => {
+export const formatDay =(iso: string) => {
   const date = new Date(iso);
   const { dates, progress } = tr();
   if (iso.startsWith(todayKey())) return progress.bodyWeight.today;
@@ -49,7 +49,7 @@ const formatDay = (iso: string) => {
   );
 };
 
-const cleanDecimal = (text: string) => {
+export const cleanDecimal =(text: string) => {
   const normalized = text.replace(",", ".").replace(/[^0-9.]/g, "");
   const [whole, ...rest] = normalized.split(".");
   return rest.length > 0 ? `${whole}.${rest.join("")}` : whole;

@@ -483,6 +483,22 @@ export default function ProfileScreen() {
           <Text className="text-2xl text-neutral-500">›</Text>
         </Pressable>
 
+        <Pressable
+          onPress={() => router.navigate("/Progress")}
+          className="mt-4 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5 active:opacity-80"
+        >
+          <Text className="mr-4 text-3xl">📏</Text>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-white">
+              {t.profile.measurements.title}
+            </Text>
+            <Text className="mt-0.5 text-sm text-neutral-400">
+              {t.profile.measurements.subtitle}
+            </Text>
+          </View>
+          <Text className="text-2xl text-neutral-500">›</Text>
+        </Pressable>
+
         <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="flex-row items-center">
             <Ionicons name="language" size={20} color="#a3a3a3" />

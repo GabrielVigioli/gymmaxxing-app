@@ -20,6 +20,8 @@ type ExerciseProgressChartProps = {
   formatDate?: (iso: string) => string;
   countLabel?: string;
   singlePointHint?: string;
+  // Medidas: a direção boa depende do objetivo, então sem verde
+  neutralChange?: boolean;
 };
 
 const CHART_HEIGHT = 180;
@@ -49,6 +51,7 @@ export default function ExerciseProgressChart({
   formatDate = formatSessionDate,
   countLabel,
   singlePointHint,
+  neutralChange = false,
 }: ExerciseProgressChartProps) {
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
@@ -128,7 +131,7 @@ export default function ExerciseProgressChart({
           <View className="items-end">
             <Text
               className={
-                change >= 0 ?
+                change >= 0 && !neutralChange ?
                   "text-base font-semibold text-green-500"
                 : "text-base font-semibold text-neutral-400"
               }

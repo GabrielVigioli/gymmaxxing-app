@@ -24,6 +24,7 @@ import {
 import { ExerciseSets } from "@/utils/muscleWork";
 import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
+import BodyMeasurementsCard from "@/components/progress/BodyMeasurementsCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 import { countRecordsBySession } from "@/utils/personalRecords";
 import { exerciseLabel, useI18n } from "@/i18n";
@@ -154,15 +155,18 @@ export default function ProgressScreen() {
   const weeklyMuscleSets = computeWeeklyMuscleSets(history);
 
   const bodyWeightCard = (
-    <BodyWeightCard
-      entries={bodyWeights}
-      unitSystem={unitSystem}
-      onChanged={() => {
-        loadBodyWeights();
-        // Perfil e níveis de força usam o peso mais recente
-        refreshPreferences();
-      }}
-    />
+    <View className="gap-8">
+      <BodyWeightCard
+        entries={bodyWeights}
+        unitSystem={unitSystem}
+        onChanged={() => {
+          loadBodyWeights();
+          // Perfil e níveis de força usam o peso mais recente
+          refreshPreferences();
+        }}
+      />
+      <BodyMeasurementsCard />
+    </View>
   );
 
   const weeklyVolume = computeWeeklyVolume(

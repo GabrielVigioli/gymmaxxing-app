@@ -38,6 +38,10 @@ const en = {
     title: "PRs",
     subtitle: "Your best lifts and every record you broke",
   },
+  measurements: {
+    title: "Body measurements",
+    subtitle: "Log waist, chest, arm and more in the Progress tab",
+  },
   language: {
     title: "Language",
     subtitle: "Choose the app language",
@@ -101,6 +105,10 @@ const pt: typeof en = {
   prs: {
     title: "PRs",
     subtitle: "Suas melhores cargas e cada recorde que você bateu",
+  },
+  measurements: {
+    title: "Medidas corporais",
+    subtitle: "Registre cintura, peito, braço e mais na aba Progresso",
   },
   language: {
     title: "Idioma",
