@@ -11,7 +11,7 @@ import { toShareExercises } from "@/components/share/WorkoutShareCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
-import { formatSessionDate } from "@/utils/formatSessionDate";
+import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
 import { formatVolume, formatWeight } from "@/utils/units";
@@ -327,7 +327,7 @@ export default function SessionDetailScreen() {
         onClose={() => setShareVisible(false)}
         card={{
           workoutName: detail.workoutName,
-          dateLabel: formatSessionDate(detail.startedAt),
+          dateLabel: formatCardDate(detail.startedAt),
           durationSeconds: detail.durationSeconds,
           totalSets: allSets.length,
           totalVolume,

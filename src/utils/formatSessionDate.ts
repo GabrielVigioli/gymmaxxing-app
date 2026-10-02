@@ -20,3 +20,14 @@ export const formatSessionDate = (iso: string) => {
     dates.monthsShort[date.getMonth()],
   );
 };
+
+// Data absoluta ("Fri, 2 Oct"), sem "hoje/ontem" nem hora: o card é compartilhado depois
+export const formatCardDate = (iso: string) => {
+  const { dates } = tr();
+  const date = new Date(iso);
+  return dates.dayMonth(
+    dates.weekdaysShort[date.getDay()],
+    date.getDate(),
+    dates.monthsShort[date.getMonth()],
+  );
+};

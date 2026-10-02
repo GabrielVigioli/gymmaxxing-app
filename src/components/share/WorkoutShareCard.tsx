@@ -2,6 +2,11 @@ import { View, Text } from "react-native";
 import { UnitSystem, formatVolume, formatWeight } from "@/utils/units";
 import { formatTime } from "@/utils/formatTime";
 import { exerciseLabel, useI18n } from "@/i18n";
+import ShareBackground, {
+  DEFAULT_SHARE_BACKGROUND,
+  ShareBackgroundValue,
+  accentOf,
+} from "./ShareBackground";
 
 export type ShareExercise = {
   name: string;
@@ -18,11 +23,11 @@ export type WorkoutShareCardProps = {
   exercises: ShareExercise[];
   unitSystem: UnitSystem;
   width: number; // altura = width * 16/9
+  background?: ShareBackgroundValue;
 };
 
 const BASE_WIDTH = 360;
 const MAX_EXERCISES = 5;
-const GREEN = "#22c55e";
 const AMBER = "#fbbf24";
 
 // Maior carga; empate decide por reps. Exercícios pulados ficam de fora
@@ -58,8 +63,10 @@ export default function WorkoutShareCard({
   exercises,
   unitSystem,
   width,
+  background = DEFAULT_SHARE_BACKGROUND,
 }: WorkoutShareCardProps) {
   const { t } = useI18n();
+  const accent = accentOf(background);
   // Todas as medidas escalam com a largura: o preview e a captura usam o mesmo layout
   const s = width / BASE_WIDTH;
   const shown = exercises.slice(0, MAX_EXERCISES);
@@ -83,7 +90,8 @@ export default function WorkoutShareCard({
         overflow: "hidden",
       }}
     >
-      <Text style={{ color: "#a3a3a3", fontSize: 13 * s }}>{dateLabel}</Text>
+      <ShareBackground background={background} />
+      <Text style={{ color: "#d4d4d4", fontSize: 13 * s }}>{dateLabel}</Text>
       <Text
         numberOfLines={2}
         style={{
@@ -104,7 +112,7 @@ export default function WorkoutShareCard({
           adjustsFontSizeToFit
           numberOfLines={1}
           style={{
-            color: GREEN,
+            color: accent,
             fontSize: 76 * s,
             lineHeight: 82 * s,
             fontWeight: "800",
@@ -240,10 +248,7 @@ export default function WorkoutShareCard({
           letterSpacing: 1 * s,
         }}
       >
-        GYMMA<Text style={{ color: GREEN }}>XX</Text>ING
-      </Text>
-      <Text style={{ color: "#737373", fontSize: 12 * s, marginTop: 2 * s }}>
-        {t.progress.session.shareTagline}
+        GYMMAXXING
       </Text>
     </View>
   );

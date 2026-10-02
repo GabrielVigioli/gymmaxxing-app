@@ -30,7 +30,7 @@ import {
 } from "@/utils/muscleWork";
 import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
 import { toShareExercises } from "@/components/share/WorkoutShareCard";
-import { formatSessionDate } from "@/utils/formatSessionDate";
+import { formatCardDate } from "@/utils/formatSessionDate";
 import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
@@ -505,7 +505,7 @@ export default function WorkoutSummary({
         onClose={() => setShareVisible(false)}
         card={{
           workoutName,
-          dateLabel: formatSessionDate(finishedAt),
+          dateLabel: formatCardDate(finishedAt),
           durationSeconds,
           totalSets,
           totalVolume,
