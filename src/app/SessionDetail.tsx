@@ -6,6 +6,8 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useEffect, useState } from "react";
+import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
+import { toShareExercises } from "@/components/share/WorkoutShareCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
@@ -69,6 +71,7 @@ export default function SessionDetailScreen() {
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [shareVisible, setShareVisible] = useState(false);
 
   const deleteSession = async () => {
     if (deleting) return;
@@ -301,14 +304,43 @@ export default function SessionDetailScreen() {
         ))}
 
         <Pressable
+          onPress={() => setShareVisible(true)}
+          className="mt-4 rounded-2xl bg-green-500 py-4 active:opacity-80"
+        >
+          <Text className="text-center text-base font-bold text-white">
+            {t.progress.session.share}
+          </Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => setDeleteDialogVisible(true)}
-          className="mt-6 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
+          className="mt-4 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
         >
           <Text className="text-center text-base font-bold text-red-500">
             {t.progress.session.delete}
           </Text>
         </Pressable>
       </ScrollView>
+
+      <ShareWorkoutSheet
+        visible={shareVisible}
+        onClose={() => setShareVisible(false)}
+        card={{
+          workoutName: detail.workoutName,
+          dateLabel: formatSessionDate(detail.startedAt),
+          durationSeconds: detail.durationSeconds,
+          totalSets: allSets.length,
+          totalVolume,
+          unitSystem,
+          exercises: toShareExercises(
+            detail.exercises.map((exercise) => ({
+              name: exercise.name,
+              sets: exercise.sets,
+              hasRecord: exercise.records.length > 0,
+            })),
+          ),
+        }}
+      />
 
       <ConfirmDialog
         visible={deleteDialogVisible}

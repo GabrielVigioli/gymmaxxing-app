@@ -28,6 +28,9 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
+import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
+import { toShareExercises } from "@/components/share/WorkoutShareCard";
+import { formatSessionDate } from "@/utils/formatSessionDate";
 import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
@@ -141,6 +144,9 @@ export default function WorkoutSummary({
 }: WorkoutSummaryProps) {
   const { t } = useI18n();
   const reduceMotion = useReducedMotion();
+  const [shareVisible, setShareVisible] = useState(false);
+  // Data fixada na montagem: o resumo aparece logo após terminar o treino
+  const [finishedAt] = useState(() => new Date().toISOString());
   const { unitSystem } = usePreferences();
   const volumeInUnit =
     unitSystem === "imperial" ? kgToLbs(totalVolume) : totalVolume;
@@ -476,6 +482,15 @@ export default function WorkoutSummary({
 
       <View className="border-t border-neutral-900 px-5 pb-10 pt-4">
         <Pressable
+          onPress={() => setShareVisible(true)}
+          accessibilityRole="button"
+          className="mb-3 rounded-2xl border border-neutral-700 py-4 active:opacity-70"
+        >
+          <Text className="text-center text-base font-bold text-white">
+            {t.progress.session.share}
+          </Text>
+        </Pressable>
+        <Pressable
           onPress={onDone}
           className="rounded-2xl bg-green-500 py-4 active:opacity-80"
         >
@@ -484,6 +499,28 @@ export default function WorkoutSummary({
           </Text>
         </Pressable>
       </View>
+
+      <ShareWorkoutSheet
+        visible={shareVisible}
+        onClose={() => setShareVisible(false)}
+        card={{
+          workoutName,
+          dateLabel: formatSessionDate(finishedAt),
+          durationSeconds,
+          totalSets,
+          totalVolume,
+          unitSystem,
+          exercises: toShareExercises(
+            exercises.map((exercise) => ({
+              name: exercise.name,
+              sets: exercise.sets,
+              hasRecord: personalRecords.some(
+                (item) => item.name === exercise.name,
+              ),
+            })),
+          ),
+        }}
+      />
     </View>
   );
 }
