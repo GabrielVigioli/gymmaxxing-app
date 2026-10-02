@@ -14,6 +14,7 @@ import RecentWorkoutCard, {
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
 import { fetchWorkouts } from "@/lib/workouts";
+import { flushPendingSaves } from "@/lib/pendingSaves";
 import { Workout } from "@/types/workout";
 import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
@@ -181,6 +182,10 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       getData();
+      // Sem esperar a rede: se algum treino pendente subiu, recarrega para ele aparecer
+      flushPendingSaves().then((sent) => {
+        if (sent > 0) getData();
+      });
     }, []),
   );
 

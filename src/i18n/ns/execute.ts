@@ -101,6 +101,8 @@ const en = {
   },
   summary: {
     complete: (name: string) => `${name} complete`,
+    savedOffline:
+      "No connection. Your workout is saved on this phone and will sync on its own.",
     allDone: "Every set done. That's how progress is built.",
     showedUp: "You showed up and put in the work.",
     lifted: (unit: string) => `${unit} lifted`,
@@ -247,6 +249,8 @@ const pt: typeof en = {
   },
   summary: {
     complete: (name: string) => `${name} concluído`,
+    savedOffline:
+      "Sem conexão. Seu treino está salvo neste celular e será enviado sozinho.",
     allDone: "Todas as séries feitas. É assim que se evolui.",
     showedUp: "Você apareceu e fez o trabalho.",
     lifted: (unit: string) => `${unit} levantados`,

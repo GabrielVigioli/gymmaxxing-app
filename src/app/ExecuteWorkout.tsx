@@ -43,6 +43,7 @@ import {
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { enqueuePendingSave } from "@/lib/pendingSaves";
 import { createUuid, isUuid } from "@/utils/uuid";
 import {
   cancelRestEnd,
@@ -142,6 +143,8 @@ export default function ExecuteWorkoutScreen() {
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Treino guardado só no aparelho, esperando rede para ir ao banco
+  const [syncPending, setSyncPending] = useState(false);
   const [name, setName] = useState<string>();
   const [pendingActive, setPendingActive] = useState<ActiveWorkout | null>(
     null,
@@ -562,13 +565,20 @@ export default function ExecuteWorkoutScreen() {
       name ?? t.execute.defaultName,
     );
 
+    // Sem rede: guarda o treino pronto no aparelho e segue; ele é enviado
+    // sozinho depois (flushPendingSaves). Só falha se nem isso der certo
+    const queued =
+      !saved &&
+      (await enqueuePendingSave(finishedSession, name ?? t.execute.defaultName));
+
     setSaving(false);
 
-    if (!saved) {
+    if (!saved && !queued) {
       setSaveFailed(true);
       return;
     }
 
+    setSyncPending(!saved);
     await clearActiveWorkout();
     setRestEndsAt(null);
     setFinishDialogVisible(false);
@@ -622,6 +632,7 @@ export default function ExecuteWorkoutScreen() {
           ...workoutContext.pastSessions,
           { startedAt: session.startedAt, volume: totalVolume },
         ])}
+        syncPending={syncPending}
         onDone={() => router.back()}
       />
     );

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { DarkTheme, ThemeProvider, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -5,8 +7,18 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import { PreferencesProvider } from "@/lib/preferences";
 import { I18nProvider } from "@/i18n";
+import { flushPendingSaves } from "@/lib/pendingSaves";
 
 export default function RootLayout() {
+  // Envia treinos que ficaram pendentes sem rede: ao abrir o app e ao voltar a ele
+  useEffect(() => {
+    flushPendingSaves();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") flushPendingSaves();
+    });
+    return () => subscription.remove();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={DarkTheme}>

@@ -1,0 +1,91 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { supabase } from "@/lib/supabase";
+import { WorkoutSession } from "@/types/workoutSession";
+
+const STORAGE_KEY = "pending-workout-saves";
+
+// Treino terminado que ainda não chegou ao banco (sem sinal, por exemplo).
+// O id da sessão é um UUID fixo e o RPC ignora repetidos: reenviar é seguro
+type PendingSave = {
+  userId: string;
+  session: WorkoutSession;
+  workoutName: string;
+};
+
+async function readQueue(): Promise<PendingSave[]> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as PendingSave[]) : [];
+  } catch (error) {
+    console.log("Erro ao ler treinos pendentes:", error);
+    return [];
+  }
+}
+
+async function writeQueue(queue: PendingSave[]) {
+  try {
+    if (queue.length === 0) await AsyncStorage.removeItem(STORAGE_KEY);
+    else await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+  } catch (error) {
+    console.log("Erro ao gravar treinos pendentes:", error);
+  }
+}
+
+const currentUserId = async () =>
+  (await supabase.auth.getSession()).data.session?.user.id ?? null;
+
+// false = não conseguiu guardar no aparelho (aí o treino ainda não está seguro)
+export async function enqueuePendingSave(
+  session: WorkoutSession,
+  workoutName: string,
+): Promise<boolean> {
+  const userId = await currentUserId();
+  if (!userId) return false;
+
+  const queue = await readQueue();
+  if (queue.some((item) => item.session.id === session.id)) return true;
+
+  try {
+    await AsyncStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([...queue, { userId, session, workoutName }]),
+    );
+    return true;
+  } catch (error) {
+    console.log("Erro ao guardar treino pendente:", error);
+    return false;
+  }
+}
+
+let flushing = false;
+
+// Envia os pendentes da conta atual, do mais antigo ao mais novo. Para no
+// primeiro erro (provavelmente ainda sem rede). Devolve quantos foram enviados
+// ponytail: tenta para sempre; se um treino for recusado pelo servidor ele
+// fica na fila. Se isso acontecer, limite as tentativas por item.
+export async function flushPendingSaves(): Promise<number> {
+  if (flushing) return 0;
+  flushing = true;
+  let sent = 0;
+
+  try {
+    const userId = await currentUserId();
+    if (!userId) return 0;
+
+    for (const item of await readQueue()) {
+      if (item.userId !== userId) continue;
+      if (!(await saveWorkoutSession(item.session, item.workoutName))) break;
+
+      // Relê a fila: outro treino pode ter entrado enquanto este enviava
+      await writeQueue(
+        (await readQueue()).filter((p) => p.session.id !== item.session.id),
+      );
+      sent++;
+    }
+  } finally {
+    flushing = false;
+  }
+
+  return sent;
+}

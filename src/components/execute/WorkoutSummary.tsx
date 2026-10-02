@@ -42,6 +42,7 @@ type WorkoutSummaryProps = {
   personalRecords: { name: string; records: BeatenRecord[] }[];
   previous: PreviousWorkout | null;
   week: Week;
+  syncPending?: boolean;
   onDone: () => void;
 };
 
@@ -140,6 +141,7 @@ export default function WorkoutSummary({
   personalRecords,
   previous,
   week,
+  syncPending = false,
   onDone,
 }: WorkoutSummaryProps) {
   const { t } = useI18n();
@@ -481,6 +483,11 @@ export default function WorkoutSummary({
       </ScrollView>
 
       <View className="border-t border-neutral-900 px-5 pb-10 pt-4">
+        {syncPending && (
+          <Text className="mb-3 text-center text-sm text-amber-400">
+            {t.execute.summary.savedOffline}
+          </Text>
+        )}
         <Pressable
           onPress={() => setShareVisible(true)}
           accessibilityRole="button"
