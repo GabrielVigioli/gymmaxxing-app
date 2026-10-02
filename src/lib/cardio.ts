@@ -56,6 +56,7 @@ export async function logCardio(entry: {
   distanceM: number | null;
   date?: string;
   startedAt?: number;
+  gps?: boolean;
 }) {
   const user = await getCurrentUser();
   if (!user) return false;
@@ -65,7 +66,10 @@ export async function logCardio(entry: {
     user_id: user.id,
     performed_on: entry.date ?? todayKey(),
     started_at: entry.startedAt ? new Date(entry.startedAt).toISOString() : null,
-    source: entry.startedAt ? "timer" : "manual",
+    source:
+      entry.gps ? "gps"
+      : entry.startedAt ? "timer"
+      : "manual",
     kind: entry.kind,
     duration_seconds: Math.round(entry.durationSeconds),
     distance_m: entry.distanceM,

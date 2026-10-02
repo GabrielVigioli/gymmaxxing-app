@@ -9,6 +9,8 @@ import { PreferencesProvider } from "@/lib/preferences";
 import { I18nProvider } from "@/i18n";
 import { flushPendingSaves } from "@/lib/pendingSaves";
 import { refreshReminders } from "@/lib/weeklyGoal";
+// Registra a task de GPS do cardio no carregamento do app
+import "@/lib/gpsTracker";
 
 export default function RootLayout() {
   // Envia treinos que ficaram pendentes sem rede: ao abrir o app e ao voltar a ele

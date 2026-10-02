@@ -23,6 +23,7 @@ import { Workout } from "@/types/workout";
 import EditWorkoutModal from "@/components/workout/EditWorkoutModal";
 import YouSureModal from "@/components/workout/YouSureModal";
 import WorkoutDetailModal from "@/components/workout/WorkoutDetailModal";
+import StartCardioCard from "@/components/workout/StartCardioCard";
 import { muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
@@ -174,6 +175,8 @@ export default function WorkoutScreen() {
             {t.workout.subtitle}
           </Text>
         </View>
+
+        <StartCardioCard />
 
         {loading ?
           <View className="items-center justify-center rounded-3xl border border-neutral-800 bg-[#151515] py-12">

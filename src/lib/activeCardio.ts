@@ -9,14 +9,16 @@ const STORAGE_KEY = "active-cardio";
 export type ActiveCardio = {
   id: string; // vira o id da linha no banco (reenvio não duplica)
   kind: CardioKind;
+  gps?: boolean; // distância medida pelo GPS (trilha em gpsTracker)
   startedAt: number;
   accumulatedMs: number;
   runningSince: number | null;
 };
 
-export const startActiveCardio = (kind: CardioKind): ActiveCardio => ({
+export const startActiveCardio = (kind: CardioKind, gps: boolean): ActiveCardio => ({
   id: createUuid(),
   kind,
+  gps,
   startedAt: Date.now(),
   accumulatedMs: 0,
   runningSince: Date.now(),
