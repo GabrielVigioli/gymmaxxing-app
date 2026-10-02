@@ -8,9 +8,6 @@
     "scheme": "gymmaxxing",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0A",
-    "splash": {
-      "backgroundColor": "#0A0A0A"
-    },
     "ios": {
       "icon": "./assets/images/icon.png"
     },

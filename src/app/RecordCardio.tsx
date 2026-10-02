@@ -753,6 +753,7 @@ export default function RecordCardio() {
         <ShareSheet
           visible={shareVisible}
           onClose={() => setShareVisible(false)}
+          shareLabel={text.share}
           renderCard={(width, background) => (
             <CardioShareCard
               kindLabel={text.kinds[active.kind]}

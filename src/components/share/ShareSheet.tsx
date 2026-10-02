@@ -22,12 +22,18 @@ type Props = {
   onClose: () => void;
   // Desenha o cartão (treino, cardio...) no tamanho e fundo escolhidos aqui
   renderCard: (width: number, background: ShareBackgroundValue) => ReactNode;
+  shareLabel?: string; // texto do botão; padrão "Compartilhar treino"
 };
 
 // Espaço reservado para os botões abaixo do preview
 const CONTROLS_HEIGHT = 230;
 
-export default function ShareSheet({ visible, onClose, renderCard }: Props) {
+export default function ShareSheet({
+  visible,
+  onClose,
+  renderCard,
+  shareLabel,
+}: Props) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -159,7 +165,7 @@ export default function ShareSheet({ visible, onClose, renderCard }: Props) {
             {sharing ?
               <ActivityIndicator color="#fff" />
             : <Text className="text-base font-bold text-white">
-                {failed ? t.common.tryAgain : t.progress.session.share}
+                {failed ? t.common.tryAgain : (shareLabel ?? t.progress.session.share)}
               </Text>
             }
           </Pressable>

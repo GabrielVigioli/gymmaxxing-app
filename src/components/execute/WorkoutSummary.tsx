@@ -35,6 +35,7 @@ import WorkoutShareCard, {
   toShareExercises,
   toShareMuscles,
 } from "@/components/share/WorkoutShareCard";
+import PrShareCard, { PrShareItem } from "@/components/share/PrShareCard";
 import { formatCardDate } from "@/utils/formatSessionDate";
 import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
@@ -149,6 +150,8 @@ export default function WorkoutSummary({
   const { t } = useI18n();
   const reduceMotion = useReducedMotion();
   const [shareVisible, setShareVisible] = useState(false);
+  // PRs no cartão: um exercício ou todos do treino
+  const [prShare, setPrShare] = useState<PrShareItem[] | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleExpanded = (id: string) =>
     setExpanded((prev) => {
@@ -225,6 +228,20 @@ export default function WorkoutSummary({
     record.kind === "volume" ?
       formatVolume(value, unitSystem)
     : formatWeight(value, unitSystem);
+
+  const toPrItem = (item: {
+    name: string;
+    records: BeatenRecord[];
+  }): PrShareItem => ({
+    exerciseName: exerciseLabel(item.name),
+    records: item.records.map((record) => ({
+      label: recordLabel(record.kind),
+      current: formatRecord(record, record.current),
+      previous: formatRecord(record, record.previous),
+      gain: `+${formatRecord(record, record.current - record.previous)}`,
+      showLabel: record.kind !== "weight",
+    })),
+  });
 
   const volumeDelta = previous ? totalVolume - previous.volume : 0;
   const minutesDelta =
@@ -349,14 +366,43 @@ export default function WorkoutSummary({
         {/* Uma só vitrine de troféu: PRs ou, sem PR, a melhor série */}
         {personalRecords.length > 0 ?
           <View className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-            <Text className="mb-3 text-base font-bold text-white">
-              🏆 {t.execute.summary.newPrs(recordCount)}
-            </Text>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="flex-1 pr-3 text-base font-bold text-white">
+                🏆 {t.execute.summary.newPrs(recordCount)}
+              </Text>
+              {personalRecords.length > 1 && (
+                <Pressable
+                  onPress={() => setPrShare(personalRecords.map(toPrItem))}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  className="flex-row items-center rounded-full bg-amber-500 px-3 py-1.5 active:opacity-80"
+                >
+                  <Ionicons name="share-outline" size={14} color="#0A0A0A" />
+                  <Text className="ml-1 text-xs font-bold text-[#0A0A0A]">
+                    {t.progress.session.sharePrAll}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             {personalRecords.map((item) => (
               <View key={item.name} className="mb-3">
-                <Text className="mb-1 text-sm font-semibold text-white">
-                  {exerciseLabel(item.name)}
-                </Text>
+                <View className="mb-1 flex-row items-center justify-between">
+                  <Text className="flex-1 pr-3 text-sm font-semibold text-white">
+                    {exerciseLabel(item.name)}
+                  </Text>
+                  <Pressable
+                    onPress={() => setPrShare([toPrItem(item)])}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.progress.session.sharePr}
+                    hitSlop={8}
+                    className="flex-row items-center rounded-full bg-amber-500/20 px-3 py-1 active:opacity-70"
+                  >
+                    <Ionicons name="share-outline" size={14} color="#fbbf24" />
+                    <Text className="ml-1 text-xs font-bold text-amber-400">
+                      {t.progress.session.sharePr}
+                    </Text>
+                  </Pressable>
+                </View>
                 {item.records.map((record) => (
                   <View
                     key={record.kind}
@@ -600,6 +646,23 @@ export default function WorkoutSummary({
           </Text>
         </Pressable>
       </View>
+
+      <ShareSheet
+        visible={prShare !== null}
+        onClose={() => setPrShare(null)}
+        shareLabel={t.progress.session.sharePr}
+        renderCard={(width, background) =>
+          prShare && (
+            <PrShareCard
+              title={workoutName}
+              dateLabel={formatCardDate(finishedAt)}
+              items={prShare}
+              width={width}
+              background={background}
+            />
+          )
+        }
+      />
 
       <ShareSheet
         visible={shareVisible}

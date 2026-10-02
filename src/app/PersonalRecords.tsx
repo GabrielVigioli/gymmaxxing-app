@@ -10,7 +10,10 @@ import { router, useFocusEffect } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { usePreferences } from "@/lib/preferences";
 import { formatVolume, formatWeight } from "@/utils/units";
-import { formatSessionDate } from "@/utils/formatSessionDate";
+import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
+import { Ionicons } from "@expo/vector-icons";
+import ShareSheet from "@/components/share/ShareSheet";
+import PrShareCard, { PrShareRecord } from "@/components/share/PrShareCard";
 import {
   ExerciseRecords,
   RECORD_KINDS,
@@ -30,6 +33,11 @@ export default function PersonalRecordsScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [exercises, setExercises] = useState<ExerciseRecords[]>([]);
   const [events, setEvents] = useState<RecordEvent[]>([]);
+  const [sharing, setSharing] = useState<{
+    name: string;
+    date: string;
+    records: PrShareRecord[];
+  } | null>(null);
 
   const formatValue = (kind: RecordKind, value: number) =>
     kind === "volume" ?
@@ -156,6 +164,29 @@ export default function PersonalRecordsScreen() {
                         {formatValue(event.kind, event.current)}
                       </Text>
                     </Text>
+                    <Pressable
+                      onPress={() =>
+                        setSharing({
+                          name: event.name,
+                          date: event.date,
+                          records: [
+                            {
+                              label: recordLabel(event.kind),
+                              current: formatValue(event.kind, event.current),
+                              previous: formatValue(event.kind, event.previous),
+                              gain: `+${formatValue(event.kind, event.current - event.previous)}`,
+                              showLabel: event.kind !== "weight",
+                            },
+                          ],
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={t.progress.session.sharePr}
+                      hitSlop={8}
+                      className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-amber-500/20 active:opacity-70"
+                    >
+                      <Ionicons name="share-outline" size={16} color="#fbbf24" />
+                    </Pressable>
                   </Pressable>
                 ))}
               </View>
@@ -169,9 +200,39 @@ export default function PersonalRecordsScreen() {
                 key={exercise.name}
                 className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
               >
-                <Text className="mb-3 text-base font-bold text-white">
-                  {exerciseLabel(exercise.name)}
-                </Text>
+                <View className="mb-3 flex-row items-center justify-between">
+                  <Text className="flex-1 pr-3 text-base font-bold text-white">
+                    {exerciseLabel(exercise.name)}
+                  </Text>
+                  {RECORD_KINDS.some((kind) => exercise.marks[kind]) && (
+                    <Pressable
+                      onPress={() =>
+                        setSharing({
+                          name: exercise.name,
+                          date: exercise.lastRecordAt,
+                          records: RECORD_KINDS.flatMap((kind) => {
+                            const mark = exercise.marks[kind];
+                            return mark ?
+                                [
+                                  {
+                                    label: recordLabel(kind),
+                                    current: formatValue(kind, mark.value),
+                                    showLabel: kind !== "weight",
+                                  },
+                                ]
+                              : [];
+                          }),
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={t.progress.session.sharePr}
+                      hitSlop={8}
+                      className="h-8 w-8 items-center justify-center rounded-full bg-amber-500/20 active:opacity-70"
+                    >
+                      <Ionicons name="share-outline" size={16} color="#fbbf24" />
+                    </Pressable>
+                  )}
+                </View>
                 <View className="flex-row gap-2">
                   {RECORD_KINDS.map((kind) => {
                     const mark = exercise.marks[kind];
@@ -201,6 +262,24 @@ export default function PersonalRecordsScreen() {
           </>
         }
       </ScrollView>
+
+      <ShareSheet
+        visible={sharing !== null}
+        onClose={() => setSharing(null)}
+        shareLabel={t.progress.session.sharePr}
+        renderCard={(width, background) =>
+          sharing && (
+            <PrShareCard
+              dateLabel={formatCardDate(sharing.date)}
+              items={[
+                { exerciseName: exerciseLabel(sharing.name), records: sharing.records },
+              ]}
+              width={width}
+              background={background}
+            />
+          )
+        }
+      />
     </View>
   );
 }
