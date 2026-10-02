@@ -1,6 +1,7 @@
 import { todayKey } from "@/lib/bodyWeight";
 import { supabase } from "@/lib/supabase";
 
+import { getCurrentUser } from "@/lib/currentUser";
 export const MEASUREMENT_KEYS = [
   "waist",
   "chest",
@@ -63,9 +64,7 @@ export async function logBodyMeasurements(
   }
   if (count === 0) return false;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return false;
 
   const { error } = await supabase

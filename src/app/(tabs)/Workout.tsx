@@ -25,6 +25,7 @@ import YouSureModal from "@/components/workout/YouSureModal";
 import WorkoutDetailModal from "@/components/workout/WorkoutDetailModal";
 import { muscleLabel, useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 export default function WorkoutScreen() {
   const { t } = useI18n();
   const [visible, setVisible] = useState(false);
@@ -41,9 +42,7 @@ export default function WorkoutScreen() {
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
   const loadWorkouts = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       setLoading(false);

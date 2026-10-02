@@ -36,6 +36,7 @@ import {
 } from "@/utils/muscleWork";
 import { LANGUAGES, exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 const MUSCLE_MAP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -91,9 +92,7 @@ export default function ProfileScreen() {
   const [deleteFailed, setDeleteFailed] = useState(false);
 
   const loadProfile = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       router.replace("/Login");

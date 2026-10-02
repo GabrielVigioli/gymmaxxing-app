@@ -30,6 +30,7 @@ import {
 } from "@/utils/units";
 import { LANGUAGES, useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type Sex = "male" | "female";
 
 const AGE_RANGE = { min: 13, max: 100 };
@@ -151,9 +152,7 @@ export default function OnboardingScreen() {
     setSaving(true);
     setErrorMessage(null);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       setSaving(false);

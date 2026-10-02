@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
+import { getCurrentUser } from "@/lib/currentUser";
 export type BodyWeightEntry = {
   id: string;
   date: string; // AAAA-MM-DD
@@ -32,9 +33,7 @@ export async function fetchBodyWeights(): Promise<BodyWeightEntry[] | null> {
 // Um valor por dia: registrar de novo no mesmo dia substitui. O perfil
 // guarda o peso mais recente, usado nos níveis de força.
 export async function logBodyWeight(weightKg: number, date = todayKey()) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return false;
 
   const { error } = await supabase
@@ -55,9 +54,7 @@ export async function logBodyWeight(weightKg: number, date = todayKey()) {
 
 // O perfil guarda o peso mais recente (níveis de força usam ele)
 export async function setProfileWeight(weightKg: number) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return;
 
   const { error } = await supabase

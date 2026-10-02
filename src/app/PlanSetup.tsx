@@ -20,6 +20,7 @@ import {
 } from "@/utils/workoutPlan";
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type Step =
   | "choice"
   | "goal"
@@ -113,9 +114,7 @@ export default function PlanSetupScreen() {
     setSaving(true);
     setErrorMessage(null);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       setSaving(false);

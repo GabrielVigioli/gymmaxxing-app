@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { createWorkout, fetchWorkout } from "@/lib/workouts";
 import { useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type CreateWorkoutModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -40,9 +41,7 @@ export default function CreateWorkoutModal({
     onClose();
     setLoading(true);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       console.log("Usuário não encontrado");

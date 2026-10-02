@@ -33,6 +33,7 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { useI18n } from "@/i18n";
 import { Dictionary } from "@/i18n/en";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type TodayWorkout = {
   workout: Workout;
   lastDoneAt?: string;
@@ -66,9 +67,7 @@ export default function HomeScreen() {
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
   const getData = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       router.replace("/Login");
