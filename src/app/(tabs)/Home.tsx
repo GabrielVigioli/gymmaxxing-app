@@ -135,11 +135,13 @@ export default function HomeScreen() {
             ),
           ),
           totalSets: last.sets.length,
-          averageRpe:
-            last.sets.length > 0 ?
-              last.sets.reduce((acc, set) => acc + set.rpe, 0) /
-              last.sets.length
-            : null,
+          averageRpe: (() => {
+            const rated = last.sets.filter((set) => set.rpe !== null);
+            return rated.length > 0 ?
+                rated.reduce((acc, set) => acc + (set.rpe as number), 0) /
+                  rated.length
+              : null;
+          })(),
         }
       : null,
     );

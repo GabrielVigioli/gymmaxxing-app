@@ -175,7 +175,7 @@ export type Database = {
           completed_at: string
           id: string
           reps: number
-          rpe: number
+          rpe: number | null
           session_exercise_id: string
           set_number: number
           user_id: string
@@ -185,7 +185,7 @@ export type Database = {
           completed_at: string
           id?: string
           reps: number
-          rpe: number
+          rpe?: number | null
           session_exercise_id: string
           set_number: number
           user_id?: string
@@ -195,7 +195,7 @@ export type Database = {
           completed_at?: string
           id?: string
           reps?: number
-          rpe?: number
+          rpe?: number | null
           session_exercise_id?: string
           set_number?: number
           user_id?: string

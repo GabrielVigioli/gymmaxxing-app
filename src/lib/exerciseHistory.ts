@@ -5,7 +5,7 @@ export type PastSet = {
   setNumber: number;
   weight: number;
   reps: number;
-  rpe: number;
+  rpe: number | null;
 };
 
 export type ExerciseHistory = {

@@ -37,6 +37,8 @@ const en = {
       `You hit every set at ${weight}, but it was hard (RPE ${rpe}). Repeat it and make it feel easier.`,
     increase: (target: number, weight: string, rpe: number, add: string) =>
       `You hit ${target}+ reps on every set at ${weight} (RPE ${rpe} or less). Add ${add}.`,
+    increaseNoRpe: (target: number, weight: string, add: string) =>
+      `You hit ${target}+ reps on every set at ${weight}. Add ${add}.`,
   },
   notification: {
     channel: "Rest timer",
@@ -83,6 +85,8 @@ const pt: typeof en = {
       `Você fez todas as séries com ${weight}, mas foi pesado (RPE ${rpe}). Repita e faça parecer mais fácil.`,
     increase: (target: number, weight: string, rpe: number, add: string) =>
       `Você fez ${target}+ reps em todas as séries com ${weight} (RPE ${rpe} ou menos). Aumente ${add}.`,
+    increaseNoRpe: (target: number, weight: string, add: string) =>
+      `Você fez ${target}+ reps em todas as séries com ${weight}. Aumente ${add}.`,
   },
   notification: {
     channel: "Timer de descanso",

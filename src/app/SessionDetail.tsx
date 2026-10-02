@@ -29,7 +29,7 @@ type DetailSet = {
   setNumber: number;
   weight: number;
   reps: number;
-  rpe: number;
+  rpe: number | null;
 };
 
 type DetailExercise = {
@@ -299,7 +299,9 @@ export default function SessionDetailScreen() {
                 >
                   {formatWeight(set.weight, unitSystem)} × {set.reps}
                 </Text>
-                <Text className="text-sm text-neutral-500">RPE {set.rpe}</Text>
+                <Text className="text-sm text-neutral-500">
+                  {set.rpe !== null ? `RPE ${set.rpe}` : ""}
+                </Text>
               </View>
             ))}
           </View>

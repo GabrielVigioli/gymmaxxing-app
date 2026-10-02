@@ -17,13 +17,6 @@ const en = {
     nextSet: (name: string, set: number) => `Next: ${name}, set ${set}`,
     nextSetGeneric: "Time for your next set.",
   },
-  rpeHints: {
-    6: "Easy, 4+ reps left",
-    7: "Solid, about 3 reps left",
-    8: "Hard, about 2 reps left",
-    9: "Very hard, 1 rep left",
-    10: "Max effort, nothing left",
-  } as Record<number, string>,
   header: {
     setsProgress: (done: number, planned: number) => `${done} of ${planned} sets`,
     finish: "Finish",
@@ -53,7 +46,19 @@ const en = {
   firstTime: "First time doing this exercise",
   weight: "Weight",
   reps: "Reps",
-  effort: "Effort (RPE)",
+  effortPrompt: {
+    question: "How hard was it?",
+    hint: "Optional. It helps pick your next weight.",
+    done: "Exercise done",
+    labels: { 6: "Easy", 8: "Good", 9: "Hard", 10: "Max" } as Record<number, string>,
+    hints: {
+      6: "4+ reps left",
+      8: "about 2 left",
+      9: "1 rep left",
+      10: "nothing left",
+    } as Record<number, string>,
+    skip: "Skip",
+  },
   completedSets: "Completed sets",
   undoLast: "Undo last",
   upNext: "Up next",
@@ -79,6 +84,13 @@ const en = {
     mistakes: "Common mistakes",
     comingSoon: "Step-by-step instructions for this exercise are coming soon.",
     gotIt: "Got it",
+  },
+  swap: {
+    button: "Swap exercise",
+    title: "Swap exercise",
+    hint: (muscle: string) =>
+      `Other ${muscle} exercises. Only changes this workout, not your plan.`,
+    empty: "No other exercises for this muscle.",
   },
   list: {
     title: "Exercises",
@@ -139,6 +151,7 @@ const en = {
     streak: (weeks: number) => `${weeks}-week streak. Keep it going!`,
     bestSet: "Best set",
     musclesWorked: "Muscles worked",
+    nextTime: "Next time",
   },
 };
 
@@ -161,13 +174,6 @@ const pt: typeof en = {
   notification: {
     nextSet: (name: string, set: number) => `Próximo: ${name}, série ${set}`,
     nextSetGeneric: "Hora da próxima série.",
-  },
-  rpeHints: {
-    6: "Fácil, sobram 4+ reps",
-    7: "Firme, sobram umas 3 reps",
-    8: "Pesado, sobram umas 2 reps",
-    9: "Muito pesado, sobra 1 rep",
-    10: "Esforço máximo, não sobra nada",
   },
   header: {
     setsProgress: (done: number, planned: number) =>
@@ -201,7 +207,19 @@ const pt: typeof en = {
   firstTime: "Primeira vez fazendo este exercício",
   weight: "Carga",
   reps: "Reps",
-  effort: "Esforço (RPE)",
+  effortPrompt: {
+    question: "Como foi o esforço?",
+    hint: "Opcional. Ajuda a escolher a próxima carga.",
+    done: "Exercício concluído",
+    labels: { 6: "Fácil", 8: "Bom", 9: "Pesado", 10: "Máximo" },
+    hints: {
+      6: "sobram 4+ reps",
+      8: "sobram umas 2",
+      9: "sobra 1 rep",
+      10: "não sobra nada",
+    },
+    skip: "Pular",
+  },
   completedSets: "Séries feitas",
   undoLast: "Desfazer última",
   upNext: "A seguir",
@@ -227,6 +245,13 @@ const pt: typeof en = {
     mistakes: "Erros comuns",
     comingSoon: "O passo a passo deste exercício chega em breve.",
     gotIt: "Entendi",
+  },
+  swap: {
+    button: "Trocar exercício",
+    title: "Trocar exercício",
+    hint: (muscle: string) =>
+      `Outros exercícios de ${muscle}. Muda só este treino, não o seu plano.`,
+    empty: "Não há outros exercícios para este músculo.",
   },
   list: {
     title: "Exercícios",
@@ -281,6 +306,7 @@ const pt: typeof en = {
       `${weeks} semanas seguidas. Continue assim!`,
     bestSet: "Melhor série",
     musclesWorked: "Músculos trabalhados",
+    nextTime: "Na próxima vez",
   },
 };
 

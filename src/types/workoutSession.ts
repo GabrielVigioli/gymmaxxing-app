@@ -3,7 +3,7 @@ export type SetLog = {
   setNumber: number;
   weight: number;
   reps: number;
-  rpe: number;
+  rpe: number | null; // nulo = a pessoa pulou a pergunta de esforço
   completedAt: string;
 };
 
