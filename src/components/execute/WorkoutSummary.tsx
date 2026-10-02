@@ -6,7 +6,9 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { ExerciseSession } from "@/types/workoutSession";
+import { Ionicons } from "@expo/vector-icons";
+import { ExerciseSession, SetLog } from "@/types/workoutSession";
+import { suggestProgression } from "@/utils/progression";
 import { formatTime } from "@/utils/formatTime";
 import { usePreferences } from "@/lib/preferences";
 import {
@@ -45,33 +47,6 @@ type WorkoutSummaryProps = {
   syncPending?: boolean;
   onDone: () => void;
 };
-
-function DeltaStat({
-  label,
-  text,
-  positive,
-}: {
-  label: string;
-  text: string;
-  positive: boolean | null;
-}) {
-  return (
-    <View className="flex-1 items-center">
-      <Text
-        className={
-          positive === true ? "text-base font-bold text-green-500"
-          : positive === false ?
-            "text-base font-bold text-neutral-400"
-          : "text-base font-bold text-white"
-        }
-        style={{ fontVariant: ["tabular-nums"] }}
-      >
-        {text}
-      </Text>
-      <Text className="mt-1 text-xs text-neutral-500">{label}</Text>
-    </View>
-  );
-}
 
 const COUNT_UP_MS = 1400;
 
@@ -118,16 +93,38 @@ function useCountUp(target: number, animate: boolean) {
   return value;
 }
 
-function StatTile({ label, value }: { label: string; value: string }) {
+function StatTile({
+  label,
+  value,
+  delta,
+  positive,
+}: {
+  label: string;
+  value: string;
+  delta?: string;
+  positive?: boolean;
+}) {
   return (
-    <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+    <View className="flex-1 items-center rounded-2xl border border-neutral-800 bg-[#151515] px-2 py-3">
       <Text
         className="text-xl font-bold text-white"
         style={{ fontVariant: ["tabular-nums"] }}
       >
         {value}
       </Text>
-      <Text className="mt-1 text-xs text-neutral-500">{label}</Text>
+      <Text className="mt-0.5 text-xs text-neutral-500">{label}</Text>
+      {delta && (
+        <Text
+          className={
+            positive ?
+              "mt-1 text-xs font-bold text-green-500"
+            : "mt-1 text-xs font-semibold text-neutral-400"
+          }
+          numberOfLines={1}
+        >
+          {delta}
+        </Text>
+      )}
     </View>
   );
 }
@@ -147,6 +144,14 @@ export default function WorkoutSummary({
   const { t } = useI18n();
   const reduceMotion = useReducedMotion();
   const [shareVisible, setShareVisible] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   // Data fixada na montagem: o resumo aparece logo após terminar o treino
   const [finishedAt] = useState(() => new Date().toISOString());
   const { unitSystem } = usePreferences();
@@ -187,6 +192,24 @@ export default function WorkoutSummary({
         : best,
       null,
     );
+
+  // Sugestão para a próxima vez a partir das séries de hoje (3 exercícios no máximo)
+  const nextTime = exercises
+    .filter((exercise) => exercise.sets.length > 0)
+    .flatMap((exercise) => {
+      const suggestion = suggestProgression(
+        exercise.sets.map((set) => ({
+          setNumber: set.setNumber,
+          weight: set.weight,
+          reps: set.reps,
+          rpe: set.rpe,
+        })),
+        exercise.targetReps,
+        unitSystem,
+      );
+      return suggestion ? [{ name: exercise.name, suggestion }] : [];
+    })
+    .slice(0, 3);
 
   const comparison = getComparison(totalVolume);
   const recordCount = personalRecords.reduce(
@@ -233,22 +256,22 @@ export default function WorkoutSummary({
       >
         <View className="items-center">
           <Animated.View style={checkStyle}>
-            <View className="mb-5 h-20 w-20 items-center justify-center rounded-full bg-green-500">
-              <Text className="text-4xl font-bold text-white">✓</Text>
+            <View className="mb-4 h-16 w-16 items-center justify-center rounded-full bg-green-500">
+              <Text className="text-3xl font-bold text-white">✓</Text>
             </View>
           </Animated.View>
 
           <Text className="text-center text-2xl font-bold text-white">
             {t.execute.summary.complete(workoutName)}
           </Text>
-          <Text className="mt-2 text-center text-base text-neutral-400">
+          <Text className="mt-1 text-center text-base text-neutral-400">
             {allSetsDone ?
               t.execute.summary.allDone
             : t.execute.summary.showedUp}
           </Text>
         </View>
 
-        <View className="mt-10 items-center">
+        <View className="mt-8 items-center">
           <Text
             className="text-6xl font-bold text-green-500"
             style={{ fontVariant: ["tabular-nums"] }}
@@ -259,15 +282,15 @@ export default function WorkoutSummary({
             {t.execute.summary.lifted(weightUnit(unitSystem))}
           </Text>
           {comparison && (
-            <Text className="mt-2 text-sm text-neutral-500">{comparison}</Text>
+            <Text className="mt-1 text-sm text-neutral-500">{comparison}</Text>
           )}
 
           {previous ?
             <View
               className={
                 volumeDelta >= 0 ?
-                  "mt-4 rounded-full bg-green-500/15 px-4 py-2"
-                : "mt-4 rounded-full bg-neutral-800 px-4 py-2"
+                  "mt-3 rounded-full bg-green-500/15 px-4 py-2"
+                : "mt-3 rounded-full bg-neutral-800 px-4 py-2"
               }
             >
               <Text
@@ -283,57 +306,43 @@ export default function WorkoutSummary({
                 )}
               </Text>
             </View>
-          : <Text className="mt-4 text-center text-sm text-neutral-400">
+          : <Text className="mt-3 text-center text-sm text-neutral-400">
               {t.execute.summary.firstTime(workoutName)}
             </Text>
           }
         </View>
 
-        <View className="mt-10 flex-row gap-3">
+        <View className="mt-6 flex-row gap-3">
           <StatTile
             label={t.execute.summary.duration}
             value={formatTime(durationSeconds)}
+            delta={
+              previous && minutesDelta !== 0 ?
+                t.execute.summary.minutes(
+                  Math.abs(minutesDelta),
+                  minutesDelta < 0,
+                )
+              : undefined
+            }
           />
-          <StatTile label={t.execute.summary.sets} value={String(totalSets)} />
+          <StatTile
+            label={t.execute.summary.sets}
+            value={String(totalSets)}
+            delta={
+              previous && setsDelta !== 0 ?
+                `${setsDelta > 0 ? "+" : "−"}${Math.abs(setsDelta)}`
+              : undefined
+            }
+            positive={setsDelta > 0}
+          />
           <StatTile
             label={t.execute.summary.exercises}
             value={`${completedExercises}/${exercises.length}`}
           />
         </View>
 
-        {previous && (
-          <View className="mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
-            <Text className="mb-3 text-xs text-neutral-500">
-              {t.execute.summary.comparedTo(workoutName)}
-            </Text>
-            <View className="flex-row">
-              <DeltaStat
-                label={t.execute.summary.volume}
-                text={`${volumeDelta >= 0 ? "+" : "−"}${formatVolume(Math.abs(volumeDelta), unitSystem)}`}
-                positive={volumeDelta > 0 ? true : volumeDelta < 0 ? false : null}
-              />
-              <DeltaStat
-                label={t.execute.summary.sets}
-                text={`${setsDelta >= 0 ? "+" : "−"}${Math.abs(setsDelta)}`}
-                positive={setsDelta > 0 ? true : setsDelta < 0 ? false : null}
-              />
-              <DeltaStat
-                label={t.execute.summary.time}
-                text={
-                  minutesDelta === 0 ?
-                    t.execute.summary.same
-                  : t.execute.summary.minutes(
-                      Math.abs(minutesDelta),
-                      minutesDelta < 0,
-                    )
-                }
-                positive={null}
-              />
-            </View>
-          </View>
-        )}
-
-        {personalRecords.length > 0 && (
+        {/* Uma só vitrine de troféu: PRs ou, sem PR, a melhor série */}
+        {personalRecords.length > 0 ?
           <View className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
             <Text className="mb-3 text-base font-bold text-white">
               🏆 {t.execute.summary.newPrs(recordCount)}
@@ -365,15 +374,70 @@ export default function WorkoutSummary({
               </View>
             ))}
           </View>
+        : bestSet && (
+            <View className="mt-4 flex-row items-center rounded-2xl border border-green-500/40 bg-green-500/10 p-4">
+              <Text className="mr-3 text-2xl">🏆</Text>
+              <View className="flex-1">
+                <Text className="text-sm text-green-400">
+                  {t.execute.summary.bestSet}
+                </Text>
+                <Text className="mt-0.5 text-base font-bold text-white">
+                  {exerciseLabel(bestSet.exerciseName)}
+                </Text>
+              </View>
+              <Text
+                className="text-lg font-bold text-white"
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {formatWeight(bestSet.weight, unitSystem)} × {bestSet.reps}
+              </Text>
+            </View>
+          )
+        }
+
+        {/* Fecha o ciclo: a carga sugerida para a próxima vez, já com o esforço informado */}
+        {nextTime.length > 0 && (
+          <View className="mt-4 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+            <Text className="mb-3 text-base font-bold text-white">
+              {t.execute.summary.nextTime}
+            </Text>
+            {nextTime.map(({ name, suggestion }, index) => (
+              <View
+                key={name}
+                className={
+                  index === 0 ?
+                    "flex-row items-center justify-between"
+                  : "mt-3 flex-row items-center justify-between border-t border-neutral-800 pt-3"
+                }
+              >
+                <View className="flex-1 pr-3">
+                  <Text className="text-sm font-semibold text-white" numberOfLines={1}>
+                    {exerciseLabel(name)}
+                  </Text>
+                  <Text className="mt-0.5 text-xs text-green-400">
+                    {t.stats.suggestion.labels[suggestion.kind]}
+                  </Text>
+                </View>
+                <Text
+                  className="text-base font-bold text-white"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {suggestion.weight > 0 ?
+                    `${formatWeight(suggestion.weight, unitSystem)} × ${suggestion.reps}`
+                  : t.execute.repsChip(suggestion.reps)}
+                </Text>
+              </View>
+            ))}
+          </View>
         )}
 
-        <View className="mt-4 flex-row items-center rounded-2xl border border-orange-500/40 bg-orange-500/10 p-4">
-          <Text className="mr-3 text-3xl">🔥</Text>
+        <View className="mt-4 flex-row items-center rounded-2xl border border-orange-500/40 bg-orange-500/10 px-4 py-3">
+          <Text className="mr-3 text-2xl">🔥</Text>
           <View className="flex-1">
-            <Text className="text-base font-bold text-white">
+            <Text className="text-sm font-bold text-white">
               {t.execute.summary.workoutThisWeek(week.workoutsThisWeek)}
             </Text>
-            <Text className="mt-0.5 text-sm text-neutral-400">
+            <Text className="mt-0.5 text-xs text-neutral-400">
               {week.streak <= 1 ?
                 t.execute.summary.startStreak
               : t.execute.summary.streak(week.streak)}
@@ -381,108 +445,114 @@ export default function WorkoutSummary({
           </View>
         </View>
 
-        {bestSet && (
-          <View className="mt-4 flex-row items-center rounded-2xl border border-green-500/40 bg-green-500/10 p-4">
-            <Text className="mr-3 text-2xl">🏆</Text>
-            <View className="flex-1">
-              <Text className="text-sm text-green-400">
-                {t.execute.summary.bestSet}
-              </Text>
-              <Text className="mt-0.5 text-base font-bold text-white">
-                {exerciseLabel(bestSet.exerciseName)}
-              </Text>
-            </View>
-            <Text
-              className="text-lg font-bold text-white"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {formatWeight(bestSet.weight, unitSystem)} × {bestSet.reps}
-            </Text>
-          </View>
-        )}
-
         {workedGroups.length > 0 && (
-          <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-            <Text className="mb-4 text-lg font-bold text-white">
+          <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-4">
+            <Text className="mb-2 text-base font-bold text-white">
               {t.execute.summary.musclesWorked}
             </Text>
-            <MuscleBody
-              intensityByGroup={muscleIntensity}
-              colors={TRAINED_COLORS}
-              scale={0.7}
-            />
-            <View className="mt-4 flex-row flex-wrap gap-2">
-              {workedGroups.map(([group, sets]) => (
-                <View
-                  key={group}
-                  className="rounded-full border border-neutral-800 bg-[#0A0A0A] px-3 py-1.5"
-                >
-                  <Text
-                    className={
-                      sets.direct > 0 ?
-                        "text-xs font-semibold text-neutral-300"
-                      : "text-xs font-semibold text-neutral-500"
-                    }
-                  >
-                    {muscleLabel(group)}, {formatMuscleSets(sets)}
-                  </Text>
-                </View>
-              ))}
+            <View className="flex-row items-center">
+              <MuscleBody
+                intensityByGroup={muscleIntensity}
+                colors={TRAINED_COLORS}
+                scale={0.42}
+              />
+              <View className="ml-3 flex-1">
+                {workedGroups.slice(0, 6).map(([group, sets]) => (
+                  <View key={group} className="flex-row items-center py-1">
+                    <View
+                      className="mr-2 h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor: sets.direct > 0 ? "#22c55e" : "#525252",
+                      }}
+                    />
+                    <Text
+                      className={
+                        sets.direct > 0 ?
+                          "flex-1 text-sm font-semibold text-neutral-200"
+                        : "flex-1 text-sm text-neutral-500"
+                      }
+                      numberOfLines={1}
+                    >
+                      {muscleLabel(group)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
           </View>
         )}
 
-        <Text className="mt-8 mb-3 text-lg font-bold text-white">
+        <Text className="mt-6 mb-3 text-base font-bold text-white">
           {t.execute.summary.exercises}
         </Text>
 
-        {exercises.map((exercise) => (
-          <View
-            key={exercise.id}
-            className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
-          >
-            <View className="flex-row items-center justify-between">
-              <Text className="flex-1 pr-3 text-base font-bold text-white">
-                {exerciseLabel(exercise.name)}
-              </Text>
-              <Text
-                className={
-                  exercise.sets.length > 0 ?
-                    "text-sm font-semibold text-green-500"
-                  : "text-sm font-semibold text-neutral-500"
-                }
-              >
-                {exercise.sets.length > 0 ?
-                  t.progress.session.setsDone(
-                    exercise.sets.length,
-                    exercise.targetSets,
-                  )
-                : t.progress.session.skipped}
-              </Text>
-            </View>
+        {exercises.map((exercise) => {
+          const open = expanded.has(exercise.id);
+          const top = exercise.sets.reduce<SetLog | null>(
+            (best, set) =>
+              !best ||
+              set.weight > best.weight ||
+              (set.weight === best.weight && set.reps > best.reps) ?
+                set
+              : best,
+            null,
+          );
 
-            {exercise.sets.map((set) => (
-              <View
-                key={set.id}
-                className="mt-2 flex-row items-center justify-between"
-              >
-                <Text className="text-sm text-neutral-500">
-                  {t.progress.session.set(set.setNumber)}
-                </Text>
-                <Text
-                  className="text-sm font-semibold text-neutral-300"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {formatWeight(set.weight, unitSystem)} × {set.reps}
-                </Text>
-                <Text className="text-sm text-neutral-500">RPE {set.rpe}</Text>
+          return (
+            <Pressable
+              key={exercise.id}
+              onPress={() => toggleExpanded(exercise.id)}
+              disabled={exercise.sets.length === 0}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              className="mb-2 rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
+            >
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 pr-3">
+                  <Text className="text-base font-bold text-white">
+                    {exerciseLabel(exercise.name)}
+                  </Text>
+                  <Text className="mt-0.5 text-sm text-neutral-400">
+                    {exercise.sets.length > 0 && top ?
+                      `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatWeight(top.weight, unitSystem)} × ${top.reps}`
+                    : t.progress.session.skipped}
+                  </Text>
+                </View>
+                {exercise.sets.length > 0 && (
+                  <Ionicons
+                    name={open ? "chevron-up" : "chevron-down"}
+                    size={18}
+                    color="#737373"
+                  />
+                )}
               </View>
-            ))}
-          </View>
-        ))}
+
+              {open &&
+                exercise.sets.map((set) => (
+                  <View
+                    key={set.id}
+                    className="mt-2 flex-row items-center justify-between"
+                  >
+                    <Text className="text-sm text-neutral-500">
+                      {t.progress.session.set(set.setNumber)}
+                    </Text>
+                    <Text
+                      className="text-sm font-semibold text-neutral-300"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {formatWeight(set.weight, unitSystem)} × {set.reps}
+                    </Text>
+                    <Text className="text-sm text-neutral-500">
+                      {set.rpe !== null ? `RPE ${set.rpe}` : ""}
+                    </Text>
+                  </View>
+                ))}
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
-      <View className="border-t border-neutral-900 px-5 pb-10 pt-4">
+      <View className="border-t border-neutral-900 px-5 pb-8 pt-3">
         {syncPending && (
           <Text className="mb-3 text-center text-sm text-amber-400">
             {t.execute.summary.savedOffline}
@@ -491,17 +561,18 @@ export default function WorkoutSummary({
         <Pressable
           onPress={() => setShareVisible(true)}
           accessibilityRole="button"
-          className="mb-3 rounded-2xl border border-neutral-700 py-4 active:opacity-70"
+          className="flex-row items-center justify-center rounded-2xl bg-green-500 py-4 active:opacity-80"
         >
-          <Text className="text-center text-base font-bold text-white">
+          <Ionicons name="share-outline" size={20} color="#fff" />
+          <Text className="ml-2 text-center text-lg font-bold text-white">
             {t.progress.session.share}
           </Text>
         </Pressable>
         <Pressable
           onPress={onDone}
-          className="rounded-2xl bg-green-500 py-4 active:opacity-80"
+          className="mt-2 py-3 active:opacity-70"
         >
-          <Text className="text-center text-lg font-bold text-white">
+          <Text className="text-center text-base font-semibold text-neutral-400">
             {t.common.done}
           </Text>
         </Pressable>
