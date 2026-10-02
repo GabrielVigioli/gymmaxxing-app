@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import WorkoutCard from "@/components/WorkoutCard";
 import YourWeek from "@/components/YourWeek";
+import CardioSummary from "@/components/CardioSummary";
 import RecentWorkoutCard, {
   RecentWorkout,
 } from "@/components/RecentWorkoutCard";
@@ -363,6 +364,8 @@ export default function HomeScreen() {
             </View>
           }
         </View>
+
+        <CardioSummary />
       </ScrollView>
 
       <ConfirmDialog

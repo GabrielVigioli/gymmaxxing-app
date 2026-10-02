@@ -21,8 +21,20 @@ const dictionaries: Record<Language, Dictionary> = { en, "pt-BR": ptBR };
 
 const STORAGE_KEY = "app-language";
 
-// Inglês por padrão; depois vale a escolha do usuário
-let currentLanguage: Language = "en";
+// Idioma do aparelho (Intl devolve o locale do sistema, ex.: "pt-BR"): português
+// para quem usa o celular em português, inglês para o resto. Não depende de IP,
+// que erra com VPN e viagem e mandaria o IP do usuário para um terceiro
+const detectDeviceLanguage = (): Language => {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+    return locale.toLowerCase().startsWith("pt") ? "pt-BR" : "en";
+  } catch {
+    return "en";
+  }
+};
+
+// Começa no idioma do aparelho; a escolha salva do usuário, se houver, vale mais
+let currentLanguage: Language = detectDeviceLanguage();
 
 // Para código fora de componentes (utils, notificações). Componentes usam
 // useI18n, que re-renderiza quando o idioma muda

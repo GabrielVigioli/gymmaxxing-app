@@ -1036,7 +1036,7 @@ export default function ExecuteWorkoutScreen() {
 
 
         {/* Só antes da primeira série: depois disso a decisão já foi tomada */}
-        {suggestion && exercise.sets.length === 0 && (
+        {suggestion && exercise.sets.length === 0 && !warming && (
           <View className="mb-3 rounded-2xl border border-green-500/30 bg-green-500/10 px-4 py-3">
             <View className="flex-row items-center justify-between">
               <View className="flex-1 flex-row flex-wrap items-baseline pr-3">

@@ -30,6 +30,12 @@ const en = {
     volume: (unit: string) => `${unit} volume`,
     streak: "Week streak",
   },
+  cardio: {
+    title: "Cardio",
+    subtitle: "Your last session and this week",
+    thisWeek: "This week",
+    distance: "Distance",
+  },
   recent: {
     title: "Recent Workout",
     subtitle: "Your last completed session",
@@ -77,6 +83,12 @@ const pt: typeof en = {
     workouts: (count: number) => (count === 1 ? "Treino" : "Treinos"),
     volume: (unit: string) => `Volume (${unit})`,
     streak: "Streak",
+  },
+  cardio: {
+    title: "Cardio",
+    subtitle: "Sua última sessão e a semana",
+    thisWeek: "Esta semana",
+    distance: "Distância",
   },
   recent: {
     title: "Treino recente",
