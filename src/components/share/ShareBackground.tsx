@@ -10,10 +10,10 @@ import Svg, {
 
 // Fundos do card desenhados em SVG (sem arquivos de imagem) ou uma foto da galeria
 export const SHARE_THEMES = [
-  { id: "green", accent: "#22c55e", base: ["#05140b", "#0a0a0a"], glow: "#16a34a", glow2: "#4ade80" },
-  { id: "ocean", accent: "#38bdf8", base: ["#06101f", "#0a0a0a"], glow: "#2563eb", glow2: "#22d3ee" },
-  { id: "ember", accent: "#fb923c", base: ["#1a0b05", "#0a0a0a"], glow: "#ea580c", glow2: "#f43f5e" },
-  { id: "mono", accent: "#ffffff", base: ["#171717", "#0a0a0a"], glow: "#525252", glow2: "#a3a3a3" },
+  { id: "green", accent: "#22c55e", ramp: ["#14532d", "#15803d", "#22c55e", "#86efac"], base: ["#05140b", "#0a0a0a"], glow: "#16a34a", glow2: "#4ade80" },
+  { id: "ocean", accent: "#38bdf8", ramp: ["#0c4a6e", "#0369a1", "#38bdf8", "#bae6fd"], base: ["#06101f", "#0a0a0a"], glow: "#2563eb", glow2: "#22d3ee" },
+  { id: "ember", accent: "#fb923c", ramp: ["#7c2d12", "#c2410c", "#fb923c", "#fed7aa"], base: ["#1a0b05", "#0a0a0a"], glow: "#ea580c", glow2: "#f43f5e" },
+  { id: "mono", accent: "#ffffff", ramp: ["#404040", "#737373", "#d4d4d4", "#ffffff"], base: ["#171717", "#0a0a0a"], glow: "#525252", glow2: "#a3a3a3" },
 ] as const;
 
 export type ShareThemeId = (typeof SHARE_THEMES)[number]["id"];
@@ -32,6 +32,12 @@ export const PHOTO_ACCENT = "#22c55e";
 export function accentOf(background: ShareBackgroundValue) {
   if (background.kind === "photo") return PHOTO_ACCENT;
   return SHARE_THEMES.find((theme) => theme.id === background.id)!.accent;
+}
+
+// Cores do boneco: do músculo menos ao mais trabalhado, combinando com o fundo
+export function rampOf(background: ShareBackgroundValue): readonly string[] {
+  if (background.kind === "photo") return SHARE_THEMES[0].ramp;
+  return SHARE_THEMES.find((theme) => theme.id === background.id)!.ramp;
 }
 
 export default function ShareBackground({

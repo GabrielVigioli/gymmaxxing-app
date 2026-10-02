@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { useEffect, useState } from "react";
 import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
-import { toShareExercises } from "@/components/share/WorkoutShareCard";
+import { toShareExercises, toShareMuscles } from "@/components/share/WorkoutShareCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
@@ -35,6 +35,7 @@ type DetailSet = {
 type DetailExercise = {
   id: string;
   name: string;
+  muscleGroup: string;
   targetSets: number;
   sets: DetailSet[];
   records: BeatenRecord[];
@@ -132,6 +133,7 @@ export default function SessionDetailScreen() {
         return {
           id: exercise.id,
           name: exercise.name,
+          muscleGroup: exercise.muscle_group,
           targetSets: exercise.target_sets,
           sets,
           records: beatenRecords(sets, previous),
@@ -332,6 +334,13 @@ export default function SessionDetailScreen() {
           totalSets: allSets.length,
           totalVolume,
           unitSystem,
+          muscles: toShareMuscles(
+            detail.exercises.map((exercise) => ({
+              name: exercise.name,
+              muscleGroup: exercise.muscleGroup,
+              sets: exercise.sets.length,
+            })),
+          ),
           exercises: toShareExercises(
             detail.exercises.map((exercise) => ({
               name: exercise.name,

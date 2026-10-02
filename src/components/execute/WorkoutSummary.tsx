@@ -29,7 +29,7 @@ import {
   toIntensityLevels,
 } from "@/utils/muscleWork";
 import ShareWorkoutSheet from "@/components/share/ShareWorkoutSheet";
-import { toShareExercises } from "@/components/share/WorkoutShareCard";
+import { toShareExercises, toShareMuscles } from "@/components/share/WorkoutShareCard";
 import { formatCardDate } from "@/utils/formatSessionDate";
 import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
 
@@ -517,6 +517,13 @@ export default function WorkoutSummary({
           totalSets,
           totalVolume,
           unitSystem,
+          muscles: toShareMuscles(
+            exercises.map((exercise) => ({
+              name: exercise.name,
+              muscleGroup: exercise.muscleGroup,
+              sets: exercise.sets.length,
+            })),
+          ),
           exercises: toShareExercises(
             exercises.map((exercise) => ({
               name: exercise.name,
