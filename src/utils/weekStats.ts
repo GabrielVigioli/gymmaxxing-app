@@ -1,5 +1,6 @@
 import { tr } from "@/i18n";
 import { Week } from "@/types/week";
+import { computeStreak, getWeekStart } from "@/utils/streak";
 
 type SessionForStats = {
   startedAt: string;
@@ -8,16 +9,12 @@ type SessionForStats = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const getWeekStart = (date: Date) => {
-  const start = new Date(date);
-  const daysSinceMonday = (start.getDay() + 6) % 7;
-  start.setDate(start.getDate() - daysSinceMonday);
-  start.setHours(0, 0, 0, 0);
-  return start;
-};
+export { getWeekStart };
 
+// goal = treinos por semana (0 = sem meta), usado na sequência
 export const computeWeekStats = (
   sessions: SessionForStats[],
+  goal = 0,
   now = new Date(),
 ): Week => {
   const thisWeekStart = getWeekStart(now).getTime();
@@ -25,31 +22,19 @@ export const computeWeekStats = (
   const thisWeek = sessions.filter(
     (session) => new Date(session.startedAt).getTime() >= thisWeekStart,
   );
-
-  const trainedWeeks = new Set(
-    sessions.map((session) =>
-      getWeekStart(new Date(session.startedAt)).getTime(),
-    ),
+  const streak = computeStreak(
+    sessions.map((session) => session.startedAt),
+    goal,
+    now,
   );
-
-  let streak = 0;
-  let week = thisWeekStart;
-
-  if (!trainedWeeks.has(week)) {
-    week -= 7 * DAY_MS;
-  }
-
-  while (trainedWeeks.has(week)) {
-    streak += 1;
-    week = getWeekStart(new Date(week - DAY_MS)).getTime();
-  }
 
   return {
     workoutsThisWeek: thisWeek.length,
     totalVolume: Math.round(
       thisWeek.reduce((acc, session) => acc + session.volume, 0),
     ),
-    streak,
+    streak: streak.current,
+    bestStreak: streak.best,
   };
 };
 

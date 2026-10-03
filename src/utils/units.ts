@@ -41,3 +41,14 @@ export const formatHeight = (cm: number, system: UnitSystem) => {
   const { feet, inches } = cmToFeetInches(cm);
   return `${feet}'${inches}"`;
 };
+
+export const KM_PER_MILE = 1.609344;
+
+export const distanceUnit = (system: UnitSystem) =>
+  system === "imperial" ? "mi" : "km";
+
+export const metersToDisplay = (m: number, system: UnitSystem) =>
+  Math.round((m / 1000 / (system === "imperial" ? KM_PER_MILE : 1)) * 100) / 100;
+
+export const displayToMeters = (value: number, system: UnitSystem) =>
+  value * 1000 * (system === "imperial" ? KM_PER_MILE : 1);

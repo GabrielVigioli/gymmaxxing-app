@@ -10,7 +10,7 @@ const isExpoGoAndroid =
   Platform.OS === "android" &&
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-const Notifications: NotificationsModule | null = isExpoGoAndroid
+export const Notifications: NotificationsModule | null = isExpoGoAndroid
   ? null
   : require("expo-notifications");
 
@@ -44,7 +44,7 @@ export function setupRestNotifications() {
 }
 
 // Pede a permissão uma vez, no primeiro descanso
-async function canNotify() {
+export async function canNotify() {
   if (!Notifications) return false;
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;

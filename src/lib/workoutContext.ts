@@ -22,7 +22,7 @@ export async function loadWorkoutContext(
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      "workout_id, started_at, finished_at, session_exercises(session_sets(weight, reps))",
+      "workout_id, started_at, finished_at, session_exercises(session_sets(weight, reps, is_warmup))",
     )
     .order("started_at", { ascending: false })
     .limit(200);
@@ -48,7 +48,8 @@ export async function loadWorkoutContext(
             1000,
         ),
       ),
-      totalSets: sets.length,
+      // Volume inclui o aquecimento; a contagem de séries é só de trabalho
+      totalSets: sets.filter((set) => !set.is_warmup).length,
       volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
     };
   });

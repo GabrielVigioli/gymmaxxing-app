@@ -32,7 +32,7 @@ export default function EditWorkoutModal({
   const [steps, setSteps] = useState(0);
 
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>(
-    workout.muscleGroups,
+    workout.focusMuscles,
   );
 
   const [exercisesAdded, setExercisesAdded] = useState<WorkoutExercise[]>(
@@ -41,7 +41,7 @@ export default function EditWorkoutModal({
 
   useEffect(() => {
     setName(workout.name);
-    setSelectedMuscles(workout.muscleGroups);
+    setSelectedMuscles(workout.focusMuscles);
     setExercisesAdded(workout.exercises);
     setSteps(0);
   }, [workout]);
@@ -112,7 +112,7 @@ export default function EditWorkoutModal({
 
   const handleCancel = () => {
     setName(workout.name);
-    setSelectedMuscles(workout.muscleGroups);
+    setSelectedMuscles(workout.focusMuscles);
     setExercisesAdded(workout.exercises);
     setSteps(0);
     onClose();

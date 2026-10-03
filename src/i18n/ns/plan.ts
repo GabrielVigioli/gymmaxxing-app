@@ -4,6 +4,10 @@ const en = {
       title: "How do you want to start?",
       helper: "You can always edit, add or delete workouts later.",
     },
+    program: {
+      title: "Pick a program",
+      helper: "Each one is ready to start. You can edit any workout later.",
+    },
     goal: {
       title: "What's your main goal?",
       helper: "This sets your reps and sets.",
@@ -35,6 +39,8 @@ const en = {
   savingTitle: "Saving your workouts",
   savingProgress: (index: number, total: number) => `Workout ${index} of ${total}`,
   choice: {
+    program: "Pick a ready program",
+    programHint: "Full body, push pull legs, at home and more",
     plan: "Get a plan for me",
     planHint: "Answer 5 quick questions",
     own: "Build my own workouts",
@@ -70,7 +76,23 @@ const en = {
     bodyweight: "Bodyweight",
     bodyweightHint: "A pull-up bar and dip bars at most",
   },
+  programMeta: (days: number, minutes: number) =>
+    `${days}x a week · ${minutes} min`,
+  programs: {
+    starter: { name: "First steps", description: "Two easy full body days to build the habit." },
+    fullBody: { name: "Full body 3x", description: "The classic for beginners: whole body, three days." },
+    strength: { name: "Strength 3x", description: "Heavy big lifts, 5 reps, longer rests." },
+    upperLower: { name: "Upper / Lower", description: "Four days alternating upper and lower body." },
+    ppl: { name: "Push Pull Legs", description: "Six days for experienced lifters, each muscle twice a week." },
+    dumbbells: { name: "Home dumbbells", description: "Full body with dumbbells and a bench." },
+    bodyweight: { name: "No equipment", description: "Short full body workouts with just your body weight." },
+  },
   save: (count: number) => `Save ${count} workouts`,
+  goalReminder: {
+    title: "Remind me to train",
+    hint: (days: number) =>
+      `Your weekly goal will be ${days} ${days === 1 ? "workout" : "workouts"}. A daily reminder at 18:00 skips days you already trained. Change both in Profile.`,
+  },
   days: {
     "Full Body": "Full Body",
     Upper: "Upper",
@@ -86,6 +108,10 @@ const pt: typeof en = {
     choice: {
       title: "Como você quer começar?",
       helper: "Você sempre pode editar, adicionar ou apagar treinos depois.",
+    },
+    program: {
+      title: "Escolha um programa",
+      helper: "Todos estão prontos para começar. Você pode editar qualquer treino depois.",
     },
     goal: {
       title: "Qual é o seu objetivo principal?",
@@ -121,7 +147,9 @@ const pt: typeof en = {
   savingProgress: (index: number, total: number) =>
     `Treino ${index} de ${total}`,
   choice: {
-    plan: "Quero um plano pronto",
+    program: "Escolher um programa pronto",
+    programHint: "Corpo inteiro, push pull legs, em casa e mais",
+    plan: "Montar um plano para mim",
     planHint: "Responda 5 perguntas rápidas",
     own: "Montar meus treinos",
     ownHint: "Escolha cada exercício você mesmo",
@@ -156,7 +184,23 @@ const pt: typeof en = {
     bodyweight: "Peso do corpo",
     bodyweightHint: "No máximo uma barra fixa e paralelas",
   },
+  programMeta: (days: number, minutes: number) =>
+    `${days}x por semana · ${minutes} min`,
+  programs: {
+    starter: { name: "Primeiros passos", description: "Dois dias leves de corpo inteiro para criar o hábito." },
+    fullBody: { name: "Corpo inteiro 3x", description: "O clássico para iniciantes: corpo todo, três dias." },
+    strength: { name: "Força 3x", description: "Exercícios principais pesados, 5 reps, descanso maior." },
+    upperLower: { name: "Superior / Inferior", description: "Quatro dias alternando parte de cima e de baixo." },
+    ppl: { name: "Push Pull Legs", description: "Seis dias para quem já treina, cada músculo duas vezes por semana." },
+    dumbbells: { name: "Halteres em casa", description: "Corpo inteiro com halteres e um banco." },
+    bodyweight: { name: "Sem equipamento", description: "Treinos curtos de corpo inteiro só com o peso do corpo." },
+  },
   save: (count: number) => `Salvar ${count} treinos`,
+  goalReminder: {
+    title: "Me lembre de treinar",
+    hint: (days: number) =>
+      `Sua meta semanal será de ${days} ${days === 1 ? "treino" : "treinos"}. Um lembrete diário às 18:00 pula os dias em que você já treinou. Mude os dois no Perfil.`,
+  },
   days: {
     "Full Body": "Corpo inteiro",
     Upper: "Superior",

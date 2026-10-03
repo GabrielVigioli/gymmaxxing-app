@@ -6,10 +6,15 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useEffect, useState } from "react";
+import ShareSheet from "@/components/share/ShareSheet";
+import WorkoutShareCard, {
+  toShareExercises,
+  toShareMuscles,
+} from "@/components/share/WorkoutShareCard";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
-import { formatSessionDate } from "@/utils/formatSessionDate";
+import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
 import { formatVolume, formatWeight } from "@/utils/units";
@@ -27,14 +32,16 @@ type DetailSet = {
   setNumber: number;
   weight: number;
   reps: number;
-  rpe: number;
+  rpe: number | null;
 };
 
 type DetailExercise = {
   id: string;
   name: string;
+  muscleGroup: string;
   targetSets: number;
   sets: DetailSet[];
+  warmups: DetailSet[];
   records: BeatenRecord[];
   recordSets: Set<number>;
 };
@@ -69,6 +76,7 @@ export default function SessionDetailScreen() {
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [shareVisible, setShareVisible] = useState(false);
 
   const deleteSession = async () => {
     if (deleting) return;
@@ -115,22 +123,28 @@ export default function SessionDetailScreen() {
     const exercises: DetailExercise[] = [...data.session_exercises]
       .sort((a, b) => a.position - b.position)
       .map((exercise) => {
-        const sets = [...exercise.session_sets]
-          .sort((a, b) => a.set_number - b.set_number)
-          .map((set) => ({
-            id: set.id,
-            setNumber: set.set_number,
-            weight: set.weight,
-            reps: set.reps,
-            rpe: set.rpe,
-          }));
+        const toDetail = (set: (typeof exercise.session_sets)[number]) => ({
+          id: set.id,
+          setNumber: set.set_number,
+          weight: set.weight,
+          reps: set.reps,
+          rpe: set.rpe,
+        });
+        const ordered = [...exercise.session_sets].sort(
+          (a, b) => a.set_number - b.set_number,
+        );
+        // Recordes e contagem usam só as séries de trabalho; o volume inclui o aquecimento
+        const sets = ordered.filter((set) => !set.is_warmup).map(toDetail);
+        const warmups = ordered.filter((set) => set.is_warmup).map(toDetail);
         const previous = earlier.best[exercise.name];
 
         return {
           id: exercise.id,
           name: exercise.name,
+          muscleGroup: exercise.muscle_group,
           targetSets: exercise.target_sets,
           sets,
+          warmups,
           records: beatenRecords(sets, previous),
           recordSets: recordSetIndexes(sets, previous),
         };
@@ -190,10 +204,10 @@ export default function SessionDetailScreen() {
   }
 
   const allSets = detail.exercises.flatMap((exercise) => exercise.sets);
-  const totalVolume = allSets.reduce(
-    (acc, set) => acc + set.weight * set.reps,
-    0,
-  );
+  // Volume inclui o aquecimento; séries e recordes usam só as de trabalho
+  const totalVolume = detail.exercises
+    .flatMap((exercise) => [...exercise.warmups, ...exercise.sets])
+    .reduce((acc, set) => acc + set.weight * set.reps, 0);
 
   return (
     <View className="flex-1 bg-[#0A0A0A] pt-16">
@@ -275,12 +289,30 @@ export default function SessionDetailScreen() {
               </View>
             )}
 
+            {exercise.warmups.map((set) => (
+              <View
+                key={set.id}
+                className="mt-2 flex-row items-center"
+              >
+                <Text className="flex-1 text-sm text-amber-400">
+                  {t.execute.warmup.title(set.setNumber)}
+                </Text>
+                <Text
+                  className="text-sm font-semibold text-neutral-300"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                </Text>
+                <Text className="flex-1 text-right text-sm text-neutral-500"> </Text>
+              </View>
+            ))}
+
             {exercise.sets.map((set, index) => (
               <View
                 key={set.id}
-                className="mt-2 flex-row items-center justify-between"
+                className="mt-2 flex-row items-center"
               >
-                <Text className="text-sm text-neutral-500">
+                <Text className="flex-1 text-sm text-neutral-500">
                   {t.progress.session.set(set.setNumber)}
                   {exercise.recordSets.has(index) && (
                     <Text className="font-bold text-amber-400">
@@ -294,21 +326,63 @@ export default function SessionDetailScreen() {
                 >
                   {formatWeight(set.weight, unitSystem)} × {set.reps}
                 </Text>
-                <Text className="text-sm text-neutral-500">RPE {set.rpe}</Text>
+                <Text className="flex-1 text-right text-sm text-neutral-500">
+                  {set.rpe !== null ? `RPE ${set.rpe}` : ""}
+                </Text>
               </View>
             ))}
           </View>
         ))}
 
         <Pressable
+          onPress={() => setShareVisible(true)}
+          className="mt-4 rounded-2xl bg-green-500 py-4 active:opacity-80"
+        >
+          <Text className="text-center text-base font-bold text-white">
+            {t.progress.session.share}
+          </Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => setDeleteDialogVisible(true)}
-          className="mt-6 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
+          className="mt-4 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
         >
           <Text className="text-center text-base font-bold text-red-500">
             {t.progress.session.delete}
           </Text>
         </Pressable>
       </ScrollView>
+
+      <ShareSheet
+        visible={shareVisible}
+        onClose={() => setShareVisible(false)}
+        renderCard={(width, background) => (
+          <WorkoutShareCard
+            workoutName={detail.workoutName}
+            dateLabel={formatCardDate(detail.startedAt)}
+            durationSeconds={detail.durationSeconds}
+            totalSets={allSets.length}
+            totalVolume={totalVolume}
+            unitSystem={unitSystem}
+            muscles={toShareMuscles(
+              detail.exercises.map((exercise) => ({
+                name: exercise.name,
+                muscleGroup: exercise.muscleGroup,
+                sets: exercise.sets.length,
+              })),
+            )}
+            exercises={toShareExercises(
+              detail.exercises.map((exercise) => ({
+                name: exercise.name,
+                sets: exercise.sets,
+                hasRecord: exercise.records.length > 0,
+              })),
+            )}
+            width={width}
+            background={background}
+          />
+        )}
+      />
 
       <ConfirmDialog
         visible={deleteDialogVisible}

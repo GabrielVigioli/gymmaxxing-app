@@ -8,9 +8,6 @@
     "scheme": "gymmaxxing",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0A",
-    "splash": {
-      "backgroundColor": "#0A0A0A"
-    },
     "ios": {
       "icon": "./assets/images/icon.png"
     },
@@ -44,7 +41,17 @@
       ],
       "expo-image",
       "expo-web-browser",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gymmaxxing uses your location while you record cardio to measure distance and pace.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

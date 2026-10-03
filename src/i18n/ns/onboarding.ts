@@ -24,6 +24,11 @@ const en = {
       title: "How much do you weigh?",
       helper: "Strength levels compare what you lift to your bodyweight.",
     },
+    {
+      title: "Your body measurements",
+      helper:
+        "Optional. Fill in only what you want, or leave it blank. You can add or update these anytime in the Progress tab.",
+    },
   ],
   saveFailed: "Couldn't save your profile. Check your connection.",
   stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -76,6 +81,11 @@ const pt: typeof en = {
     {
       title: "Quanto você pesa?",
       helper: "Os níveis de força comparam o que você levanta com seu peso.",
+    },
+    {
+      title: "Suas medidas corporais",
+      helper:
+        "Opcional. Preencha só o que quiser, ou deixe em branco. Você pode adicionar ou atualizar quando quiser na aba Progresso.",
     },
   ],
   saveFailed: "Não foi possível salvar seu perfil. Confira sua conexão.",

@@ -1,11 +1,10 @@
 import { supabase } from "@/lib/supabase";
 
+import { getCurrentUser } from "@/lib/currentUser";
 export async function getPostLoginRoute(): Promise<
   "/Onboarding" | "/(tabs)/Home"
 > {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) return "/(tabs)/Home";
 

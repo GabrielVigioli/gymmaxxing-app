@@ -5,7 +5,7 @@ export type PastSet = {
   setNumber: number;
   weight: number;
   reps: number;
-  rpe: number;
+  rpe: number | null;
 };
 
 export type ExerciseHistory = {
@@ -28,7 +28,8 @@ export async function loadExerciseHistory(
     .select(
       "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe))",
     )
-    .in("session_exercises.name", exerciseNames);
+    .in("session_exercises.name", exerciseNames)
+    .eq("session_exercises.session_sets.is_warmup", false);
   if (before) query = query.lt("started_at", before);
 
   const { data, error } = await query.order("started_at", { ascending: false });

@@ -9,7 +9,6 @@ export type ActiveWorkout = {
   currentExerciseIndex: number;
   weight: number;
   reps: number;
-  rpe: number;
   restEndsAt: number | null;
   restTotal: number;
 };

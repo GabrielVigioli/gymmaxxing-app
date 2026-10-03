@@ -8,6 +8,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { ExerciseAdd } from "@/types/exerciseAdd";
 import AddExerciseSearch, { ExerciseOptionRow } from "./AddExerciseSearch";
 import AddedExercises, { ExerciseField } from "./AddedExercises";
+import { exercisesAlsoWorking } from "@/utils/workoutMuscles";
 import { exerciseLabel, foldText, muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
@@ -20,6 +21,7 @@ type AddExerciseModalProps = {
 
 const DEFAULT_SETS = 3;
 const DEFAULT_REPS = 10;
+const ALSO_LIMIT = 6;
 
 export default function AddExerciseModal({
   visible1,
@@ -47,6 +49,13 @@ export default function AddExerciseModal({
   }, []);
 
   const [search, setSearch] = useState("");
+  const [alsoOpen, setAlsoOpen] = useState<string[]>([]);
+  const toggleAlso = (muscle: string) =>
+    setAlsoOpen((prev) =>
+      prev.includes(muscle) ?
+        prev.filter((m) => m !== muscle)
+      : [...prev, muscle],
+    );
   const handleSearch = (text: string) => {
     setSearch(text);
   };
@@ -99,14 +108,29 @@ export default function AddExerciseModal({
 
   const searching = search.trim().length > 0;
 
-  const recommendedByMuscle = selectedMuscles
-    .map((muscle) => ({
-      muscle,
-      options: exercises.filter(
-        (exercise) => exercise.muscleGroup === muscle && !isAdded(exercise),
-      ),
+  const recommendedByMuscle = selectedMuscles.map((muscle) => ({
+    muscle,
+    options: exercises.filter(
+      (exercise) => exercise.muscleGroup === muscle && !isAdded(exercise),
+    ),
+  }));
+
+  // "Também trabalha": sem repetir o que já aparece em outra seção
+  const shownIds = new Set(
+    recommendedByMuscle.flatMap((group) => group.options.map((e) => e.id)),
+  );
+  const sections = recommendedByMuscle
+    .map((group) => ({
+      ...group,
+      also: exercisesAlsoWorking(group.muscle)
+        .filter((exercise) => {
+          if (isAdded(exercise) || shownIds.has(exercise.id)) return false;
+          shownIds.add(exercise.id);
+          return true;
+        })
+        .slice(0, ALSO_LIMIT),
     }))
-    .filter((group) => group.options.length > 0);
+    .filter((group) => group.options.length > 0 || group.also.length > 0);
   return (
     <Modal visible={visible1} animationType="slide">
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -141,7 +165,7 @@ export default function AddExerciseModal({
               />
             )}
 
-            {!searching && recommendedByMuscle.length > 0 && (
+            {!searching && sections.length > 0 && (
               <View className="mt-4 px-5">
                 <Text className="mb-1 text-lg font-bold text-white">
                   {t.workout.builder.recommended}
@@ -150,7 +174,7 @@ export default function AddExerciseModal({
                   {t.workout.builder.recommendedHint}
                 </Text>
 
-                {recommendedByMuscle.map(({ muscle, options }) => (
+                {sections.map(({ muscle, options, also }) => (
                   <View key={muscle} className="mb-2">
                     <Text className="mb-2 text-sm font-semibold text-green-500">
                       {muscleLabel(muscle)}
@@ -162,6 +186,33 @@ export default function AddExerciseModal({
                         onSelect={addExercise}
                       />
                     ))}
+                    {also.length > 0 && (
+                      <>
+                        <Pressable
+                          onPress={() => toggleAlso(muscle)}
+                          accessibilityRole="button"
+                          accessibilityState={{
+                            expanded: alsoOpen.includes(muscle),
+                          }}
+                          className="min-h-[44px] flex-row items-center justify-between active:opacity-70"
+                        >
+                          <Text className="text-sm text-neutral-400">
+                            {t.workout.builder.alsoWorks(muscleLabel(muscle))}
+                          </Text>
+                          <Text className="text-sm text-neutral-500">
+                            {alsoOpen.includes(muscle) ? "−" : "+"}
+                          </Text>
+                        </Pressable>
+                        {alsoOpen.includes(muscle) &&
+                          also.map((exercise) => (
+                            <ExerciseOptionRow
+                              key={exercise.id}
+                              exercise={exercise}
+                              onSelect={addExercise}
+                            />
+                          ))}
+                      </>
+                    )}
                   </View>
                 ))}
               </View>

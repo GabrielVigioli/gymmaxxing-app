@@ -52,7 +52,9 @@ export const suggestProgression = (
   const topWeight = Math.max(...lastSets.map((set) => set.weight));
   const working = lastSets.filter((set) => set.weight === topWeight);
   const hitAll = working.every((set) => set.reps >= targetReps);
-  const hardestRpe = Math.max(...working.map((set) => set.rpe));
+  // Séries sem RPE (a pessoa pulou a pergunta) não entram na conta
+  const rated = working.flatMap((set) => (set.rpe === null ? [] : [set.rpe]));
+  const hardestRpe = rated.length > 0 ? Math.max(...rated) : null;
 
   if (topWeight <= 0) {
     const bestReps = Math.max(...working.map((set) => set.reps));
@@ -82,7 +84,7 @@ export const suggestProgression = (
     };
   }
 
-  if (hardestRpe > MAX_RPE_TO_INCREASE) {
+  if (hardestRpe !== null && hardestRpe > MAX_RPE_TO_INCREASE) {
     return {
       kind: "repeat",
       weight: topWeight,
@@ -96,11 +98,14 @@ export const suggestProgression = (
     kind: "increase",
     weight: topWeight + increment,
     reps: targetReps,
-    reason: text.increase(
-      targetReps,
-      last,
-      hardestRpe,
-      formatWeight(increment, unitSystem),
-    ),
+    reason:
+      hardestRpe === null ?
+        text.increaseNoRpe(targetReps, last, formatWeight(increment, unitSystem))
+      : text.increase(
+          targetReps,
+          last,
+          hardestRpe,
+          formatWeight(increment, unitSystem),
+        ),
   };
 };

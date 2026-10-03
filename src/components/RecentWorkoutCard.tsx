@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { formatTime } from "@/utils/formatTime";
 import { formatSessionDate } from "@/utils/formatSessionDate";
 import { useI18n } from "@/i18n";
@@ -29,7 +30,7 @@ export default function RecentWorkoutCard({
       className="flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5 active:opacity-80"
     >
       <View className="mr-4 h-12 w-12 items-center justify-center rounded-full bg-green-500/10">
-        <Text className="text-2xl">✅</Text>
+        <Ionicons name="barbell" size={24} color="#22c55e" />
       </View>
 
       <View className="flex-1">

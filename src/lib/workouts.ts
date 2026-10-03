@@ -3,6 +3,7 @@ import { Tables } from "@/types/database.types";
 import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { calculateEstimateTime } from "@/utils/calculateEstimatedTime";
+import { deriveMuscleGroups } from "@/utils/workoutMuscles";
 
 type WorkoutRow = Tables<"workouts"> & {
   workout_exercises: Tables<"workout_exercises">[];
@@ -24,7 +25,9 @@ const toWorkout = (row: WorkoutRow): Workout => {
   return {
     id: row.id,
     name: row.name ?? "Workout",
-    muscleGroups: row.muscle_groups,
+    // Vem dos exercícios; a coluna (foco escolhido) só vale se não há exercícios
+    muscleGroups: deriveMuscleGroups(exercises, row.muscle_groups),
+    focusMuscles: row.muscle_groups,
     // Calculado na hora para treinos antigos também usarem a conta atual
     estimatedTime: calculateEstimateTime(exercises),
     exercises,

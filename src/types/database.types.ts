@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      body_measurements: {
+        Row: {
+          arm_cm: number | null
+          calf_cm: number | null
+          chest_cm: number | null
+          created_at: string
+          hips_cm: number | null
+          id: string
+          measured_on: string
+          neck_cm: number | null
+          thigh_cm: number | null
+          user_id: string
+          waist_cm: number | null
+        }
+        Insert: {
+          arm_cm?: number | null
+          calf_cm?: number | null
+          chest_cm?: number | null
+          created_at?: string
+          hips_cm?: number | null
+          id?: string
+          measured_on?: string
+          neck_cm?: number | null
+          thigh_cm?: number | null
+          user_id?: string
+          waist_cm?: number | null
+        }
+        Update: {
+          arm_cm?: number | null
+          calf_cm?: number | null
+          chest_cm?: number | null
+          created_at?: string
+          hips_cm?: number | null
+          id?: string
+          measured_on?: string
+          neck_cm?: number | null
+          thigh_cm?: number | null
+          user_id?: string
+          waist_cm?: number | null
+        }
+        Relationships: []
+      }
       body_weights: {
         Row: {
           created_at: string
@@ -38,6 +80,42 @@ export type Database = {
         }
         Relationships: []
       }
+      cardio_sessions: {
+        Row: {
+          created_at: string
+          distance_m: number | null
+          duration_seconds: number
+          id: string
+          kind: string
+          performed_on: string
+          source: string
+          started_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          distance_m?: number | null
+          duration_seconds: number
+          id?: string
+          kind: string
+          performed_on?: string
+          source?: string
+          started_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          distance_m?: number | null
+          duration_seconds?: number
+          id?: string
+          kind?: string
+          performed_on?: string
+          source?: string
+          started_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_year: number | null
@@ -47,6 +125,7 @@ export type Database = {
           unit_system: string
           updated_at: string
           user_id: string
+          weekly_goal: number
           weight_kg: number | null
         }
         Insert: {
@@ -57,6 +136,7 @@ export type Database = {
           unit_system?: string
           updated_at?: string
           user_id?: string
+          weekly_goal?: number
           weight_kg?: number | null
         }
         Update: {
@@ -67,6 +147,7 @@ export type Database = {
           unit_system?: string
           updated_at?: string
           user_id?: string
+          weekly_goal?: number
           weight_kg?: number | null
         }
         Relationships: []
@@ -132,8 +213,9 @@ export type Database = {
         Row: {
           completed_at: string
           id: string
+          is_warmup: boolean
           reps: number
-          rpe: number
+          rpe: number | null
           session_exercise_id: string
           set_number: number
           user_id: string
@@ -142,8 +224,9 @@ export type Database = {
         Insert: {
           completed_at: string
           id?: string
+          is_warmup?: boolean
           reps: number
-          rpe: number
+          rpe?: number | null
           session_exercise_id: string
           set_number: number
           user_id?: string
@@ -152,8 +235,9 @@ export type Database = {
         Update: {
           completed_at?: string
           id?: string
+          is_warmup?: boolean
           reps?: number
-          rpe?: number
+          rpe?: number | null
           session_exercise_id?: string
           set_number?: number
           user_id?: string

@@ -1,4 +1,4 @@
-import { MuscleGroup } from "@/data/muscleGroups";
+import type { MuscleGroup } from "@/data/muscleGroups";
 
 export type ExerciseAdd = {
   id: string;

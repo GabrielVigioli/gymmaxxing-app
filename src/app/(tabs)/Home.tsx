@@ -9,13 +9,15 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import WorkoutCard from "@/components/WorkoutCard";
 import YourWeek from "@/components/YourWeek";
+import CardioSummary from "@/components/CardioSummary";
 import RecentWorkoutCard, {
   RecentWorkout,
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
 import { fetchWorkouts } from "@/lib/workouts";
+import { flushPendingSaves } from "@/lib/pendingSaves";
+import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { Workout } from "@/types/workout";
-import { Week } from "@/types/week";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
 import {
   ActiveWorkout,
@@ -32,6 +34,7 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { useI18n } from "@/i18n";
 import { Dictionary } from "@/i18n/en";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type TodayWorkout = {
   workout: Workout;
   lastDoneAt?: string;
@@ -53,21 +56,21 @@ export default function HomeScreen() {
   const [isReady, setIsReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [today, setToday] = useState<TodayWorkout | null>(null);
-  const [week, setWeek] = useState<Week>({
-    workoutsThisWeek: 0,
-    totalVolume: 0,
-    streak: 0,
-  });
+  // Calculada na renderização: a meta pode chegar depois dos treinos
+  const [weekSessions, setWeekSessions] = useState<
+    { startedAt: string; volume: number }[]
+  >([]);
   const [recent, setRecent] = useState<RecentWorkout | null>(null);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(
     null,
   );
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
+  const goal = useWeeklyGoal();
+  const week = computeWeekStats(weekSessions, goal.perWeek);
+
   const getData = async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       router.replace("/Login");
@@ -81,7 +84,7 @@ export default function HomeScreen() {
       supabase
         .from("workout_sessions")
         .select(
-          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe))",
+          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe, is_warmup))",
         )
         .order("started_at", { ascending: false })
         .limit(200),
@@ -97,9 +100,11 @@ export default function HomeScreen() {
     setLoadFailed(false);
 
     const sessions = sessionsResult.data.map((session) => {
-      const sets = session.session_exercises.flatMap(
+      const allSets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
       );
+      // Volume inclui o aquecimento; séries e recordes usam só as de trabalho
+      const sets = allSets.filter((set) => !set.is_warmup);
 
       return {
         id: session.id,
@@ -108,16 +113,16 @@ export default function HomeScreen() {
         startedAt: session.started_at,
         finishedAt: session.finished_at,
         sets,
-        volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        volume: allSets.reduce((acc, set) => acc + set.weight * set.reps, 0),
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
-          sets: exercise.session_sets.length,
+          sets: exercise.session_sets.filter((set) => !set.is_warmup).length,
         })),
       };
     });
 
-    setWeek(computeWeekStats(sessions));
+    setWeekSessions(sessions);
 
     const last = sessions[0];
     setRecent(
@@ -135,11 +140,13 @@ export default function HomeScreen() {
             ),
           ),
           totalSets: last.sets.length,
-          averageRpe:
-            last.sets.length > 0 ?
-              last.sets.reduce((acc, set) => acc + set.rpe, 0) /
-              last.sets.length
-            : null,
+          averageRpe: (() => {
+            const rated = last.sets.filter((set) => set.rpe !== null);
+            return rated.length > 0 ?
+                rated.reduce((acc, set) => acc + (set.rpe as number), 0) /
+                  rated.length
+              : null;
+          })(),
         }
       : null,
     );
@@ -181,6 +188,10 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       getData();
+      // Sem esperar a rede: se algum treino pendente subiu, recarrega para ele aparecer
+      flushPendingSaves().then((sent) => {
+        if (sent > 0) getData();
+      });
     }, []),
   );
 
@@ -324,7 +335,7 @@ export default function HomeScreen() {
             {t.home.week.subtitle}
           </Text>
 
-          <YourWeek week={week} />
+          <YourWeek week={week} goal={goal.perWeek} />
         </View>
 
         <View>
@@ -352,6 +363,8 @@ export default function HomeScreen() {
             </View>
           }
         </View>
+
+        <CardioSummary />
       </ScrollView>
 
       <ConfirmDialog

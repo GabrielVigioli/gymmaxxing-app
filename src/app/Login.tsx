@@ -16,7 +16,10 @@ import { useI18n } from "@/i18n";
 
 export default function Login() {
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ email?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    confirmed?: string;
+  }>();
   const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -70,6 +73,11 @@ export default function Login() {
               {t.auth.login.subtitle}
             </Text>
           </View>
+          {params.confirmed && (
+            <Text className="mb-6 text-sm text-[#A1A1AA]">
+              {t.auth.login.maybeConfirmed}
+            </Text>
+          )}
           <GoogleButton disabled={loading} onError={setErrorMessage} />
           <OrDivider />
 

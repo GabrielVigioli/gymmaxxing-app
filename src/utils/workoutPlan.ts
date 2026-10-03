@@ -21,6 +21,20 @@ export type PlannedWorkout = {
 };
 
 export const DAYS_RANGE = { min: 2, max: 6 };
+
+// Programas prontos: respostas fixas do questionário, para quem prefere escolher
+// um nome a responder perguntas. Nome e descrição ficam em i18n (plan.programs)
+export const PROGRAMS = [
+  { id: "starter", icon: "🌱", answers: { goal: "general", experience: "beginner", daysPerWeek: 2, minutesPerSession: 45, equipment: "gym" } },
+  { id: "fullBody", icon: "💪", answers: { goal: "muscle", experience: "beginner", daysPerWeek: 3, minutesPerSession: 60, equipment: "gym" } },
+  { id: "strength", icon: "🏋️", answers: { goal: "strength", experience: "intermediate", daysPerWeek: 3, minutesPerSession: 75, equipment: "gym" } },
+  { id: "upperLower", icon: "⚖️", answers: { goal: "muscle", experience: "intermediate", daysPerWeek: 4, minutesPerSession: 60, equipment: "gym" } },
+  { id: "ppl", icon: "🔥", answers: { goal: "muscle", experience: "advanced", daysPerWeek: 6, minutesPerSession: 60, equipment: "gym" } },
+  { id: "dumbbells", icon: "🏠", answers: { goal: "muscle", experience: "beginner", daysPerWeek: 3, minutesPerSession: 45, equipment: "dumbbells" } },
+  { id: "bodyweight", icon: "🤸", answers: { goal: "general", experience: "beginner", daysPerWeek: 3, minutesPerSession: 30, equipment: "bodyweight" } },
+] as const satisfies readonly { id: string; icon: string; answers: PlanAnswers }[];
+
+export type ProgramId = (typeof PROGRAMS)[number]["id"];
 export const SESSION_MINUTES = [30, 45, 60, 75] as const;
 
 // Movimentos que um dia de treino pode pedir. Cada um tem opções por

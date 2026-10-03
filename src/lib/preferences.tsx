@@ -9,6 +9,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { UnitSystem } from "@/utils/units";
 
+import { getCurrentUser } from "@/lib/currentUser";
 export type Sex = "male" | "female";
 
 export type Profile = {
@@ -36,9 +37,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const refresh = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       setProfile(null);

@@ -1,3 +1,4 @@
+import "@/lib/webCrypto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { Database } from "@/types/database.types";
@@ -15,6 +16,9 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // PKCE: o code do link só vale com o verifier guardado neste aparelho,
+      // então um link plantado por outro app não cria sessão
+      flowType: "pkce",
     },
   }
 );

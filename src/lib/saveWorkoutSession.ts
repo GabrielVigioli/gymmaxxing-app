@@ -20,13 +20,25 @@ export async function saveWorkoutSession(
       target_sets: exercise.targetSets,
       target_reps: exercise.targetReps,
       target_weight: exercise.targetWeight ?? null,
-      sets: exercise.sets.map((set) => ({
-        set_number: set.setNumber,
-        weight: set.weight,
-        reps: set.reps,
-        rpe: set.rpe,
-        completed_at: set.completedAt,
-      })),
+      // Aquecimentos vão primeiro e marcados; as telas de volume e recordes os ignoram
+      sets: [
+        ...(exercise.warmups ?? []).map((set) => ({
+          set_number: set.setNumber,
+          weight: set.weight,
+          reps: set.reps,
+          rpe: null,
+          completed_at: set.completedAt,
+          is_warmup: true,
+        })),
+        ...exercise.sets.map((set) => ({
+          set_number: set.setNumber,
+          weight: set.weight,
+          reps: set.reps,
+          rpe: set.rpe,
+          completed_at: set.completedAt,
+          is_warmup: false,
+        })),
+      ],
     })),
   });
 

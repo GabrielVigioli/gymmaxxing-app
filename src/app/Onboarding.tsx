@@ -11,6 +11,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { usePreferences } from "@/lib/preferences";
 import { logBodyWeight } from "@/lib/bodyWeight";
+import {
+  MEASUREMENT_KEYS,
+  MeasurementKey,
+  MeasurementValues,
+  logBodyMeasurements,
+} from "@/lib/bodyMeasurements";
+import { cleanDecimal } from "@/components/progress/BodyWeightCard";
 import SetStepper from "@/components/execute/SetStepper";
 import ChoiceCard from "@/components/ChoiceCard";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -23,11 +30,15 @@ import {
 } from "@/utils/units";
 import { LANGUAGES, useI18n } from "@/i18n";
 
+import { getCurrentUser } from "@/lib/currentUser";
 type Sex = "male" | "female";
 
 const AGE_RANGE = { min: 13, max: 100 };
 const HEIGHT_CM_RANGE = { min: 120, max: 230 };
 const WEIGHT_KG_RANGE = { min: 30, max: 250 };
+const MEASURE_CM_RANGE = { min: 5, max: 300 };
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
 
 const clamp = (value: number, range: { min: number; max: number }) =>
   Math.min(range.max, Math.max(range.min, value));
@@ -93,6 +104,9 @@ export default function OnboardingScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [prefilled, setPrefilled] = useState(false);
   const [step, setStep] = useState(0);
+  const [measureText, setMeasureText] = useState<
+    Partial<Record<MeasurementKey, string>>
+  >({});
 
   useEffect(() => {
     if (!isEdit || !profile || prefilled) return;
@@ -115,15 +129,30 @@ export default function OnboardingScreen() {
 
   const weightStep = unitSystem === "imperial" ? KG_PER_LB : 1;
 
+  // Medidas opcionais: só os campos preenchidos, já em cm
+  const measures: MeasurementValues = {};
+  let measuresInvalid = false;
+  for (const key of MEASUREMENT_KEYS) {
+    const text = measureText[key];
+    if (!text) continue;
+    const n = Number(text);
+    const cm = round1(unitSystem === "imperial" ? n * CM_PER_INCH : n);
+    if (!Number.isFinite(n) || cm < MEASURE_CM_RANGE.min || cm > MEASURE_CM_RANGE.max)
+      measuresInvalid = true;
+    else measures[key] = cm;
+  }
+  const measureRange =
+    unitSystem === "imperial" ?
+      `${Math.ceil(MEASURE_CM_RANGE.min / CM_PER_INCH)}–${Math.floor(MEASURE_CM_RANGE.max / CM_PER_INCH)} in`
+    : `${MEASURE_CM_RANGE.min}–${MEASURE_CM_RANGE.max} cm`;
+
   const saveProfile = async (skip: boolean) => {
     if (saving) return;
 
     setSaving(true);
     setErrorMessage(null);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
 
     if (!user) {
       setSaving(false);
@@ -167,6 +196,11 @@ export default function OnboardingScreen() {
       await logBodyWeight(weightKg);
     }
 
+    // Medidas são opcionais e também não bloqueiam se falharem
+    if (!skip && !isEdit && Object.keys(measures).length > 0) {
+      await logBodyMeasurements(measures);
+    }
+
     await refresh();
     setSaving(false);
 
@@ -183,7 +217,7 @@ export default function OnboardingScreen() {
   if (!isEdit) {
     const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
-    const canGoNext = step !== 2 || sex !== null;
+    const canGoNext = (step !== 2 || sex !== null) && (step !== 6 || !measuresInvalid);
 
     const heightControl =
       unitSystem === "metric" ?
@@ -324,7 +358,51 @@ export default function OnboardingScreen() {
             />
           )}
 
-          {step >= 3 && (
+          {step === 6 && (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {MEASUREMENT_KEYS.map((key) => (
+                <View
+                  key={key}
+                  className="mb-3 flex-row items-center justify-between"
+                >
+                  <Text className="text-base text-neutral-300">
+                    {t.progress.bodyMeasurements.keys[key]}
+                  </Text>
+                  <View className="w-36 flex-row items-center rounded-xl border border-neutral-800 bg-[#151515] px-3">
+                    <TextInput
+                      value={measureText[key] ?? ""}
+                      onChangeText={(text) =>
+                        setMeasureText((prev) => ({
+                          ...prev,
+                          [key]: cleanDecimal(text),
+                        }))
+                      }
+                      keyboardType="decimal-pad"
+                      placeholder="–"
+                      placeholderTextColor="#52525b"
+                      accessibilityLabel={`${t.progress.bodyMeasurements.keys[key]} (${unitSystem === "imperial" ? "in" : "cm"})`}
+                      className="flex-1 py-3 text-right text-base font-semibold text-white"
+                      style={{ minWidth: 0 }}
+                      maxLength={6}
+                    />
+                    <Text className="ml-2 text-sm font-semibold text-neutral-500">
+                      {unitSystem === "imperial" ? "in" : "cm"}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              {measuresInvalid && (
+                <Text className="text-sm text-red-400">
+                  {t.progress.bodyMeasurements.rangeInvalid(measureRange)}
+                </Text>
+              )}
+            </ScrollView>
+          )}
+
+          {step >= 3 && step <= 5 && (
             <Text className="mt-6 text-center text-sm text-neutral-500">
               {t.common.holdToChangeFaster}
             </Text>
