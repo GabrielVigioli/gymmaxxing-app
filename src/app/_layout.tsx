@@ -46,6 +46,23 @@ export default function RootLayout() {
                 options={{ headerShown: false }}
               />
               <Stack.Screen
+                name="FriendProfile"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
+                name="Challenge"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen name="Settings" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="invite/[username]"
+                options={{ headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="i/[username]"
+                options={{ headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />

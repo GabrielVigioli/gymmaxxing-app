@@ -42,3 +42,8 @@ example
 /ios
 /android
 marketing/
+src/utils/capacitacao.js
+
+# segredos locais e estado do supabase cli
+.env
+supabase/.temp/

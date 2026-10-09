@@ -31,6 +31,7 @@ import {
 import { LANGUAGES, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { isValidUsername, setUsername } from "@/lib/social";
 type Sex = "male" | "female";
 
 const AGE_RANGE = { min: 13, max: 100 };
@@ -104,6 +105,8 @@ export default function OnboardingScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [prefilled, setPrefilled] = useState(false);
   const [step, setStep] = useState(0);
+  const [username, setUsernameText] = useState("");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [measureText, setMeasureText] = useState<
     Partial<Record<MeasurementKey, string>>
   >({});
@@ -151,6 +154,7 @@ export default function OnboardingScreen() {
 
     setSaving(true);
     setErrorMessage(null);
+    setUsernameError(null);
 
     const user = await getCurrentUser();
 
@@ -190,6 +194,17 @@ export default function OnboardingScreen() {
       return;
     }
 
+    // Username é obrigatório no fluxo completo (não no pular). Vem antes do
+    // peso/medidas para que um retry não duplique esses registros
+    if (!skip && !isEdit) {
+      const result = await setUsername(username);
+      if (!result.ok) {
+        setSaving(false);
+        setUsernameError(t.social.errors[result.error]);
+        return;
+      }
+    }
+
     // O peso informado vira um registro do Body weight (conta nova, ou peso
     // mudado no perfil). Se falhar, o perfil já está salvo; não bloqueia
     if (!skip && (!isEdit || weightKg !== profile?.weightKg)) {
@@ -217,7 +232,8 @@ export default function OnboardingScreen() {
   if (!isEdit) {
     const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
-    const canGoNext = (step !== 2 || sex !== null) && (step !== 6 || !measuresInvalid);
+    const canGoNext = (step !== 2 || sex !== null) && (step !== 6 || !measuresInvalid) &&
+      (step !== 7 || isValidUsername(username));
 
     const heightControl =
       unitSystem === "metric" ?
@@ -400,6 +416,27 @@ export default function OnboardingScreen() {
                 </Text>
               )}
             </ScrollView>
+          )}
+
+          {step === 7 && (
+            <>
+              <TextInput
+                value={username}
+                onChangeText={(text) => {
+                  setUsernameText(text);
+                  setUsernameError(null);
+                }}
+                placeholder={t.social.placeholder}
+                placeholderTextColor="#71717A"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={20}
+                className="rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
+              />
+              {usernameError && (
+                <Text className="mt-3 text-sm text-red-400">{usernameError}</Text>
+              )}
+            </>
           )}
 
           {step >= 3 && step <= 5 && (

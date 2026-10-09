@@ -6,6 +6,7 @@ import onboarding from "@/i18n/ns/onboarding";
 import plan from "@/i18n/ns/plan";
 import profile from "@/i18n/ns/profile";
 import progress from "@/i18n/ns/progress";
+import social from "@/i18n/ns/social";
 import stats from "@/i18n/ns/stats";
 import workout from "@/i18n/ns/workout";
 import { Dictionary } from "@/i18n/en";
@@ -19,6 +20,7 @@ const ptBR: Dictionary = {
   plan: plan.pt,
   profile: profile.pt,
   progress: progress.pt,
+  social: social.pt,
   stats: stats.pt,
   workout: workout.pt,
 };

@@ -29,6 +29,11 @@ const en = {
       helper:
         "Optional. Fill in only what you want, or leave it blank. You can add or update these anytime in the Progress tab.",
     },
+    {
+      title: "Choose your username",
+      helper:
+        "Friends find you by it. 3 to 20 characters: letters, numbers and underscore.",
+    },
   ],
   saveFailed: "Couldn't save your profile. Check your connection.",
   stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
@@ -86,6 +91,11 @@ const pt: typeof en = {
       title: "Suas medidas corporais",
       helper:
         "Opcional. Preencha só o que quiser, ou deixe em branco. Você pode adicionar ou atualizar quando quiser na aba Progresso.",
+    },
+    {
+      title: "Escolha seu username",
+      helper:
+        "Seus amigos te encontram por ele. De 3 a 20 caracteres: letras, números e underscore.",
     },
   ],
   saveFailed: "Não foi possível salvar seu perfil. Confira sua conexão.",

@@ -8,11 +8,14 @@ import {
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { Avatar } from "@/components/social/SocialUi";
 import { supabase } from "@/lib/supabase";
+import { unregisterPush } from "@/lib/pushNotifications";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
-import WeeklyGoalCard from "@/components/profile/WeeklyGoalCard";
+import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
+import { ChallengeMedals, fetchChallengeMedals } from "@/lib/challenges";
 import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { computeStreak } from "@/utils/streak";
 import {
@@ -37,9 +40,11 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { LANGUAGES, exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { getMyUsername } from "@/lib/social";
+import UsernameEditModal from "@/components/social/UsernameEditModal";
 const MUSCLE_MAP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -53,7 +58,6 @@ const getRecoveryIntensity = (percent: number) => {
   if (percent >= 40) return 2;
   return 1;
 };
-
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -70,10 +74,16 @@ function StatTile({ label, value }: { label: string; value: string }) {
 }
 
 export default function ProfileScreen() {
-  const { t, language, setLanguage } = useI18n();
+  const { t } = useI18n();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [memberSince, setMemberSince] = useState("");
+  const [medals, setMedals] = useState<ChallengeMedals | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
+  const [usernameModal, setUsernameModal] = useState(false);
+  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [startedAts, setStartedAts] = useState<string[]>([]);
   const goal = useWeeklyGoal();
@@ -88,13 +98,8 @@ export default function ProfileScreen() {
     Record<string, number>
   >({});
   const [mapMode, setMapMode] = useState<MapMode>("recovery");
-  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [loading, setLoading] = useState(true);
   const { profile, unitSystem } = usePreferences();
-  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
-  const [deletingAccount, setDeletingAccount] = useState(false);
-  const [deleteFailed, setDeleteFailed] = useState(false);
 
   const loadProfile = async () => {
     const user = await getCurrentUser();
@@ -105,15 +110,19 @@ export default function ProfileScreen() {
     }
 
     setName(user.user_metadata.name ?? "");
-    setEmail(user.email ?? "");
+    // Sem rede, o username só não aparece
+    getMyUsername()
+      .then(setUsername)
+      .catch(() => {});
 
-    setMemberSince(user.created_at);
-
+    // Medalhas em paralelo com os treinos: o card aparece junto com o resto
+    const medalsRequest = fetchChallengeMedals(user.id);
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
         "id, started_at, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
       );
+    setMedals(await medalsRequest);
 
     if (error) {
       console.log("Erro ao carregar estatísticas:", error);
@@ -166,12 +175,14 @@ export default function ProfileScreen() {
       .flatMap((session) => session.session_exercises)
       .filter((exercise) => STRENGTH_LIFTS.includes(exercise.name))
       .forEach((exercise) => {
-        exercise.session_sets.filter((set) => !set.is_warmup).forEach((set) => {
-          bestByLift[exercise.name] = Math.max(
-            bestByLift[exercise.name] ?? 0,
-            estimateOneRepMax(set.weight, set.reps),
-          );
-        });
+        exercise.session_sets
+          .filter((set) => !set.is_warmup)
+          .forEach((set) => {
+            bestByLift[exercise.name] = Math.max(
+              bestByLift[exercise.name] ?? 0,
+              estimateOneRepMax(set.weight, set.reps),
+            );
+          });
       });
     setBestOneRepMax(bestByLift);
     setLoading(false);
@@ -208,6 +219,7 @@ export default function ProfileScreen() {
     if (loggingOut) return;
 
     setLoggingOut(true);
+    await unregisterPush();
     const { error } = await supabase.auth.signOut();
     setLoggingOut(false);
 
@@ -232,8 +244,6 @@ export default function ProfileScreen() {
       </View>
     );
   }
-
-  const initial = (name || email).charAt(0).toUpperCase();
 
   const trainedRanked = Object.entries(setsByGroup)
     .filter(([, sets]) => effectiveSets(sets) > 0)
@@ -274,27 +284,30 @@ export default function ProfileScreen() {
     <View className="flex-1 bg-[#0A0A0A]">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-5 pt-28 pb-10"
+        contentContainerClassName="px-5 pt-20 pb-10"
         showsVerticalScrollIndicator={false}
       >
         <View className="items-center">
-          <View className="mb-4 h-24 w-24 items-center justify-center rounded-full bg-green-500/15">
-            <Text className="text-4xl font-bold text-green-500">{initial}</Text>
+          <View className="mb-4">
+            <Avatar name={username ?? name ?? "?"} size={96} />
           </View>
           <Text className="text-2xl font-bold text-white">
             {name || t.profile.yourProfile}
           </Text>
-          <Text className="mt-1 text-sm text-neutral-400">{email}</Text>
-          {memberSince !== "" && (
-            <Text className="mt-1 text-xs text-neutral-500">
-              {t.profile.memberSince(
-                t.profile.monthYear(
-                  t.dates.months[new Date(memberSince).getMonth()],
-                  new Date(memberSince).getFullYear(),
-                ),
-              )}
+          <Pressable
+            onPress={() => setUsernameModal(true)}
+            className="mt-1 flex-row items-center active:opacity-70"
+          >
+            <Text className="text-sm font-semibold text-green-500">
+              {username ? `@${username}` : t.social.addUsername}
             </Text>
-          )}
+            <Ionicons
+              name="pencil"
+              size={12}
+              color="#22c55e"
+              style={{ marginLeft: 6 }}
+            />
+          </Pressable>
 
           {profile?.heightCm && profile.weightKg && profile.birthYear ?
             <View className="mt-4 flex-row gap-2">
@@ -318,17 +331,34 @@ export default function ProfileScreen() {
             </Text>
           }
 
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: "/Onboarding", params: { mode: "edit" } })
-            }
-            className="mt-4 rounded-full border border-neutral-700 px-5 py-2 active:opacity-70"
-          >
-            <Text className="text-sm font-semibold text-white">
-              {t.profile.edit}
-            </Text>
-          </Pressable>
+          <View className="mt-4 flex-row items-center gap-2">
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/Onboarding",
+                  params: { mode: "edit" },
+                })
+              }
+              className="rounded-full border border-neutral-700 px-5 py-2 active:opacity-70"
+            >
+              <Text className="text-sm font-semibold text-white">
+                {t.profile.edit}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/Settings")}
+              accessibilityLabel={t.profile.settings.title}
+              className="flex-row items-center rounded-full border border-neutral-700 px-4 py-2 active:opacity-70"
+            >
+              <Ionicons name="settings-sharp" size={14} color="#e5e5e5" />
+              <Text className="ml-2 text-sm font-semibold text-white">
+                {t.profile.settings.title}
+              </Text>
+            </Pressable>
+          </View>
         </View>
+
+        {medals && <ChallengeMedalsCard medals={medals} showEmptyHint />}
 
         <View className="mt-8 flex-row gap-3">
           <StatTile label={t.profile.workouts} value={String(totalWorkouts)} />
@@ -344,7 +374,23 @@ export default function ProfileScreen() {
           />
         </View>
 
-        <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+        <Pressable
+          onPress={() => router.push("/PersonalRecords")}
+          className="mt-4 flex-row items-center rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5 active:opacity-80"
+        >
+          <Text className="mr-4 text-3xl">🏆</Text>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-white">
+              {t.profile.prs.title}
+            </Text>
+            <Text className="mt-0.5 text-sm text-neutral-400">
+              {t.profile.prs.subtitle}
+            </Text>
+          </View>
+          <Text className="text-2xl text-neutral-500">›</Text>
+        </Pressable>
+
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="mb-4 flex-row rounded-xl bg-[#0A0A0A] p-1">
             {(
               [
@@ -382,15 +428,17 @@ export default function ProfileScreen() {
           <Text className="mt-1 mb-4 text-sm text-neutral-400">
             {mapMode === "recovery" ?
               t.profile.map.recoveryHint
-            : t.profile.map.trainedHint(MUSCLE_MAP_DAYS)
-            }
+            : t.profile.map.trainedHint(MUSCLE_MAP_DAYS)}
           </Text>
 
           {mapMode === "recovery" ?
             <MuscleMap
               intensityByGroup={recoveryIntensity}
               colors={recoveryColors}
-              legend={{ low: t.profile.map.fatigued, high: t.profile.map.ready }}
+              legend={{
+                low: t.profile.map.fatigued,
+                high: t.profile.map.ready,
+              }}
               rows={recoveryRows}
               emptyText=""
             />
@@ -478,22 +526,6 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable
-          onPress={() => router.push("/PersonalRecords")}
-          className="mt-8 flex-row items-center rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5 active:opacity-80"
-        >
-          <Text className="mr-4 text-3xl">🏆</Text>
-          <View className="flex-1">
-            <Text className="text-lg font-bold text-white">
-              {t.profile.prs.title}
-            </Text>
-            <Text className="mt-0.5 text-sm text-neutral-400">
-              {t.profile.prs.subtitle}
-            </Text>
-          </View>
-          <Text className="text-2xl text-neutral-500">›</Text>
-        </Pressable>
-
-        <Pressable
           onPress={() => router.navigate("/Progress")}
           className="mt-4 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5 active:opacity-80"
         >
@@ -508,44 +540,6 @@ export default function ProfileScreen() {
           </View>
           <Text className="text-2xl text-neutral-500">›</Text>
         </Pressable>
-
-        <WeeklyGoalCard />
-
-        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-          <View className="flex-row items-center">
-            <Ionicons name="language" size={20} color="#a3a3a3" />
-            <Text className="ml-2 text-lg font-bold text-white">
-              {t.profile.language.title}
-            </Text>
-          </View>
-          <Text className="mt-1 mb-4 text-sm text-neutral-400">
-            {t.profile.language.subtitle}
-          </Text>
-          <View className="flex-row rounded-xl bg-[#0A0A0A] p-1">
-            {LANGUAGES.map((option) => (
-              <Pressable
-                key={option.value}
-                onPress={() => setLanguage(option.value)}
-                className={
-                  language === option.value ?
-                    "flex-1 rounded-lg bg-neutral-800 py-2.5"
-                  : "flex-1 rounded-lg py-2.5"
-                }
-              >
-                <Text
-                  className={
-                    language === option.value ?
-                      "text-center text-sm font-semibold text-white"
-                    : "text-center text-sm font-semibold text-neutral-500"
-                  }
-                >
-                  {option.flag} {option.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
         <Pressable
           onPress={() => setLogoutDialogVisible(true)}
           className="mt-10 rounded-2xl border border-neutral-800 bg-[#151515] py-4 active:opacity-70"
@@ -607,6 +601,13 @@ export default function ProfileScreen() {
           if (loggingOut) return;
           setLogoutDialogVisible(false);
         }}
+      />
+
+      <UsernameEditModal
+        visible={usernameModal}
+        current={username}
+        onSaved={setUsername}
+        onClose={() => setUsernameModal(false)}
       />
     </View>
   );

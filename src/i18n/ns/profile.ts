@@ -1,6 +1,7 @@
 const en = {
   loading: "Loading your profile",
   yourProfile: "Your profile",
+  settings: { title: "Settings" },
   memberSince: (date: string) => `Member since ${date}`,
   monthYear: (month: string, year: number) => `${month} ${year}`,
   years: (years: number) => `${years} years`,
@@ -83,6 +84,7 @@ const en = {
 const pt: typeof en = {
   loading: "Carregando seu perfil",
   yourProfile: "Seu perfil",
+  settings: { title: "Ajustes" },
   memberSince: (date: string) => `Membro desde ${date}`,
   monthYear: (month: string, year: number) => `${month} de ${year}`,
   years: (years: number) => `${years} anos`,

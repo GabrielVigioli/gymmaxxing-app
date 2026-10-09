@@ -73,7 +73,7 @@ export default function WeeklyGoalCard() {
           label={text.less}
           onPress={() => update({ perWeek: Math.max(0, goal.perWeek - 1) })}
         />
-        <View className="items-center">
+        <View className="mx-3 flex-1 items-center">
           <Text
             className="text-3xl font-bold text-white"
             style={{ fontVariant: ["tabular-nums"] }}
@@ -81,7 +81,7 @@ export default function WeeklyGoalCard() {
             {goal.perWeek === 0 ? text.off : goal.perWeek}
           </Text>
           {goal.perWeek > 0 && (
-            <Text className="text-xs text-neutral-500">
+            <Text className="w-full text-center text-xs text-neutral-500">
               {text.perWeek(goal.perWeek)}
             </Text>
           )}

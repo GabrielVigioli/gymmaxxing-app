@@ -103,7 +103,7 @@ export default function HomeScreen() {
       const allSets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
       );
-      // Volume inclui o aquecimento; séries e recordes usam só as de trabalho
+      // Aquecimento não conta para volume, séries nem recordes
       const sets = allSets.filter((set) => !set.is_warmup);
 
       return {
@@ -113,7 +113,7 @@ export default function HomeScreen() {
         startedAt: session.started_at,
         finishedAt: session.finished_at,
         sets,
-        volume: allSets.reduce((acc, set) => acc + set.weight * set.reps, 0),
+        volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
         exercises: session.session_exercises.map((exercise) => ({
           name: exercise.name,
           muscleGroup: exercise.muscle_group,

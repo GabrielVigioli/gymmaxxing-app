@@ -3,6 +3,7 @@ const en = {
     Home: "Home",
     Workout: "Workout",
     Progress: "Progress",
+    Friends: "Friends",
     Profile: "Profile",
   },
   muscles: {
@@ -75,6 +76,7 @@ const pt: typeof en = {
     Home: "Início",
     Workout: "Treinos",
     Progress: "Progresso",
+    Friends: "Amigos",
     Profile: "Perfil",
   },
   muscles: {

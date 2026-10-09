@@ -136,7 +136,7 @@ function AddedExerciseRow({
             onChangeText={(value) => onChange("targetSets", Number(value))}
             keyboardType="number-pad"
             className="rounded-xl border border-neutral-800 bg-[#0A0A0A] p-3 text-center text-white"
-            maxLength={3}
+            maxLength={2}
           />
         </View>
 
@@ -151,7 +151,7 @@ function AddedExerciseRow({
             onChangeText={(value) => onChange("targetReps", Number(value))}
             keyboardType="number-pad"
             className="rounded-xl border border-neutral-800 bg-[#0A0A0A] p-3 text-center text-white"
-            maxLength={5}
+            maxLength={3}
           />
         </View>
 

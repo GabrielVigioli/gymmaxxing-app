@@ -116,26 +116,54 @@ export type Database = {
         }
         Relationships: []
       }
+      friendships: {
+        Row: {
+          addressee_id: string
+          created_at: string
+          id: string
+          requester_id: string
+          status: string
+        }
+        Insert: {
+          addressee_id: string
+          created_at?: string
+          id?: string
+          requester_id: string
+          status?: string
+        }
+        Update: {
+          addressee_id?: string
+          created_at?: string
+          id?: string
+          requester_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_year: number | null
           created_at: string
           height_cm: number | null
+          is_private: boolean
           sex: string | null
           unit_system: string
           updated_at: string
           user_id: string
           weekly_goal: number
+          username: string | null
           weight_kg: number | null
         }
         Insert: {
           birth_year?: number | null
           created_at?: string
           height_cm?: number | null
+          is_private?: boolean
           sex?: string | null
           unit_system?: string
           updated_at?: string
           user_id?: string
+          username?: string | null
           weekly_goal?: number
           weight_kg?: number | null
         }
@@ -143,10 +171,12 @@ export type Database = {
           birth_year?: number | null
           created_at?: string
           height_cm?: number | null
+          is_private?: boolean
           sex?: string | null
           unit_system?: string
           updated_at?: string
           user_id?: string
+          username?: string | null
           weekly_goal?: number
           weight_kg?: number | null
         }
@@ -374,6 +404,74 @@ export type Database = {
     }
     Functions: {
       delete_account: { Args: never; Returns: undefined }
+      weekly_leaderboard: {
+        Args: { p_week_start: string }
+        Returns: {
+          is_me: boolean
+          user_id: string
+          username: string | null
+          volume: number
+          workouts: number
+        }[]
+      }
+      challenge_scoreboard: { Args: { p_id: string }; Returns: Json }
+      create_challenge: {
+        Args: {
+          p_days: number
+          p_invitees: string[]
+          p_metrics: string[]
+          p_name: string
+        }
+        Returns: string
+      }
+      join_challenge: { Args: { p_id: string }; Returns: undefined }
+      leave_challenge: { Args: { p_id: string }; Returns: undefined }
+      delete_challenge: { Args: { p_id: string }; Returns: undefined }
+      challenge_medals: { Args: { p_user: string }; Returns: Json }
+      friend_feed: { Args: { p_before?: string }; Returns: Json }
+      toggle_reaction: {
+        Args: { p_emoji: string; p_event: string; p_owner: string; p_type: string }
+        Returns: boolean
+      }
+      register_push_token: {
+        Args: { p_locale: string; p_token: string }
+        Returns: undefined
+      }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      nudge_friend: { Args: { p_friend: string }; Returns: boolean }
+      duel_record: { Args: { p_friend: string }; Returns: Json }
+      list_challenges: { Args: never; Returns: Json }
+      respond_challenge_invite: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
+      friend_workouts: { Args: { p_friend: string }; Returns: Json }
+      friend_sessions: {
+        Args: { p_friend: string; p_limit?: number }
+        Returns: Json
+      }
+      list_friendships: {
+        Args: never
+        Returns: {
+          direction: string
+          friendship_id: string
+          last_workout_at: string | null
+          status: string
+          user_id: string
+          username: string
+        }[]
+      }
+      remove_friendship: { Args: { p_other: string }; Returns: undefined }
+      respond_friend_request: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
+      send_friend_request: { Args: { p_username: string }; Returns: string }
+      search_profiles: {
+        Args: { p_query: string }
+        Returns: { user_id: string; username: string }[]
+      }
+      set_username: { Args: { p_username: string }; Returns: undefined }
       save_workout_session: {
         Args: {
           p_exercises: Json

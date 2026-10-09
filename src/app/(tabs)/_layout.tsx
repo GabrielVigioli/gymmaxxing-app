@@ -1,8 +1,12 @@
 import { DarkTheme, ThemeProvider, Tabs } from "expo-router";
-import { ColorValue } from "react-native";
+import { useEffect } from "react";
+import { AppState, ColorValue } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import "../../global.css";
 import { useI18n } from "@/i18n";
+import { listFriendships, useIncomingCount } from "@/lib/social";
+import { Notifications, setupRestNotifications } from "@/lib/restNotification";
+import { openFromNotification, registerPush } from "@/lib/pushNotifications";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -20,8 +24,37 @@ const tabIcon =
     <Ionicons name={focused ? active : inactive} size={size} color={color} />
   );
 
+// Atualiza o badge de pedidos; falha de rede só deixa o número antigo
+const refreshIncoming = () => listFriendships().catch(() => {});
+
 export default function TabLayout() {
   const { t } = useI18n();
+  const incoming = useIncomingCount();
+
+  useEffect(() => {
+    setupRestNotifications();
+    registerPush();
+    refreshIncoming();
+
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshIncoming();
+    });
+    if (!Notifications) return () => appState.remove();
+
+    // App fechado: a notificação que abriu o app chega antes do listener
+    openFromNotification(Notifications.getLastNotificationResponse());
+    const received =
+      Notifications.addNotificationReceivedListener(refreshIncoming);
+    const tapped =
+      Notifications.addNotificationResponseReceivedListener(
+        openFromNotification,
+      );
+    return () => {
+      appState.remove();
+      received.remove();
+      tapped.remove();
+    };
+  }, []);
 
   return (
     <ThemeProvider value={DarkTheme}>
@@ -56,6 +89,15 @@ export default function TabLayout() {
           options={{
             title: t.tabs.Progress,
             tabBarIcon: tabIcon("stats-chart", "stats-chart-outline"),
+          }}
+        />
+        <Tabs.Screen
+          name="Friends"
+          options={{
+            title: t.tabs.Friends,
+            tabBarIcon: tabIcon("people", "people-outline"),
+            tabBarBadge: incoming > 0 ? incoming : undefined,
+            tabBarBadgeStyle: { backgroundColor: "#22c55e", color: "#fff" },
           }}
         />
         <Tabs.Screen

@@ -1,9 +1,9 @@
+import type { Href } from "expo-router";
 import { supabase } from "@/lib/supabase";
 
 import { getCurrentUser } from "@/lib/currentUser";
-export async function getPostLoginRoute(): Promise<
-  "/Onboarding" | "/(tabs)/Home"
-> {
+import { takePendingInvite } from "@/lib/social";
+export async function getPostLoginRoute(): Promise<Href> {
   const user = await getCurrentUser();
 
   if (!user) return "/(tabs)/Home";
@@ -19,5 +19,8 @@ export async function getPostLoginRoute(): Promise<
     return "/(tabs)/Home";
   }
 
-  return data ? "/(tabs)/Home" : "/Onboarding";
+  if (!data) return "/Onboarding";
+  // Convite aberto antes do login volta para a tela do convite
+  const invite = await takePendingInvite();
+  return invite ? (`/invite/${encodeURIComponent(invite)}` as Href) : "/(tabs)/Home";
 }
