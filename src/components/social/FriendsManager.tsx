@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
@@ -50,6 +51,7 @@ export default function FriendsManager({ username }: { username: string }) {
   const [toRemove, setToRemove] = useState<Friendship | null>(null);
   const [changes, setChanges] = useState(0);
   const [tab, setTab] = useState<"activity" | "friends">("activity");
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -90,6 +92,14 @@ export default function FriendsManager({ username }: { username: string }) {
       clearTimeout(timer);
     };
   }, [query]);
+
+  // Puxar pra atualizar: recarrega amigos e remonta ranking, desafios e feed
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setChanges((n) => n + 1);
+    setRefreshing(false);
+  };
 
   // Roda uma ação e recarrega a lista; trava toques repetidos enquanto isso
   const run = async (action: () => Promise<boolean>) => {
@@ -206,6 +216,15 @@ export default function FriendsManager({ username }: { username: string }) {
         className="flex-1"
         contentContainerClassName="pb-10"
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor="#22c55e"
+            colors={["#22c55e"]}
+            progressBackgroundColor="#202020"
+          />
+        }
       >
         {message && (
           <Text className="mb-3 text-center text-sm font-semibold text-red-500">
@@ -251,9 +270,9 @@ export default function FriendsManager({ username }: { username: string }) {
               <InviteButton username={username} />
             </View>
           )}
-          {/* key muda a cada ação na lista de amigos: remonta e recarrega o ranking */}
+          {/* key muda a cada ação na lista de amigos ou ao puxar pra atualizar: remonta e recarrega */}
           <LeaderboardCard key={changes} />
-          <ChallengesSection friends={friends} />
+          <ChallengesSection key={`ch-${changes}`} friends={friends} />
           <FeedSection key={`feed-${changes}`} />
         </View>
 

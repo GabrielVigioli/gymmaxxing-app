@@ -15,6 +15,7 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
 import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
+import { ChallengeMedals, fetchChallengeMedals } from "@/lib/challenges";
 import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { computeStreak } from "@/utils/streak";
 import {
@@ -75,9 +76,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
 export default function ProfileScreen() {
   const { t } = useI18n();
   const [name, setName] = useState("");
-  const [userId, setUserId] = useState("");
-  // Muda a cada carga do perfil para remontar o card de medalhas
-  const [loadCount, setLoadCount] = useState(0);
+  const [medals, setMedals] = useState<ChallengeMedals | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [usernameModal, setUsernameModal] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
@@ -111,19 +110,19 @@ export default function ProfileScreen() {
     }
 
     setName(user.user_metadata.name ?? "");
-    setUserId(user.id);
-    setLoadCount((n) => n + 1);
     // Sem rede, o username só não aparece
     getMyUsername()
       .then(setUsername)
       .catch(() => {});
 
-
+    // Medalhas em paralelo com os treinos: o card aparece junto com o resto
+    const medalsRequest = fetchChallengeMedals(user.id);
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
         "id, started_at, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
       );
+    setMedals(await medalsRequest);
 
     if (error) {
       console.log("Erro ao carregar estatísticas:", error);
@@ -335,7 +334,10 @@ export default function ProfileScreen() {
           <View className="mt-4 flex-row items-center gap-2">
             <Pressable
               onPress={() =>
-                router.push({ pathname: "/Onboarding", params: { mode: "edit" } })
+                router.push({
+                  pathname: "/Onboarding",
+                  params: { mode: "edit" },
+                })
               }
               className="rounded-full border border-neutral-700 px-5 py-2 active:opacity-70"
             >
@@ -356,9 +358,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {userId !== "" && (
-          <ChallengeMedalsCard key={loadCount} userId={userId} showEmptyHint />
-        )}
+        {medals && <ChallengeMedalsCard medals={medals} showEmptyHint />}
 
         <View className="mt-8 flex-row gap-3">
           <StatTile label={t.profile.workouts} value={String(totalWorkouts)} />

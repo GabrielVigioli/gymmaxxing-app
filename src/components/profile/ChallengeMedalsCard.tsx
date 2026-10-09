@@ -1,7 +1,6 @@
 import { View, Text } from "react-native";
-import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n";
-import { ChallengeMedals, fetchChallengeMedals } from "@/lib/challenges";
+import { ChallengeMedals } from "@/lib/challenges";
 
 const MEDALS = [
   { emoji: "🥇", color: "#f59e0b" },
@@ -10,28 +9,18 @@ const MEDALS = [
 ];
 
 // Estante de troféus: 1º, 2º e 3º lugares em desafios.
+// Quem usa busca as medalhas junto com o resto da tela, para o card não aparecer depois.
 // hideEmpty: some se não houver medalhas (perfil de amigo). showEmptyHint: incentivo quando vazio
 export default function ChallengeMedalsCard({
-  userId,
+  medals,
   hideEmpty,
   showEmptyHint,
 }: {
-  userId: string;
+  medals: ChallengeMedals | null;
   hideEmpty?: boolean;
   showEmptyHint?: boolean;
 }) {
   const { t } = useI18n();
-  const [medals, setMedals] = useState<ChallengeMedals | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchChallengeMedals(userId).then((result) => {
-      if (!cancelled) setMedals(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
 
   if (!medals) return null;
   const counts = [medals.first, medals.second, medals.third];

@@ -16,7 +16,11 @@ import {
   fetchFriendSessions,
   fetchFriendWorkouts,
 } from "@/lib/social";
-import { fetchDuelRecord } from "@/lib/challenges";
+import {
+  ChallengeMedals,
+  fetchChallengeMedals,
+  fetchDuelRecord,
+} from "@/lib/challenges";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ShareSheet from "@/components/share/ShareSheet";
 import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
@@ -60,12 +64,18 @@ export default function FriendProfile() {
   const [duel, setDuel] = useState<{ wins: number; losses: number } | null>(
     null,
   );
+  const [medals, setMedals] = useState<ChallengeMedals | null>(null);
   const duelTotal = duel ? duel.wins + duel.losses : 0;
 
   useEffect(() => {
     let cancelled = false;
-    fetchFriendSessions(userId).then((result) => {
+    // Medalhas junto com as sessões: o card aparece com o resto da tela
+    Promise.all([
+      fetchFriendSessions(userId),
+      fetchChallengeMedals(userId),
+    ]).then(([result, medalCounts]) => {
       if (cancelled) return;
+      setMedals(medalCounts);
       setState(
         result.ok ?
           { status: "ok", sessions: result.sessions }
@@ -185,7 +195,7 @@ export default function FriendProfile() {
           </Text>
         : state.status === "ok" ?
           <>
-            <ChallengeMedalsCard userId={userId} hideEmpty />
+            <ChallengeMedalsCard medals={medals} hideEmpty />
             {duel && duelTotal > 0 && (
               <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
                 <Text className="text-lg font-bold text-white">
