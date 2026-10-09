@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n";
 import {
   CHALLENGE_DAYS,
+  CHALLENGE_METRICS,
   ChallengeMetric,
   createChallenge,
 } from "@/lib/challenges";
@@ -34,7 +35,9 @@ export default function CreateChallengeModal({
 }: Props) {
   const { t } = useI18n();
   const [name, setName] = useState("");
-  const [metric, setMetric] = useState<ChallengeMetric>("workouts");
+  const [metrics, setMetrics] = useState<Set<ChallengeMetric>>(
+    new Set(["workouts"]),
+  );
   const [days, setDays] = useState<(typeof CHALLENGE_DAYS)[number]>(7);
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -55,7 +58,7 @@ export default function CreateChallengeModal({
     setError(null);
     const result = await createChallenge({
       name: name.trim(),
-      metric,
+      metrics: CHALLENGE_METRICS.filter((m) => metrics.has(m)),
       days,
       invitees: [...invited],
     });
@@ -113,17 +116,30 @@ export default function CreateChallengeModal({
 
             {label(t.social.challenges.metricLabel)}
             <View className="flex-row flex-wrap gap-2">
-              {chip(
-                t.social.challenges.metricWorkouts,
-                metric === "workouts",
-                () => setMetric("workouts"),
-              )}
-              {chip(
-                t.social.challenges.metricVolume,
-                metric === "volume",
-                () => setMetric("volume"),
+              {CHALLENGE_METRICS.map((m) =>
+                chip(t.social.challenges.metrics[m].label, metrics.has(m), () =>
+                  setMetrics((prev) => {
+                    const next = new Set(prev);
+                    // Mantém pelo menos uma métrica marcada
+                    if (next.has(m)) {
+                      if (next.size > 1) next.delete(m);
+                    } else next.add(m);
+                    return next;
+                  }),
+                ),
               )}
             </View>
+            {CHALLENGE_METRICS.filter((m) => metrics.has(m)).map((m) => (
+              <Text key={m} className="mt-2 text-xs text-neutral-400">
+                {t.social.challenges.metrics[m].hint}
+              </Text>
+            ))}
+            <Text className="mt-2 text-xs text-neutral-500">
+              {t.social.challenges.metricsHint}
+            </Text>
+            <Text className="mt-1 text-xs text-neutral-500">
+              {t.social.challenges.fairHint}
+            </Text>
 
             {label(t.social.challenges.durationLabel)}
             <View className="flex-row flex-wrap gap-2">

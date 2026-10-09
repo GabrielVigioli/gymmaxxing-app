@@ -3,11 +3,16 @@ import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/i18n";
+import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
 import {
   ChallengeDetail,
   ChallengeError,
+  deleteChallenge,
   fetchChallengeScoreboard,
+  METRIC_STYLE,
+  MULTI_STYLE,
+  ChallengeMetric,
   joinChallenge,
   leaveChallenge,
   respondChallengeInvite,
@@ -17,6 +22,41 @@ import { useTimeLeft } from "@/components/social/ChallengesSection";
 import { Avatar, Bar, timeProgress } from "@/components/social/SocialUi";
 
 const hasEnded = (endsAt: string) => new Date(endsAt).getTime() <= Date.now();
+
+type Tab = "overall" | ChallengeMetric;
+type ViewRow = { userId: string; username: string | null; isMe: boolean; score: number; parts?: { metric: ChallengeMetric; points: number }[] };
+
+// Pontos por posição em cada métrica (4º em diante vale o último)
+const POSITION_POINTS = [5, 3, 2, 1];
+
+// Ranking de uma aba. "overall" soma pontos por posição em cada métrica
+// (empate divide a posição; score 0 na métrica = 0 pontos)
+function rankRows(challenge: ChallengeDetail, tab: Tab): ViewRow[] {
+  // Pontos de um usuário em uma métrica
+  const pointsIn = (userId: string, m: ChallengeMetric) => {
+    const mine = challenge.rows.find((x) => x.userId === userId)?.scores[m] ?? 0;
+    if (mine <= 0) return 0;
+    const ahead = challenge.rows.filter((x) => (x.scores[m] ?? 0) > mine).length;
+    return POSITION_POINTS[Math.min(ahead, POSITION_POINTS.length - 1)];
+  };
+  const rows: ViewRow[] = challenge.rows.map((r) => {
+    const parts = challenge.metrics.map((m) => ({ metric: m, points: pointsIn(r.userId, m) }));
+    return {
+      userId: r.userId,
+      username: r.username,
+      isMe: r.isMe,
+      parts: tab === "overall" ? parts : undefined,
+      score:
+        tab === "overall" ?
+          parts.reduce((sum, p) => sum + p.points, 0)
+        : (r.scores[tab] ?? 0),
+    };
+  });
+  return rows.sort(
+    (a, b) =>
+      b.score - a.score || (a.username ?? "").localeCompare(b.username ?? ""),
+  );
+}
 
 type State =
   | { status: "loading" }
@@ -30,6 +70,8 @@ export default function Challenge() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [state, setState] = useState<State>({ status: "loading" });
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pickedTab, setPickedTab] = useState<Tab | null>(null);
   const [actionError, setActionError] = useState<ChallengeError | null>(null);
 
   const load = useCallback(async () => {
@@ -63,22 +105,34 @@ export default function Challenge() {
 
   const challenge = state.status === "ok" ? state.challenge : null;
   const ended = challenge ? hasEnded(challenge.endsAt) : false;
-  const top = challenge?.rows[0];
-  // Empate no topo (ou ninguém pontuou) não tem vencedor
+  const multi = (challenge?.metrics.length ?? 0) > 1;
+  // Aba escolhida; sem escolha usa o geral (ou a única métrica)
+  const tab: Tab =
+    pickedTab ?? (multi ? "overall" : (challenge?.metrics[0] ?? "workouts"));
+  const view = challenge ? rankRows(challenge, tab) : [];
+  const top = view[0];
+  // Vencedor: ranking geral (ou a única métrica). Empate no topo = sem vencedor
+  const finalRows =
+    challenge ? rankRows(challenge, multi ? "overall" : challenge.metrics[0]) : [];
   const winner =
-    ended && top && top.score > 0 && challenge?.rows[1]?.score !== top.score ?
-      top
+    (
+      ended &&
+      finalRows[0] &&
+      finalRows[0].score > 0 &&
+      finalRows[1]?.score !== finalRows[0].score
+    ) ?
+      finalRows[0]
     : null;
 
+  const style = tab === "overall" ? MULTI_STYLE : METRIC_STYLE[tab];
   const scoreText = (score: number) =>
-    challenge?.metric === "volume" ?
-      formatVolume(score, unitSystem)
-    : t.social.challenges.scoreWorkouts(score);
+    tab === "overall" ? t.social.challenges.points(score)
+    : tab === "volume" ? formatVolume(score, unitSystem)
+    : t.social.challenges.scores[tab](Math.round(score));
 
-  const volume = challenge?.metric === "volume";
-  const accent = ended ? "#71717A" : volume ? "#f59e0b" : "#22c55e";
+  const accent = ended ? "#71717A" : style.color;
   const best = top?.score ?? 0;
-  const myRank = challenge ? challenge.rows.findIndex((r) => r.isMe) + 1 : 0;
+  const myRank = view.findIndex((r) => r.isMe) + 1;
 
   const errors: Record<string, string> = t.social.challenges.errors;
 
@@ -107,7 +161,7 @@ export default function Challenge() {
                     className="mr-3 h-12 w-12 items-center justify-center rounded-2xl"
                   >
                     <Ionicons
-                      name={ended ? "trophy" : volume ? "barbell" : "flame"}
+                      name={(ended ? "trophy" : multi ? MULTI_STYLE.icon : style.icon) as keyof typeof Ionicons.glyphMap}
                       size={26}
                       color={accent}
                     />
@@ -117,9 +171,9 @@ export default function Challenge() {
                       {challenge.name}
                     </Text>
                     <Text className="mt-0.5 text-xs text-neutral-400">
-                      {volume ?
-                        t.social.challenges.metricVolume
-                      : t.social.challenges.metricWorkouts}
+                      {multi ?
+                        t.social.challenges.categories(challenge.metrics.length)
+                      : t.social.challenges.metrics[challenge.metrics[0]].label}
                       {challenge.creatorUsername ?
                         ` · ${t.social.challenges.by(challenge.creatorUsername)}`
                       : ""}
@@ -143,6 +197,31 @@ export default function Challenge() {
                 </Text>
               </View>
 
+              {multi && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  className="mt-4"
+                  contentContainerClassName="gap-2"
+                >
+                  {(["overall", ...challenge.metrics] as Tab[]).map((value) => (
+                    <Pressable
+                      key={value}
+                      onPress={() => setPickedTab(value)}
+                      className={`rounded-xl border px-4 py-2 ${tab === value ? "border-green-500 bg-green-500/15" : "border-neutral-800 bg-[#202020]"}`}
+                    >
+                      <Text
+                        className={`font-semibold ${tab === value ? "text-green-400" : "text-white"}`}
+                      >
+                        {value === "overall" ?
+                          t.social.challenges.overall
+                        : t.social.challenges.metrics[value].label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+
               {winner?.username && (
                 <View className="mt-4 flex-row items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
                   <Text className="text-lg font-bold text-amber-400">
@@ -165,7 +244,7 @@ export default function Challenge() {
                 </Text>
               : <View className="mt-6 flex-row items-end justify-center gap-3">
                   {[1, 0, 2].map((i) => {
-                    const row = challenge.rows[i];
+                    const row = view[i];
                     if (!row) return <View key={i} className="flex-1" />;
                     const height = [112, 80, 56][i];
                     const medal = ["🥇", "🥈", "🥉"][i];
@@ -197,7 +276,7 @@ export default function Challenge() {
               }
 
               <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-4">
-                {challenge.rows.map((row, index) => (
+                {view.map((row, index) => (
                   <View
                     key={row.userId}
                     className={`mb-1 rounded-2xl px-3 py-3 ${row.isMe ? "bg-green-500/15" : ""}`}
@@ -227,9 +306,41 @@ export default function Challenge() {
                         height={5}
                       />
                     </View>
+                    {row.parts && (
+                      <Text className="mt-2 pl-9 text-xs text-neutral-400">
+                        {row.parts
+                          .map((p) => `${t.social.challenges.metrics[p.metric].label.split(" ")[0]} ${p.points}`)
+                          .join("   ")}
+                      </Text>
+                    )}
                   </View>
                 ))}
               </View>
+
+              {challenge.isCreator && !ended && (
+                <Pressable
+                  onPress={() => setConfirmDelete(true)}
+                  disabled={busy}
+                  className="mt-4 items-center rounded-2xl border border-red-500/40 py-3 active:opacity-80 disabled:opacity-50"
+                >
+                  <Text className="font-semibold text-red-400">
+                    {t.social.challenges.deleteChallenge}
+                  </Text>
+                </Pressable>
+              )}
+              <ConfirmDialog
+                visible={confirmDelete}
+                title={t.social.challenges.deleteTitle}
+                message={t.social.challenges.deleteMessage}
+                confirmLabel={t.social.challenges.deleteChallenge}
+                cancelLabel={t.social.keep}
+                destructive
+                onCancel={() => setConfirmDelete(false)}
+                onConfirm={() => {
+                  setConfirmDelete(false);
+                  act(() => deleteChallenge(challenge.id), true);
+                }}
+              />
 
               {actionError && (
                 <Text className="mt-4 text-center text-sm font-semibold text-red-500">

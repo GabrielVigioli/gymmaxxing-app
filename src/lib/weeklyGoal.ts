@@ -43,7 +43,10 @@ export async function loadWeeklyGoal(): Promise<WeeklyGoal> {
   }
 
   // Aparelho novo: recupera a meta do perfil
-  const { data } = await supabase.from("profiles").select("weekly_goal").maybeSingle();
+  const { data } = await supabase
+    .from("profiles")
+    .select("weekly_goal")
+    .maybeSingle();
   if (!data?.weekly_goal) return DEFAULT_GOAL;
   const goal = { ...DEFAULT_GOAL, perWeek: data.weekly_goal };
   await AsyncStorage.setItem(GOAL_KEY, JSON.stringify(goal)).catch(() => {});
@@ -79,12 +82,21 @@ export function useWeeklyGoal() {
   return goal;
 }
 
+// Ids fixos por dia do horizonte: reagendar com o mesmo id substitui o anterior,
+// então chamadas simultâneas (abrir o app + voltar ao foreground) não duplicam
+const reminderId = (offset: number) => `${CHANNEL_ID}-${offset}`;
+
 async function cancelOldReminders() {
   const notifications = Notifications;
   if (!notifications) return;
   try {
-    const raw = await AsyncStorage.getItem(IDS_KEY);
-    const ids: string[] = raw ? JSON.parse(raw) : [];
+    // Cancela pelo que está agendado, não por ids salvos: versões antigas perdiam
+    // ids e deixavam lembretes órfãos. Só o lembrete usa gatilho "date"; o aviso
+    // do descanso usa "timeInterval" e fica intacto
+    const scheduled = await notifications.getAllScheduledNotificationsAsync();
+    const ids = scheduled
+      .filter((n) => (n.trigger as { type?: string } | null)?.type === "date")
+      .map((n) => n.identifier);
     await Promise.all(
       ids.map((id) => notifications.cancelScheduledNotificationAsync(id)),
     );
@@ -128,7 +140,6 @@ export async function refreshReminders(): Promise<void> {
     const goalMet = trained.size >= goal.perWeek;
     const thisWeekStart = getWeekStart(new Date()).getTime();
     const now = Date.now();
-    const ids: string[] = [];
 
     for (let offset = 0; offset < HORIZON_DAYS; offset++) {
       const when = new Date();
@@ -139,24 +150,21 @@ export async function refreshReminders(): Promise<void> {
       if (trained.has(todayKey(when))) continue;
       if (goalMet && getWeekStart(when).getTime() === thisWeekStart) continue;
 
-      ids.push(
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: tr().profile.goal.notificationTitle,
-            body: tr().profile.goal.notificationBody(
-              Math.max(1, goal.perWeek - trained.size),
-            ),
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: when,
-            channelId: CHANNEL_ID,
-          },
-        }),
-      );
+      await Notifications.scheduleNotificationAsync({
+        identifier: reminderId(offset),
+        content: {
+          title: tr().profile.goal.notificationTitle,
+          body: tr().profile.goal.notificationBody(
+            Math.max(1, goal.perWeek - trained.size),
+          ),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: when,
+          channelId: CHANNEL_ID,
+        },
+      });
     }
-
-    await AsyncStorage.setItem(IDS_KEY, JSON.stringify(ids));
   } catch (error) {
     console.log("Erro ao agendar lembretes:", error);
   }

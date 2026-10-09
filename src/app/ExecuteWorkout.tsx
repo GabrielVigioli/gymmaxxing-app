@@ -1104,6 +1104,7 @@ export default function ExecuteWorkoutScreen() {
                   {t.execute.warmup.drop}
                 </Text>
               </Pressable>
+            : currentSetNumber > exercise.targetSets ? null
             : <Text className="ml-3 flex-1 text-right text-xs text-neutral-500">
               {lastTimeSet ?
                 t.execute.lastTime(

@@ -14,6 +14,7 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
 import WeeklyGoalCard from "@/components/profile/WeeklyGoalCard";
+import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
 import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { computeStreak } from "@/utils/streak";
 import {
@@ -76,6 +77,9 @@ export default function ProfileScreen() {
   const { t, language, setLanguage } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [userId, setUserId] = useState("");
+  // Muda a cada carga do perfil para remontar o card de medalhas
+  const [loadCount, setLoadCount] = useState(0);
   const [username, setUsername] = useState<string | null>(null);
   const [usernameModal, setUsernameModal] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
@@ -114,6 +118,8 @@ export default function ProfileScreen() {
 
     setName(user.user_metadata.name ?? "");
     setEmail(user.email ?? "");
+    setUserId(user.id);
+    setLoadCount((n) => n + 1);
     // Sem rede, o username só não aparece
     getMyUsername().then(setUsername).catch(() => {});
     getMyPrivacy().then(setIsPrivate).catch(() => {});
@@ -530,6 +536,10 @@ export default function ProfileScreen() {
         </Pressable>
 
         <WeeklyGoalCard />
+
+        {userId !== "" && (
+          <ChallengeMedalsCard key={loadCount} userId={userId} />
+        )}
 
         <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="flex-row items-center">

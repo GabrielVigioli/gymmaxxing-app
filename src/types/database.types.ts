@@ -419,13 +419,15 @@ export type Database = {
         Args: {
           p_days: number
           p_invitees: string[]
-          p_metric: string
+          p_metrics: string[]
           p_name: string
         }
         Returns: string
       }
       join_challenge: { Args: { p_id: string }; Returns: undefined }
       leave_challenge: { Args: { p_id: string }; Returns: undefined }
+      delete_challenge: { Args: { p_id: string }; Returns: undefined }
+      challenge_medals: { Args: { p_user: string }; Returns: Json }
       list_challenges: { Args: never; Returns: Json }
       respond_challenge_invite: {
         Args: { p_accept: boolean; p_id: string }

@@ -18,6 +18,7 @@ import {
 } from "@/lib/social";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ShareSheet from "@/components/share/ShareSheet";
+import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
 import WorkoutShareCard, {
   toShareExercises,
   toShareMuscles,
@@ -174,6 +175,7 @@ export default function FriendProfile() {
           </Text>
         : state.status === "ok" ?
           <>
+            <ChallengeMedalsCard userId={userId} hideEmpty />
             {workouts.length > 0 && (
               <>
                 <Text className="mb-1 mt-8 text-xl font-bold text-white">

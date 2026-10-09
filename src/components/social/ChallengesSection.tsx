@@ -6,6 +6,8 @@ import { useI18n } from "@/i18n";
 import {
   Challenge,
   joinChallenge,
+  METRIC_STYLE,
+  MULTI_STYLE,
   listChallenges,
   respondChallengeInvite,
 } from "@/lib/challenges";
@@ -78,8 +80,9 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
 
   const card = (c: Challenge, actions?: React.ReactNode) => {
     const over = hasEnded(c.endsAt);
-    const volume = c.metric === "volume";
-    const accent = over ? "#71717A" : volume ? "#f59e0b" : "#22c55e";
+    const multi = c.metrics.length > 1;
+    const style = multi ? MULTI_STYLE : METRIC_STYLE[c.metrics[0]];
+    const accent = over ? "#71717A" : style.color;
     return (
       <Pressable
         key={c.id}
@@ -93,7 +96,7 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
             className="mr-3 h-12 w-12 items-center justify-center rounded-2xl"
           >
             <Ionicons
-              name={over ? "trophy" : volume ? "barbell" : "flame"}
+              name={(over ? "trophy" : style.icon) as keyof typeof Ionicons.glyphMap}
               size={24}
               color={accent}
             />
@@ -103,9 +106,9 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
               {c.name}
             </Text>
             <Text className="mt-0.5 text-xs text-neutral-400" numberOfLines={1}>
-              {volume ?
-                t.social.challenges.metricVolume
-              : t.social.challenges.metricWorkouts}
+              {multi ?
+                t.social.challenges.categories(c.metrics.length)
+              : t.social.challenges.metrics[c.metrics[0]].label}
               {c.creatorUsername ? ` · ${t.social.challenges.by(c.creatorUsername)}` : ""}
             </Text>
           </View>
@@ -151,8 +154,7 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
     <View className="mb-2 mt-4">
       <View className="mb-2 flex-row items-center justify-between">
         <View className="flex-row items-center">
-          <Ionicons name="trophy" size={18} color="#f59e0b" />
-          <Text className="ml-2 text-lg font-bold text-white">
+          <Text className="text-lg font-bold text-white">
             {t.social.challenges.title}
           </Text>
         </View>
@@ -179,7 +181,7 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
         <ActivityIndicator color="#22c55e" />
       : challenges.length === 0 ?
         <View className="items-center rounded-3xl border border-dashed border-neutral-700 bg-[#151515] px-6 py-8">
-          <Text className="text-4xl">🏆</Text>
+          <Text className="text-4xl">💪</Text>
           <Text className="mt-2 text-base font-bold text-white">
             {t.social.challenges.emptyTitle}
           </Text>
