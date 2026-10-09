@@ -59,6 +59,10 @@ export default function RootLayout() {
                 options={{ headerShown: false, gestureEnabled: false }}
               />
               <Stack.Screen
+                name="i/[username]"
+                options={{ headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />
