@@ -3,13 +3,22 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n";
 import { ChallengeMedals, fetchChallengeMedals } from "@/lib/challenges";
 
-// 1º, 2º e 3º lugares em desafios. hideEmpty: some se não houver medalhas (perfil de amigo)
+const MEDALS = [
+  { emoji: "🥇", color: "#f59e0b" },
+  { emoji: "🥈", color: "#cbd5e1" },
+  { emoji: "🥉", color: "#d97706" },
+];
+
+// Estante de troféus: 1º, 2º e 3º lugares em desafios.
+// hideEmpty: some se não houver medalhas (perfil de amigo). showEmptyHint: incentivo quando vazio
 export default function ChallengeMedalsCard({
   userId,
   hideEmpty,
+  showEmptyHint,
 }: {
   userId: string;
   hideEmpty?: boolean;
+  showEmptyHint?: boolean;
 }) {
   const { t } = useI18n();
   const [medals, setMedals] = useState<ChallengeMedals | null>(null);
@@ -25,30 +34,50 @@ export default function ChallengeMedalsCard({
   }, [userId]);
 
   if (!medals) return null;
-  if (hideEmpty && medals.first + medals.second + medals.third === 0) return null;
-
-  const items = [
-    { emoji: "🥇", count: medals.first },
-    { emoji: "🥈", count: medals.second },
-    { emoji: "🥉", count: medals.third },
-  ];
+  const counts = [medals.first, medals.second, medals.third];
+  const total = counts[0] + counts[1] + counts[2];
+  if (hideEmpty && total === 0) return null;
 
   return (
-    <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-      <Text className="mb-3 text-base font-bold text-white">
+    <View
+      style={total > 0 ? { borderColor: "#f59e0b66" } : undefined}
+      className="mt-6 rounded-3xl border border-neutral-800 bg-[#151515] p-4"
+    >
+      <Text className="mb-3 text-center text-sm font-bold uppercase tracking-wide text-amber-400">
         {t.social.challenges.medalsTitle}
       </Text>
       <View className="flex-row gap-3">
-        {items.map((item) => (
-          <View
-            key={item.emoji}
-            className="flex-1 items-center rounded-2xl bg-[#202020] py-3"
-          >
-            <Text className="text-2xl">{item.emoji}</Text>
-            <Text className="mt-1 text-xl font-bold text-white">{item.count}</Text>
-          </View>
-        ))}
+        {MEDALS.map((medal, i) => {
+          const earned = counts[i] > 0;
+          return (
+            <View
+              key={medal.emoji}
+              style={
+                earned ?
+                  { backgroundColor: medal.color + "26", borderColor: medal.color }
+                : undefined
+              }
+              className={`flex-1 items-center rounded-2xl border py-3 ${earned ? "" : "border-neutral-800 bg-[#202020] opacity-40"}`}
+            >
+              <Text className="text-3xl">{medal.emoji}</Text>
+              <Text
+                style={earned ? { color: medal.color } : undefined}
+                className="text-2xl font-extrabold text-white"
+              >
+                {counts[i]}
+              </Text>
+              <Text className="text-[11px] text-neutral-400">
+                {t.social.challenges.medalPlaces[i]}
+              </Text>
+            </View>
+          );
+        })}
       </View>
+      {total === 0 && showEmptyHint && (
+        <Text className="mt-3 text-center text-xs text-neutral-400">
+          {t.social.challenges.medalsEmpty}
+        </Text>
+      )}
     </View>
   );
 }

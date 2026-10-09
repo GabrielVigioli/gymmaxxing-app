@@ -111,18 +111,15 @@ export default function Challenge() {
     pickedTab ?? (multi ? "overall" : (challenge?.metrics[0] ?? "workouts"));
   const view = challenge ? rankRows(challenge, tab) : [];
   const top = view[0];
-  // Vencedor: ranking geral (ou a única métrica). Empate no topo = sem vencedor
+  // Posição com empate dividido (mesmo critério das medalhas no banco)
+  const placeOf = (row: ViewRow) => view.filter((r) => r.score > row.score).length;
+  // Vencedores: ranking geral (ou a única métrica). Empate no topo = co-vencedores
   const finalRows =
     challenge ? rankRows(challenge, multi ? "overall" : challenge.metrics[0]) : [];
-  const winner =
-    (
-      ended &&
-      finalRows[0] &&
-      finalRows[0].score > 0 &&
-      finalRows[1]?.score !== finalRows[0].score
-    ) ?
-      finalRows[0]
-    : null;
+  const winners =
+    ended && (finalRows[0]?.score ?? 0) > 0 ?
+      finalRows.filter((r) => r.score === finalRows[0].score)
+    : [];
 
   const style = tab === "overall" ? MULTI_STYLE : METRIC_STYLE[tab];
   const scoreText = (score: number) =>
@@ -222,10 +219,12 @@ export default function Challenge() {
                 </ScrollView>
               )}
 
-              {winner?.username && (
+              {winners.length > 0 && (
                 <View className="mt-4 flex-row items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
                   <Text className="text-lg font-bold text-amber-400">
-                    {t.social.challenges.winner(winner.username)}
+                    {t.social.challenges.winner(
+                      winners.map((w) => w.username ?? t.social.you),
+                    )}
                   </Text>
                 </View>
               )}
@@ -246,12 +245,13 @@ export default function Challenge() {
                   {[1, 0, 2].map((i) => {
                     const row = view[i];
                     if (!row) return <View key={i} className="flex-1" />;
-                    const height = [112, 80, 56][i];
-                    const medal = ["🥇", "🥈", "🥉"][i];
+                    const place = placeOf(row);
+                    const height = [112, 80, 56][place];
+                    const medal = ["🥇", "🥈", "🥉"][place];
                     return (
                       <View key={row.userId} className="flex-1 items-center">
-                        <Text className="text-2xl">{medal}</Text>
-                        <Avatar name={row.username ?? "?"} size={i === 0 ? 56 : 46} />
+                        <Text className="mb-2 text-2xl">{medal}</Text>
+                        <Avatar name={row.username ?? "?"} size={place === 0 ? 56 : 46} />
                         <Text
                           className={`mt-1 text-xs font-semibold ${row.isMe ? "text-green-400" : "text-white"}`}
                           numberOfLines={1}
@@ -276,14 +276,16 @@ export default function Challenge() {
               }
 
               <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-4">
-                {view.map((row, index) => (
+                {view.map((row) => (
                   <View
                     key={row.userId}
                     className={`mb-1 rounded-2xl px-3 py-3 ${row.isMe ? "bg-green-500/15" : ""}`}
                   >
                     <View className="flex-row items-center">
                       <Text className="w-6 font-bold text-neutral-400">
-                        {row.score > 0 && index < 3 ? ["🥇", "🥈", "🥉"][index] : index + 1}
+                        {row.score > 0 && placeOf(row) < 3 ?
+                          ["🥇", "🥈", "🥉"][placeOf(row)]
+                        : placeOf(row) + 1}
                       </Text>
                       <Avatar name={row.username ?? "?"} size={32} />
                       <Text
