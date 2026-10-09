@@ -2,6 +2,7 @@ import {
   View,
   Text,
   Pressable,
+  Switch,
   ScrollView,
   ActivityIndicator,
 } from "react-native";
@@ -40,6 +41,8 @@ import {
 import { LANGUAGES, exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { getMyPrivacy, getMyUsername, setMyPrivacy } from "@/lib/social";
+import UsernameEditModal from "@/components/social/UsernameEditModal";
 const MUSCLE_MAP_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -73,6 +76,11 @@ export default function ProfileScreen() {
   const { t, language, setLanguage } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState<string | null>(null);
+  const [usernameModal, setUsernameModal] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [privacyError, setPrivacyError] = useState(false);
   const [memberSince, setMemberSince] = useState("");
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [startedAts, setStartedAts] = useState<string[]>([]);
@@ -106,6 +114,9 @@ export default function ProfileScreen() {
 
     setName(user.user_metadata.name ?? "");
     setEmail(user.email ?? "");
+    // Sem rede, o username só não aparece
+    getMyUsername().then(setUsername).catch(() => {});
+    getMyPrivacy().then(setIsPrivate).catch(() => {});
 
     setMemberSince(user.created_at);
 
@@ -284,6 +295,15 @@ export default function ProfileScreen() {
           <Text className="text-2xl font-bold text-white">
             {name || t.profile.yourProfile}
           </Text>
+          <Pressable
+            onPress={() => setUsernameModal(true)}
+            className="mt-1 flex-row items-center active:opacity-70"
+          >
+            <Text className="text-sm font-semibold text-green-500">
+              {username ? `@${username}` : t.social.addUsername}
+            </Text>
+            <Ionicons name="pencil" size={12} color="#22c55e" style={{ marginLeft: 6 }} />
+          </Pressable>
           <Text className="mt-1 text-sm text-neutral-400">{email}</Text>
           {memberSince !== "" && (
             <Text className="mt-1 text-xs text-neutral-500">
@@ -513,6 +533,40 @@ export default function ProfileScreen() {
 
         <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
           <View className="flex-row items-center">
+            <View className="flex-1 pr-3">
+              <Text className="text-base font-semibold text-white">
+                {t.social.privateTitle}
+              </Text>
+              <Text className="mt-0.5 text-xs text-neutral-400">
+                {t.social.privateHint}
+              </Text>
+            </View>
+            <Switch
+              value={isPrivate}
+              disabled={savingPrivacy}
+              onValueChange={async (value) => {
+                setIsPrivate(value);
+                setPrivacyError(false);
+                setSavingPrivacy(true);
+                if (!(await setMyPrivacy(value))) {
+                  setIsPrivate(!value);
+                  setPrivacyError(true);
+                }
+                setSavingPrivacy(false);
+              }}
+              trackColor={{ false: "#404040", true: "#16a34a" }}
+              thumbColor="#fff"
+            />
+          </View>
+          {privacyError && (
+            <Text className="mt-2 text-xs font-semibold text-red-500">
+              {t.social.privateSaveFailed}
+            </Text>
+          )}
+        </View>
+
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <View className="flex-row items-center">
             <Ionicons name="language" size={20} color="#a3a3a3" />
             <Text className="ml-2 text-lg font-bold text-white">
               {t.profile.language.title}
@@ -607,6 +661,12 @@ export default function ProfileScreen() {
           if (loggingOut) return;
           setLogoutDialogVisible(false);
         }}
+      />
+      <UsernameEditModal
+        visible={usernameModal}
+        current={username}
+        onSaved={setUsername}
+        onClose={() => setUsernameModal(false)}
       />
     </View>
   );

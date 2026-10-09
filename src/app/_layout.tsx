@@ -46,6 +46,10 @@ export default function RootLayout() {
                 options={{ headerShown: false }}
               />
               <Stack.Screen
+                name="FriendProfile"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />

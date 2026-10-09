@@ -1,0 +1,360 @@
+import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useI18n } from "@/i18n";
+import {
+  Friendship,
+  SearchResult,
+  listFriendships,
+  removeFriendship,
+  respondFriendRequest,
+  searchProfiles,
+  sendFriendRequest,
+} from "@/lib/social";
+import { formatSessionDate } from "@/utils/formatSessionDate";
+import ConfirmDialog from "@/components/execute/ConfirmDialog";
+import LeaderboardCard from "@/components/social/LeaderboardCard";
+
+const SEARCH_DELAY_MS = 300;
+const MIN_QUERY = 3;
+
+export default function FriendsManager() {
+  const { t } = useI18n();
+  const [friendships, setFriendships] = useState<Friendship[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toRemove, setToRemove] = useState<Friendship | null>(null);
+  const [changes, setChanges] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      setFriendships(await listFriendships());
+      setFailed(false);
+    } catch (error) {
+      console.log("Erro ao carregar amigos:", error);
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  // Busca com debounce; o cleanup descarta respostas de buscas antigas
+  useEffect(() => {
+    const term = query.trim().toLowerCase();
+    if (term.length < MIN_QUERY) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const found = await searchProfiles(term);
+        if (!cancelled) setResults(found);
+      } catch (error) {
+        console.log("Erro na busca:", error);
+        if (!cancelled) setResults([]);
+      }
+    }, SEARCH_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  // Roda uma ação e recarrega a lista; trava toques repetidos enquanto isso
+  const run = async (action: () => Promise<boolean>) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    const ok = await action();
+    if (!ok) setMessage(t.social.actionFailed);
+    await load();
+    setChanges((n) => n + 1);
+    setBusy(false);
+  };
+
+  const add = (username: string) =>
+    run(async () => {
+      const result = await sendFriendRequest(username);
+      if (!result.ok) setMessage(t.social.requestErrors[result.error]);
+      return true;
+    });
+
+  const statusOf = (userId: string) =>
+    friendships.find((friendship) => friendship.userId === userId);
+
+  const incoming = friendships.filter(
+    (f) => f.status === "pending" && f.direction === "incoming",
+  );
+  const outgoing = friendships.filter(
+    (f) => f.status === "pending" && f.direction === "outgoing",
+  );
+  const friends = friendships.filter((f) => f.status === "accepted");
+
+  if (loading) return <ActivityIndicator color="#22c55e" />;
+
+  if (failed) {
+    return (
+      <View className="items-center">
+        <Text className="mb-4 text-center text-neutral-400">
+          {t.social.loadError}
+        </Text>
+        <Pressable
+          onPress={() => {
+            setLoading(true);
+            load();
+          }}
+          className="rounded-2xl bg-[#202020] px-5 py-3"
+        >
+          <Text className="font-semibold text-white">{t.social.retry}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerClassName="pb-10"
+      keyboardShouldPersistTaps="handled"
+    >
+      {/* key muda a cada ação na lista de amigos: remonta e recarrega o ranking */}
+      <LeaderboardCard key={changes} />
+
+      <TextInput
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text);
+          // Busca curta demais esconde os resultados antigos
+          if (text.trim().length < MIN_QUERY) setResults(null);
+        }}
+        placeholder={t.social.searchPlaceholder}
+        placeholderTextColor="#71717A"
+        autoCapitalize="none"
+        autoCorrect={false}
+        className="rounded-2xl bg-[#202020] px-4 py-4 text-white"
+      />
+
+      {message && (
+        <Text className="mt-3 text-center text-sm font-semibold text-red-500">
+          {message}
+        </Text>
+      )}
+
+      {results && (
+        <View className="mt-3">
+          {results.length === 0 ? (
+            <Text className="py-2 text-center text-neutral-500">
+              {t.social.noResults}
+            </Text>
+          ) : (
+            results.map((result) => {
+              const existing = statusOf(result.userId);
+              return (
+                <Row key={result.userId} username={result.username}>
+                  {existing?.status === "pending" &&
+                  existing.direction === "outgoing" ? (
+                    <>
+                      <Text className="text-sm text-neutral-400">
+                        {t.social.requested}
+                      </Text>
+                      <Action
+                        label={t.social.cancel}
+                        onPress={() => run(() => removeFriendship(existing.userId))}
+                        disabled={busy}
+                      />
+                    </>
+                  ) : existing?.status === "pending" ? (
+                    <>
+                      <Action
+                        label={t.social.decline}
+                        onPress={() => run(() => respondFriendRequest(existing.id, false))}
+                        disabled={busy}
+                      />
+                      <Action
+                        label={t.social.accept}
+                        onPress={() => run(() => respondFriendRequest(existing.id, true))}
+                        disabled={busy}
+                        primary
+                      />
+                    </>
+                  ) : existing ? (
+                    <Text className="text-sm text-neutral-400">
+                      {t.social.alreadyFriends}
+                    </Text>
+                  ) : (
+                    <Action
+                      label={t.social.add}
+                      onPress={() => add(result.username)}
+                      disabled={busy}
+                      primary
+                    />
+                  )}
+                </Row>
+              );
+            })
+          )}
+        </View>
+      )}
+
+      {incoming.length > 0 && (
+        <Section title={t.social.incomingTitle}>
+          {incoming.map((f) => (
+            <Row key={f.id} username={f.username}>
+              <Action
+                label={t.social.decline}
+                onPress={() => run(() => respondFriendRequest(f.id, false))}
+                disabled={busy}
+              />
+              <Action
+                label={t.social.accept}
+                onPress={() => run(() => respondFriendRequest(f.id, true))}
+                disabled={busy}
+                primary
+              />
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      {outgoing.length > 0 && (
+        <Section title={t.social.outgoingTitle}>
+          {outgoing.map((f) => (
+            <Row key={f.id} username={f.username}>
+              <Action
+                label={t.social.cancel}
+                onPress={() => run(() => removeFriendship(f.userId))}
+                disabled={busy}
+              />
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      <Section title={t.social.friendsTitle}>
+        {friends.length === 0 ? (
+          <Text className="py-2 text-neutral-500">{t.social.noFriends}</Text>
+        ) : (
+          friends.map((f) => (
+            <Row
+              key={f.id}
+              username={f.username}
+              onPress={() =>
+                router.push({
+                  pathname: "/FriendProfile",
+                  params: { userId: f.userId, username: f.username },
+                })
+              }
+              subtitle={
+                f.lastWorkoutAt ?
+                  t.social.lastWorkout(formatSessionDate(f.lastWorkoutAt))
+                : t.social.neverTrained
+              }
+            >
+              <Action
+                label={t.social.remove}
+                onPress={() => setToRemove(f)}
+                disabled={busy}
+              />
+            </Row>
+          ))
+        )}
+      </Section>
+
+      <ConfirmDialog
+        visible={toRemove !== null}
+        title={t.social.removeTitle}
+        message={toRemove ? t.social.removeMessage(toRemove.username) : ""}
+        confirmLabel={t.social.remove}
+        cancelLabel={t.social.keep}
+        destructive
+        onCancel={() => setToRemove(null)}
+        onConfirm={() => {
+          const target = toRemove;
+          setToRemove(null);
+          if (target) run(() => removeFriendship(target.userId));
+        }}
+      />
+    </ScrollView>
+  );
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View className="mt-6">
+      <Text className="mb-2 text-sm font-semibold uppercase text-neutral-500">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function Row({
+  username,
+  subtitle,
+  onPress,
+  children,
+}: {
+  username: string;
+  subtitle?: string;
+  onPress?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      // Sem isso o Row vira um único elemento e o leitor de tela não alcança os botões
+      accessible={false}
+      className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
+    >
+      <View className="flex-1">
+        <Text className="text-base font-semibold text-white">@{username}</Text>
+        {subtitle && (
+          <Text className="mt-1 text-xs text-neutral-500">{subtitle}</Text>
+        )}
+      </View>
+      <View className="flex-row items-center gap-2">{children}</View>
+    </Pressable>
+  );
+}
+
+function Action({
+  label,
+  onPress,
+  disabled,
+  primary,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  primary?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className={`rounded-xl px-4 py-2 disabled:opacity-50 ${primary ? "bg-green-500" : "bg-neutral-800"}`}
+    >
+      <Text className={`font-semibold ${primary ? "text-black" : "text-white"}`}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

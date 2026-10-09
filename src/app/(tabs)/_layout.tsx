@@ -59,6 +59,13 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
+          name="Friends"
+          options={{
+            title: t.tabs.Friends,
+            tabBarIcon: tabIcon("people", "people-outline"),
+          }}
+        />
+        <Tabs.Screen
           name="Profile"
           options={{
             title: t.tabs.Profile,
