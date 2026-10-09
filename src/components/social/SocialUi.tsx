@@ -1,5 +1,30 @@
-import { View, Text, Animated } from "react-native";
+import { View, Text, Animated, Pressable, Share } from "react-native";
 import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useI18n } from "@/i18n";
+import { INVITE_BASE_URL } from "@/lib/social";
+
+// Compartilha o link de convite (abre a tela de adicionar amigo no app de quem recebe)
+export function InviteButton({ username }: { username: string }) {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      onPress={() =>
+        Share.share({
+          message: t.social.invite.message(
+            INVITE_BASE_URL + encodeURIComponent(username),
+          ),
+        }).catch(() => {})
+      }
+      className="flex-row items-center self-center rounded-xl bg-green-500 px-3 py-2 active:opacity-80"
+    >
+      <Ionicons name="share-social" size={16} color="#fff" />
+      <Text className="ml-1.5 font-semibold text-white">
+        {t.social.invite.button}
+      </Text>
+    </Pressable>
+  );
+}
 
 const AVATAR_COLORS = [
   "#22c55e",

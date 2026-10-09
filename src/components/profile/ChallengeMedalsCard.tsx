@@ -46,17 +46,25 @@ export default function ChallengeMedalsCard({
       <Text className="mb-3 text-center text-sm font-bold uppercase tracking-wide text-amber-400">
         {t.social.challenges.medalsTitle}
       </Text>
-      <View className="flex-row gap-3">
-        {MEDALS.map((medal, i) => {
+      {/* Pódio: 2º à esquerda, 1º no meio (mais alto), 3º à direita */}
+      <View className="flex-row items-end gap-3">
+        {[1, 0, 2].map((i) => {
+          const medal = MEDALS[i];
           const earned = counts[i] > 0;
+          const first = i === 0;
           return (
             <View
               key={medal.emoji}
-              style={
+              style={[
+                // Mesmo tamanho dos outros, só sobe um pouco
+                first && { marginBottom: 16 },
                 earned ?
-                  { backgroundColor: medal.color + "26", borderColor: medal.color }
-                : undefined
-              }
+                  {
+                    backgroundColor: medal.color + (first ? "40" : "26"),
+                    borderColor: medal.color,
+                  }
+                : undefined,
+              ]}
               className={`flex-1 items-center rounded-2xl border py-3 ${earned ? "" : "border-neutral-800 bg-[#202020] opacity-40"}`}
             >
               <Text className="text-3xl">{medal.emoji}</Text>

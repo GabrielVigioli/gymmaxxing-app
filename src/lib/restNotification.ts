@@ -19,19 +19,22 @@ const CHANNEL_ID = "rest-timer";
 let setupDone = false;
 let permissionAsked = false;
 
-// Com o app aberto o celular já vibra no fim do descanso, então a notificação
-// só aparece com o app em segundo plano ou a tela desligada
+// Com o app aberto o celular já vibra no fim do descanso, então os avisos locais
+// só aparecem com o app em segundo plano. Push social (tem data.url) aparece sempre
 export function setupRestNotifications() {
   if (!Notifications || setupDone) return;
   setupDone = true;
 
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const social = typeof notification.request.content.data?.url === "string";
+      return {
+        shouldShowBanner: social,
+        shouldShowList: social,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      };
+    },
   });
 
   if (Platform.OS === "android") {

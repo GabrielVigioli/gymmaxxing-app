@@ -1,4 +1,10 @@
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,6 +12,7 @@ import { useI18n } from "@/i18n";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
 import {
+  CHALLENGE_DAYS,
   ChallengeDetail,
   ChallengeError,
   deleteChallenge,
@@ -20,11 +27,22 @@ import {
 import { formatVolume } from "@/utils/units";
 import { useTimeLeft } from "@/components/social/ChallengesSection";
 import { Avatar, Bar, timeProgress } from "@/components/social/SocialUi";
+import CreateChallengeModal from "@/components/social/CreateChallengeModal";
+import ShareSheet from "@/components/share/ShareSheet";
+import MedalShareCard from "@/components/share/MedalShareCard";
+import { Friendship, listFriendships } from "@/lib/social";
+import { formatCardDate } from "@/utils/formatSessionDate";
 
 const hasEnded = (endsAt: string) => new Date(endsAt).getTime() <= Date.now();
 
 type Tab = "overall" | ChallengeMetric;
-type ViewRow = { userId: string; username: string | null; isMe: boolean; score: number; parts?: { metric: ChallengeMetric; points: number }[] };
+type ViewRow = {
+  userId: string;
+  username: string | null;
+  isMe: boolean;
+  score: number;
+  parts?: { metric: ChallengeMetric; points: number }[];
+};
 
 // Pontos por posição em cada métrica (4º em diante vale o último)
 const POSITION_POINTS = [5, 3, 2, 1];
@@ -34,13 +52,19 @@ const POSITION_POINTS = [5, 3, 2, 1];
 function rankRows(challenge: ChallengeDetail, tab: Tab): ViewRow[] {
   // Pontos de um usuário em uma métrica
   const pointsIn = (userId: string, m: ChallengeMetric) => {
-    const mine = challenge.rows.find((x) => x.userId === userId)?.scores[m] ?? 0;
+    const mine =
+      challenge.rows.find((x) => x.userId === userId)?.scores[m] ?? 0;
     if (mine <= 0) return 0;
-    const ahead = challenge.rows.filter((x) => (x.scores[m] ?? 0) > mine).length;
+    const ahead = challenge.rows.filter(
+      (x) => (x.scores[m] ?? 0) > mine,
+    ).length;
     return POSITION_POINTS[Math.min(ahead, POSITION_POINTS.length - 1)];
   };
   const rows: ViewRow[] = challenge.rows.map((r) => {
-    const parts = challenge.metrics.map((m) => ({ metric: m, points: pointsIn(r.userId, m) }));
+    const parts = challenge.metrics.map((m) => ({
+      metric: m,
+      points: pointsIn(r.userId, m),
+    }));
     return {
       userId: r.userId,
       username: r.username,
@@ -73,6 +97,11 @@ export default function Challenge() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickedTab, setPickedTab] = useState<Tab | null>(null);
   const [actionError, setActionError] = useState<ChallengeError | null>(null);
+  // Amigos carregados ao tocar em revanche (modal só monta depois disso)
+  const [rematchFriends, setRematchFriends] = useState<Friendship[] | null>(
+    null,
+  );
+  const [sharingMedal, setSharingMedal] = useState(false);
 
   const load = useCallback(async () => {
     const result = await fetchChallengeScoreboard(id);
@@ -112,10 +141,13 @@ export default function Challenge() {
   const view = challenge ? rankRows(challenge, tab) : [];
   const top = view[0];
   // Posição com empate dividido (mesmo critério das medalhas no banco)
-  const placeOf = (row: ViewRow) => view.filter((r) => r.score > row.score).length;
+  const placeOf = (row: ViewRow) =>
+    view.filter((r) => r.score > row.score).length;
   // Vencedores: ranking geral (ou a única métrica). Empate no topo = co-vencedores
   const finalRows =
-    challenge ? rankRows(challenge, multi ? "overall" : challenge.metrics[0]) : [];
+    challenge ?
+      rankRows(challenge, multi ? "overall" : challenge.metrics[0])
+    : [];
   const winners =
     ended && (finalRows[0]?.score ?? 0) > 0 ?
       finalRows.filter((r) => r.score === finalRows[0].score)
@@ -126,6 +158,31 @@ export default function Challenge() {
     tab === "overall" ? t.social.challenges.points(score)
     : tab === "volume" ? formatVolume(score, unitSystem)
     : t.social.challenges.scores[tab](Math.round(score));
+
+  // Minha medalha no resultado final (empate divide a posição)
+  const myFinal = finalRows.find((r) => r.isMe);
+  const myPlace =
+    ended && myFinal && myFinal.score > 0 ?
+      finalRows.filter((r) => r.score > myFinal.score).length
+    : -1;
+  const finalScoreText = (score: number) =>
+    multi ? t.social.challenges.points(score)
+    : challenge?.metrics[0] === "volume" ? formatVolume(score, unitSystem)
+    : t.social.challenges.scores[challenge?.metrics[0] ?? "workouts"](
+        Math.round(score),
+      );
+
+  const openRematch = async () => {
+    if (busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      setRematchFriends(await listFriendships());
+    } catch {
+      setActionError("unknown");
+    }
+    setBusy(false);
+  };
 
   const accent = ended ? "#71717A" : style.color;
   const best = top?.score ?? 0;
@@ -158,13 +215,20 @@ export default function Challenge() {
                     className="mr-3 h-12 w-12 items-center justify-center rounded-2xl"
                   >
                     <Ionicons
-                      name={(ended ? "trophy" : multi ? MULTI_STYLE.icon : style.icon) as keyof typeof Ionicons.glyphMap}
+                      name={
+                        (ended ? "trophy"
+                        : multi ? MULTI_STYLE.icon
+                        : style.icon) as keyof typeof Ionicons.glyphMap
+                      }
                       size={26}
                       color={accent}
                     />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-2xl font-bold text-white" numberOfLines={2}>
+                    <Text
+                      className="text-2xl font-bold text-white"
+                      numberOfLines={2}
+                    >
                       {challenge.name}
                     </Text>
                     <Text className="mt-0.5 text-xs text-neutral-400">
@@ -251,7 +315,10 @@ export default function Challenge() {
                     return (
                       <View key={row.userId} className="flex-1 items-center">
                         <Text className="mb-2 text-2xl">{medal}</Text>
-                        <Avatar name={row.username ?? "?"} size={place === 0 ? 56 : 46} />
+                        <Avatar
+                          name={row.username ?? "?"}
+                          size={place === 0 ? 56 : 46}
+                        />
                         <Text
                           className={`mt-1 text-xs font-semibold ${row.isMe ? "text-green-400" : "text-white"}`}
                           numberOfLines={1}
@@ -311,7 +378,10 @@ export default function Challenge() {
                     {row.parts && (
                       <Text className="mt-2 pl-9 text-xs text-neutral-400">
                         {row.parts
-                          .map((p) => `${t.social.challenges.metrics[p.metric].label.split(" ")[0]} ${p.points}`)
+                          .map(
+                            (p) =>
+                              `${t.social.challenges.metrics[p.metric].label.split(" ")[0]} ${p.points}`,
+                          )
                           .join("   ")}
                       </Text>
                     )}
@@ -357,7 +427,7 @@ export default function Challenge() {
                     disabled={busy}
                     className="flex-1 items-center rounded-2xl bg-green-500 py-3 active:opacity-80 disabled:opacity-50"
                   >
-                    <Text className="font-semibold text-black">
+                    <Text className="font-semibold text-white">
                       {t.social.challenges.join}
                     </Text>
                   </Pressable>
@@ -366,7 +436,10 @@ export default function Challenge() {
                   <>
                     <Pressable
                       onPress={() =>
-                        act(() => respondChallengeInvite(challenge.id, false), true)
+                        act(
+                          () => respondChallengeInvite(challenge.id, false),
+                          true,
+                        )
                       }
                       disabled={busy}
                       className="flex-1 items-center rounded-2xl bg-neutral-800 py-3 active:opacity-80 disabled:opacity-50"
@@ -382,7 +455,7 @@ export default function Challenge() {
                       disabled={busy}
                       className="flex-1 items-center rounded-2xl bg-green-500 py-3 active:opacity-80 disabled:opacity-50"
                     >
-                      <Text className="font-semibold text-black">
+                      <Text className="font-semibold text-white">
                         {t.social.accept}
                       </Text>
                     </Pressable>
@@ -390,7 +463,9 @@ export default function Challenge() {
                 )}
                 {challenge.myStatus === "joined" && (
                   <Pressable
-                    onPress={() => act(() => leaveChallenge(challenge.id), true)}
+                    onPress={() =>
+                      act(() => leaveChallenge(challenge.id), true)
+                    }
                     disabled={busy}
                     className="flex-1 items-center rounded-2xl bg-neutral-800 py-3 active:opacity-80 disabled:opacity-50"
                   >
@@ -400,6 +475,84 @@ export default function Challenge() {
                   </Pressable>
                 )}
               </View>
+
+              {myPlace >= 0 && myPlace < 3 && (
+                <Pressable
+                  onPress={() => setSharingMedal(true)}
+                  className="mt-3 items-center rounded-2xl border border-amber-500/40 bg-amber-500/10 py-3 active:opacity-80"
+                >
+                  <Text className="font-semibold text-amber-400">
+                    {t.social.challenges.shareMedal}
+                  </Text>
+                </Pressable>
+              )}
+              {ended && challenge.myStatus === "joined" && (
+                <Pressable
+                  onPress={openRematch}
+                  disabled={busy}
+                  className="mt-3 items-center rounded-2xl bg-green-500 py-3 active:opacity-80 disabled:opacity-50"
+                >
+                  <Text className="font-semibold text-white">
+                    {t.social.challenges.rematch}
+                  </Text>
+                </Pressable>
+              )}
+
+              {rematchFriends && (
+                <CreateChallengeModal
+                  visible
+                  friends={rematchFriends}
+                  initial={{
+                    name: challenge.name,
+                    metrics: challenge.metrics,
+                    days:
+                      CHALLENGE_DAYS.find(
+                        (d) =>
+                          d ===
+                          Math.round(
+                            (new Date(challenge.endsAt).getTime() -
+                              new Date(challenge.startsAt).getTime()) /
+                              86_400_000,
+                          ),
+                      ) ?? 7,
+                    // Só convida quem ainda é amigo aceito
+                    invitees: challenge.rows
+                      .filter((r) => !r.isMe)
+                      .map((r) => r.userId)
+                      .filter((id) =>
+                        rematchFriends.some(
+                          (f) => f.userId === id && f.status === "accepted",
+                        ),
+                      ),
+                  }}
+                  onClose={() => setRematchFriends(null)}
+                  onCreated={(newId) => {
+                    setRematchFriends(null);
+                    router.replace({
+                      pathname: "/Challenge",
+                      params: { id: newId },
+                    });
+                  }}
+                />
+              )}
+              {myPlace >= 0 && myPlace < 3 && myFinal && (
+                <ShareSheet
+                  visible={sharingMedal}
+                  onClose={() => setSharingMedal(false)}
+                  shareLabel={t.social.challenges.shareMedal}
+                  renderCard={(width, background) => (
+                    <MedalShareCard
+                      place={myPlace as 0 | 1 | 2}
+                      total={challenge.rows.length}
+                      challengeName={challenge.name}
+                      scoreLabel={finalScoreText(myFinal.score)}
+                      dateLabel={formatCardDate(challenge.endsAt)}
+                      width={width}
+                      background={background}
+                    />
+                  )}
+                />
+              )}
             </>
           )
         }

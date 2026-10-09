@@ -223,3 +223,16 @@ export async function fetchChallengeMedals(
     third: Number(json.third),
   };
 }
+
+// Desafios terminados contra um amigo: em quantos fiquei na frente e ele na minha
+export async function fetchDuelRecord(
+  friendId: string,
+): Promise<{ wins: number; losses: number } | null> {
+  const { data, error } = await supabase.rpc("duel_record", { p_friend: friendId });
+  if (error) {
+    console.log("Erro ao buscar duelo:", error);
+    return null;
+  }
+  const json = data as { wins: number; losses: number };
+  return { wins: Number(json.wins), losses: Number(json.losses) };
+}

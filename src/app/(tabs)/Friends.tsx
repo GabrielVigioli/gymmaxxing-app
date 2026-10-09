@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n";
 import { getMyUsername } from "@/lib/social";
 import UsernameForm from "@/components/social/UsernameForm";
 import FriendsManager from "@/components/social/FriendsManager";
+import { InviteButton } from "@/components/social/SocialUi";
 
 export default function Friends() {
   const { t } = useI18n();
@@ -35,12 +36,17 @@ export default function Friends() {
         {t.social.title}
       </Text>
       {username && (
-        <Text className="mb-5 text-neutral-400">{t.social.youAre(username)}</Text>
+        <View className="mb-5 flex-row items-center justify-between">
+          <Text className="flex-1 pr-3 text-neutral-400">
+            {t.social.youAre(username)}
+          </Text>
+          <InviteButton username={username} />
+        </View>
       )}
 
-      {loading ? (
+      {loading ?
         <ActivityIndicator color="#22c55e" />
-      ) : failed ? (
+      : failed ?
         <View className="items-center">
           <Text className="mb-4 text-center text-neutral-400">
             {t.social.loadError}
@@ -55,13 +61,12 @@ export default function Friends() {
             <Text className="font-semibold text-white">{t.social.retry}</Text>
           </Pressable>
         </View>
-      ) : username ? (
-        <FriendsManager />
-      ) : (
-        <View className="mt-5">
+      : username ?
+        <FriendsManager username={username} />
+      : <View className="mt-5">
           <UsernameForm onSaved={setUsername} />
         </View>
-      )}
+      }
     </View>
   );
 }

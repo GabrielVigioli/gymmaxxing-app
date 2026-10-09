@@ -10,6 +10,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Avatar } from "@/components/social/SocialUi";
 import { supabase } from "@/lib/supabase";
+import { unregisterPush } from "@/lib/pushNotifications";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
 import StrengthLevelRow from "@/components/profile/StrengthLevelRow";
@@ -219,6 +220,7 @@ export default function ProfileScreen() {
     if (loggingOut) return;
 
     setLoggingOut(true);
+    await unregisterPush();
     const { error } = await supabase.auth.signOut();
     setLoggingOut(false);
 

@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/currentUser";
 import { createWorkout, fetchWorkouts } from "@/lib/workouts";
@@ -44,9 +46,28 @@ export async function searchProfiles(query: string): Promise<SearchResult[]> {
   return data.map((row) => ({ userId: row.user_id, username: row.username }));
 }
 
+// Pedidos recebidos pendentes, para o badge da aba Amigos
+let incomingCount = 0;
+const incomingListeners = new Set<() => void>();
+
+export function useIncomingCount() {
+  return useSyncExternalStore(
+    (listener) => {
+      incomingListeners.add(listener);
+      return () => incomingListeners.delete(listener);
+    },
+    () => incomingCount,
+  );
+}
+
 export async function listFriendships(): Promise<Friendship[]> {
   const { data, error } = await supabase.rpc("list_friendships");
   if (error) throw error;
+  const count = data.filter((row) => row.status === "pending" && row.direction === "incoming").length;
+  if (count !== incomingCount) {
+    incomingCount = count;
+    incomingListeners.forEach((listener) => listener());
+  }
   return data.map((row) => ({
     id: row.friendship_id,
     userId: row.user_id,
@@ -59,11 +80,11 @@ export async function listFriendships(): Promise<Friendship[]> {
 
 export async function sendFriendRequest(
   username: string,
-): Promise<{ ok: true } | { ok: false; error: RequestError }> {
-  const { error } = await supabase.rpc("send_friend_request", {
+): Promise<{ ok: true; status: string } | { ok: false; error: RequestError }> {
+  const { data, error } = await supabase.rpc("send_friend_request", {
     p_username: username,
   });
-  if (!error) return { ok: true };
+  if (!error) return { ok: true, status: data };
   if (error.message.includes("not_found")) {
     return { ok: false, error: "not_found" };
   }
@@ -311,4 +332,112 @@ export async function fetchWeeklyLeaderboard(
     volume: Number(row.volume),
     isMe: row.is_me,
   }));
+}
+
+export type FeedEmoji = "fire" | "muscle";
+export const FEED_EMOJIS: Record<FeedEmoji, string> = { fire: "🔥", muscle: "💪" };
+
+export type FeedReaction = { emoji: FeedEmoji; username: string | null; mine: boolean };
+
+type FeedBase = {
+  id: string;
+  ownerId: string;
+  username: string | null;
+  at: string;
+  reactions: FeedReaction[];
+};
+
+export type FeedItem =
+  | (FeedBase & {
+      type: "workout";
+      name: string;
+      minutes: number | null;
+      volume: number;
+      prs: { name: string; weight: number }[];
+    })
+  | (FeedBase & { type: "medal"; place: 1 | 2 | 3; challengeName: string });
+
+type FeedRow = {
+  type: "workout" | "medal";
+  id: string;
+  owner_id: string;
+  username: string | null;
+  at: string;
+  reactions: FeedReaction[];
+  data: {
+    name: string;
+    minutes?: number | null;
+    volume?: number;
+    prs?: { name: string; weight: number }[];
+    place?: 1 | 2 | 3;
+  };
+};
+
+// Feed dos últimos 30 dias (você + amigos não privados). before = 'at' do último item da página
+export async function fetchFriendFeed(before?: string): Promise<FeedItem[]> {
+  const { data, error } = await supabase.rpc("friend_feed", { p_before: before });
+  if (error) throw error;
+  return (data as unknown as FeedRow[]).map((row) => {
+    const base = {
+      id: row.id,
+      ownerId: row.owner_id,
+      username: row.username,
+      at: row.at,
+      reactions: row.reactions,
+    };
+    return row.type === "workout" ?
+        {
+          ...base,
+          type: "workout",
+          name: row.data.name,
+          minutes: row.data.minutes ?? null,
+          volume: Number(row.data.volume ?? 0),
+          prs: (row.data.prs ?? []).map((p) => ({ name: p.name, weight: Number(p.weight) })),
+        }
+      : { ...base, type: "medal", place: row.data.place ?? 3, challengeName: row.data.name };
+  });
+}
+
+// Liga/desliga a reação; devolve se ficou ligada (null = falhou)
+export async function toggleReaction(item: FeedItem, emoji: FeedEmoji): Promise<boolean | null> {
+  const { data, error } = await supabase.rpc("toggle_reaction", {
+    p_owner: item.ownerId,
+    p_type: item.type,
+    p_event: item.id,
+    p_emoji: emoji,
+  });
+  if (error) {
+    console.log("Erro ao reagir:", error);
+    return null;
+  }
+  return data;
+}
+
+// Cutuca o amigo (push "bora treinar"). Uma vez por dia por amigo
+export async function nudgeFriend(friendId: string): Promise<"sent" | "already" | "failed"> {
+  const { data, error } = await supabase.rpc("nudge_friend", { p_friend: friendId });
+  if (error) {
+    console.log("Erro ao cutucar:", error);
+    return "failed";
+  }
+  return data ? "sent" : "already";
+}
+
+// ponytail: domínio provisório; trocar quando o site de convite existir
+export const INVITE_BASE_URL = "https://gymmaxxing.vercel.app/i/";
+const PENDING_INVITE_KEY = "pending_invite";
+
+// Convite aberto sem login: guarda o username até depois do login
+export async function savePendingInvite(username: string) {
+  await AsyncStorage.setItem(PENDING_INVITE_KEY, username).catch(() => {});
+}
+
+export async function takePendingInvite(): Promise<string | null> {
+  try {
+    const username = await AsyncStorage.getItem(PENDING_INVITE_KEY);
+    if (username) await AsyncStorage.removeItem(PENDING_INVITE_KEY);
+    return username;
+  } catch {
+    return null;
+  }
 }

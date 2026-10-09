@@ -55,6 +55,10 @@ export default function RootLayout() {
               />
               <Stack.Screen name="Settings" options={{ headerShown: false }} />
               <Stack.Screen
+                name="invite/[username]"
+                options={{ headerShown: false, gestureEnabled: false }}
+              />
+              <Stack.Screen
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />

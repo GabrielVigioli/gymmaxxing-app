@@ -1,6 +1,6 @@
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { useCallback, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useI18n } from "@/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { LeaderboardEntry, fetchWeeklyLeaderboard } from "@/lib/social";
@@ -40,9 +40,20 @@ export default function LeaderboardCard() {
       : !entries ?
         <ActivityIndicator color="#22c55e" />
       : entries.map((entry, index) => (
-          <View
+          <Pressable
             key={entry.userId}
-            className={`mb-1 flex-row items-center rounded-xl px-3 py-2 ${entry.isMe ? "bg-green-500/15" : ""}`}
+            // Toque abre o perfil do amigo (a sua linha não navega)
+            disabled={entry.isMe || !entry.username}
+            onPress={() =>
+              router.push({
+                pathname: "/FriendProfile",
+                params: {
+                  userId: entry.userId,
+                  username: entry.username ?? "",
+                },
+              })
+            }
+            className={`mb-1 flex-row items-center rounded-xl px-3 py-2 active:opacity-70 ${entry.isMe ? "bg-green-500/15" : ""}`}
           >
             <Text className="w-7 font-bold text-neutral-400">{index + 1}</Text>
             <Text
@@ -60,7 +71,7 @@ export default function LeaderboardCard() {
                 formatVolume(entry.volume, unitSystem),
               )}
             </Text>
-          </View>
+          </Pressable>
         ))
       }
     </View>

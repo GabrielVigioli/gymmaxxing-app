@@ -57,7 +57,7 @@ export default function UsernameForm({
         disabled={saving || !isValidUsername(value)}
         className="mt-5 items-center rounded-2xl bg-green-500 py-4 disabled:opacity-50"
       >
-        <Text className="font-bold text-black">{t.social.save}</Text>
+        <Text className="font-bold text-white">{t.social.save}</Text>
       </Pressable>
     </View>
   );

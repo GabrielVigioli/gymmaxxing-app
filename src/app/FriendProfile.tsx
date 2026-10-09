@@ -16,6 +16,7 @@ import {
   fetchFriendSessions,
   fetchFriendWorkouts,
 } from "@/lib/social";
+import { fetchDuelRecord } from "@/lib/challenges";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ShareSheet from "@/components/share/ShareSheet";
 import ChallengeMedalsCard from "@/components/profile/ChallengeMedalsCard";
@@ -56,6 +57,10 @@ export default function FriendProfile() {
   const [copying, setCopying] = useState<string | null>(null);
   const [copyError, setCopyError] = useState(false);
   const [selected, setSelected] = useState<FriendSession | null>(null);
+  const [duel, setDuel] = useState<{ wins: number; losses: number } | null>(
+    null,
+  );
+  const duelTotal = duel ? duel.wins + duel.losses : 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +75,9 @@ export default function FriendProfile() {
     // Se falhar, a seção de treinos só não aparece (o erro já sai pelas sessões)
     fetchFriendWorkouts(userId).then((result) => {
       if (!cancelled && result.ok) setWorkouts(result.workouts);
+    });
+    fetchDuelRecord(userId).then((result) => {
+      if (!cancelled) setDuel(result);
     });
     return () => {
       cancelled = true;
@@ -167,15 +175,49 @@ export default function FriendProfile() {
               {message}
             </Text>
           </View>
-        : state.status === "ok" &&
+        : (
+          state.status === "ok" &&
           state.sessions.length === 0 &&
-          workouts.length === 0 ?
+          workouts.length === 0
+        ) ?
           <Text className="mt-8 text-center text-neutral-500">
             {t.social.noWorkouts}
           </Text>
         : state.status === "ok" ?
           <>
             <ChallengeMedalsCard userId={userId} hideEmpty />
+            {duel && duelTotal > 0 && (
+              <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+                <Text className="text-lg font-bold text-white">
+                  {t.social.duel.title}
+                </Text>
+                <View className="mt-3 flex-row items-center">
+                  <View className="flex-1 items-center">
+                    <Text className="text-4xl font-black text-green-400">
+                      {duel.wins}
+                    </Text>
+                    <Text className="mt-1 text-xs font-semibold text-neutral-400">
+                      {t.social.duel.you}
+                    </Text>
+                  </View>
+                  <Text className="text-2xl font-bold text-neutral-600">×</Text>
+                  <View className="flex-1 items-center">
+                    <Text className="text-4xl font-black text-white">
+                      {duel.losses}
+                    </Text>
+                    <Text
+                      className="mt-1 text-xs font-semibold text-neutral-400"
+                      numberOfLines={1}
+                    >
+                      @{username}
+                    </Text>
+                  </View>
+                </View>
+                <Text className="mt-4 text-center text-xs text-neutral-500">
+                  {t.social.duel.hint(duelTotal)}
+                </Text>
+              </View>
+            )}
             {workouts.length > 0 && (
               <>
                 <Text className="mb-1 mt-8 text-xl font-bold text-white">
@@ -194,7 +236,10 @@ export default function FriendProfile() {
                     </Text>
                     <Text className="mt-1 text-xs text-neutral-500">
                       {workout.exercises
-                        .map((e) => `${exerciseLabel(e.name)} ${e.targetSets}x${e.targetReps}`)
+                        .map(
+                          (e) =>
+                            `${exerciseLabel(e.name)} ${e.targetSets}x${e.targetReps}`,
+                        )
                         .join(" · ")}
                     </Text>
                     <Pressable
@@ -202,8 +247,10 @@ export default function FriendProfile() {
                       disabled={copying !== null || copied.has(workout.id)}
                       className="mt-3 items-center rounded-xl bg-green-500 py-2 active:opacity-80 disabled:opacity-50"
                     >
-                      <Text className="font-semibold text-black">
-                        {copied.has(workout.id) ? t.social.copied : t.social.copyWorkout}
+                      <Text className="font-semibold text-white">
+                        {copied.has(workout.id) ?
+                          t.social.copied
+                        : t.social.copyWorkout}
                       </Text>
                     </Pressable>
                   </View>
@@ -294,7 +341,10 @@ export default function FriendProfile() {
                     1000,
                 ),
               )}
-              totalSets={selected.exercises.reduce((n, e) => n + e.sets.length, 0)}
+              totalSets={selected.exercises.reduce(
+                (n, e) => n + e.sets.length,
+                0,
+              )}
               // Como no treino original, o volume inclui o aquecimento
               totalVolume={selected.exercises.reduce(
                 (sum, e) =>

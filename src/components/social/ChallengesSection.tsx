@@ -30,7 +30,11 @@ export function useTimeLeft() {
   };
 }
 
-export default function ChallengesSection({ friends }: { friends: Friendship[] }) {
+export default function ChallengesSection({
+  friends,
+}: {
+  friends: Friendship[];
+}) {
   const { t } = useI18n();
   const timeLeft = useTimeLeft();
   const [challenges, setChallenges] = useState<Challenge[] | null>(null);
@@ -96,7 +100,9 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
             className="mr-3 h-12 w-12 items-center justify-center rounded-2xl"
           >
             <Ionicons
-              name={(over ? "trophy" : style.icon) as keyof typeof Ionicons.glyphMap}
+              name={
+                (over ? "trophy" : style.icon) as keyof typeof Ionicons.glyphMap
+              }
               size={24}
               color={accent}
             />
@@ -109,7 +115,9 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
               {multi ?
                 t.social.challenges.categories(c.metrics.length)
               : t.social.challenges.metrics[c.metrics[0]].label}
-              {c.creatorUsername ? ` · ${t.social.challenges.by(c.creatorUsername)}` : ""}
+              {c.creatorUsername ?
+                ` · ${t.social.challenges.by(c.creatorUsername)}`
+              : ""}
             </Text>
           </View>
           {actions && (
@@ -144,9 +152,7 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
       disabled={busy}
       className={`rounded-xl px-4 py-2 disabled:opacity-50 ${primary ? "bg-green-500" : "bg-neutral-800"}`}
     >
-      <Text className={`font-semibold ${primary ? "text-black" : "text-white"}`}>
-        {label}
-      </Text>
+      <Text className={`font-semibold text-white`}>{label}</Text>
     </Pressable>
   );
 
@@ -162,8 +168,8 @@ export default function ChallengesSection({ friends }: { friends: Friendship[] }
           onPress={() => setCreating(true)}
           className="flex-row items-center rounded-xl bg-green-500 px-3 py-2 active:opacity-80"
         >
-          <Ionicons name="add" size={18} color="#000" />
-          <Text className="ml-1 font-semibold text-black">
+          <Ionicons name="add" size={18} color="#fff" />
+          <Text className="ml-1 font-semibold text-white">
             {t.social.challenges.create}
           </Text>
         </Pressable>

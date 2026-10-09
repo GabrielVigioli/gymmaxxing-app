@@ -428,6 +428,18 @@ export type Database = {
       leave_challenge: { Args: { p_id: string }; Returns: undefined }
       delete_challenge: { Args: { p_id: string }; Returns: undefined }
       challenge_medals: { Args: { p_user: string }; Returns: Json }
+      friend_feed: { Args: { p_before?: string }; Returns: Json }
+      toggle_reaction: {
+        Args: { p_emoji: string; p_event: string; p_owner: string; p_type: string }
+        Returns: boolean
+      }
+      register_push_token: {
+        Args: { p_locale: string; p_token: string }
+        Returns: undefined
+      }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      nudge_friend: { Args: { p_friend: string }; Returns: boolean }
+      duel_record: { Args: { p_friend: string }; Returns: Json }
       list_challenges: { Args: never; Returns: Json }
       respond_challenge_invite: {
         Args: { p_accept: boolean; p_id: string }

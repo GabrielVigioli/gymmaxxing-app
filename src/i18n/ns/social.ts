@@ -22,6 +22,8 @@ const en = {
   incomingTitle: "Requests received",
   outgoingTitle: "Requests sent",
   friendsTitle: "Friends",
+  activityTab: "Activity",
+  friendsTab: (count: number) => (count > 0 ? `Friends (${count})` : "Friends"),
   noFriends: "No friends yet. Search by username to add one.",
   noResults: "No users found.",
   accept: "Accept",
@@ -59,6 +61,44 @@ const en = {
   you: "You",
   rankingRow: (workouts: number, volume: string) =>
     `${workouts} ${workouts === 1 ? "workout" : "workouts"} · ${volume}`,
+  push: { channel: "Friends and challenges" },
+  nudge: "Nudge 👊",
+  nudgeSent: (username: string) => `@${username} got your nudge 👊`,
+  nudgeAlready: (username: string) => `You already nudged @${username} today.`,
+  emptyActivity: {
+    title: "Training is better together",
+    hint: "Invite a friend to compare workouts, react and compete in challenges.",
+  },
+  duel: {
+    title: "⚔️ Head to head",
+    you: "You",
+    hint: (n: number) => `${n} ${n === 1 ? "challenge" : "challenges"} finished together`,
+  },
+  invite: {
+    button: "Invite a friend",
+    message: (url: string) =>
+      `Let's train together on Gymmaxxing! Add me: ${url}`,
+    title: (username: string) => `@${username} invited you`,
+    subtitle: "Add them as a friend to compare workouts and join challenges.",
+    add: "Add friend",
+    sent: "Request sent! 🤝",
+    accepted: "You're now friends! 🤝",
+    notFound: "This invite is no longer valid.",
+    goToFriends: "Go to Friends",
+  },
+  feed: {
+    title: "Activity",
+    empty:
+      "No activity in the last 30 days. Finish a workout to kick it off 💪",
+    loadError: "Couldn't load the feed.",
+    more: "Load more",
+    workout: (name: string) => `finished ${name}`,
+    minutes: (n: number) => `${n} min`,
+    pr: (name: string, weight: string) => `🏅 New PR: ${name} ${weight}`,
+    medal: (place: number, challenge: string) =>
+      `${["🥇", "🥈", "🥉"][place - 1]} took ${["1st", "2nd", "3rd"][place - 1]} place in ${challenge}`,
+    reactedBy: (names: string) => `Reacted: ${names}`,
+  },
   challenges: {
     title: "Challenges",
     create: "New challenge 🏆",
@@ -70,22 +110,42 @@ const en = {
     leave: "Leave 👋",
     deleteChallenge: "Delete challenge 🗑️",
     deleteTitle: "Delete challenge?",
-    deleteMessage: "This removes the challenge for everyone. This cannot be undone.",
+    deleteMessage:
+      "This removes the challenge for everyone. This cannot be undone.",
     medalsTitle: "🏆 Challenge medals",
     medalPlaces: ["1st place", "2nd place", "3rd place"],
     medalsEmpty: "Win a challenge to fill your trophy shelf 💪",
     by: (username: string) => `by @${username}`,
-    participants: (n: number) => `${n} ${n === 1 ? "participant" : "participants"}`,
+    participants: (n: number) =>
+      `${n} ${n === 1 ? "participant" : "participants"}`,
     daysLeft: (n: number) => `${n} ${n === 1 ? "day" : "days"} left`,
     lastDay: "⏰ Ends today",
     ended: "🏁 Ended",
     metrics: {
-      workouts: { label: "🔥 Most workouts", hint: "Every finished workout counts." },
-      days: { label: "📅 Most days trained", hint: "Consistency: several workouts in one day count once." },
-      minutes: { label: "⏱️ Most minutes", hint: "Time under training. Each workout counts up to 3 hours." },
-      sets: { label: "🔁 Most sets", hint: "Work sets only, no matter how heavy." },
-      prs: { label: "🏅 Most records broken", hint: "Weight, estimated 1RM and volume records. The first time you do an exercise is only the baseline." },
-      volume: { label: "🏋️ Most volume", hint: "Weight × reps. Favors the strongest." },
+      workouts: {
+        label: "🔥 Most workouts",
+        hint: "Every finished workout counts.",
+      },
+      days: {
+        label: "📅 Most days trained",
+        hint: "Consistency: several workouts in one day count once.",
+      },
+      minutes: {
+        label: "⏱️ Most minutes",
+        hint: "Time under training. Each workout counts up to 3 hours.",
+      },
+      sets: {
+        label: "🔁 Most sets",
+        hint: "Work sets only, no matter how heavy.",
+      },
+      prs: {
+        label: "🏅 Most records broken",
+        hint: "Weight, estimated 1RM and volume records. The first time you do an exercise is only the baseline.",
+      },
+      volume: {
+        label: "🏋️ Most volume",
+        hint: "Weight × reps. Favors the strongest.",
+      },
     },
     scores: {
       workouts: (n: number) => `${n} ${n === 1 ? "workout" : "workouts"}`,
@@ -97,15 +157,18 @@ const en = {
     overall: "🏆 Overall",
     categories: (n: number) => `${n} categories`,
     points: (n: number) => `${n} pts`,
-    metricsHint: "Pick one or more. With several, each category gives points by position (5/3/2/1) and the most points wins.",
-    fairHint: "Pick what fits your group. Consistency metrics are fair for everyone.",
+    metricsHint:
+      "Pick one or more. With several, each category gives points by position (5/3/2/1) and the most points wins.",
+    fairHint:
+      "Pick what fits your group. Consistency metrics are fair for everyone.",
     days: (n: number) => `${n} days`,
     nameLabel: "Name",
     namePlaceholder: "Challenge name",
     metricLabel: "Who wins (pick one or more)",
     durationLabel: "Duration",
     inviteLabel: "Invite friends 🤜🤛",
-    noFriendsToInvite: "Add friends to invite them. You can still create it alone.",
+    noFriendsToInvite:
+      "Add friends to invite them. You can still create it alone.",
     createButton: "Create 🎯",
     winner: (usernames: string[]) =>
       `🏆🎉 ${usernames.map((u) => `@${u}`).join(" & ")} won!`,
@@ -114,6 +177,10 @@ const en = {
     leader: "Leading",
     noScoresYet: "😴 Nobody scored yet. Go train!",
     draw: "🤝 Draw",
+    rematch: "Rematch 🔁",
+    shareMedal: "Share medal 📸",
+    medalCardLabel: "Challenge medal",
+    medalPlace: (place: number, total: number) => `#${place} of ${total}`,
     emptyTitle: "No challenges yet",
     emptyHint: "Create one, invite your friends and see who trains more.",
     errors: {
@@ -152,6 +219,8 @@ const pt: typeof en = {
   incomingTitle: "Pedidos recebidos",
   outgoingTitle: "Pedidos enviados",
   friendsTitle: "Amigos",
+  activityTab: "Atividade",
+  friendsTab: (count: number) => (count > 0 ? `Amigos (${count})` : "Amigos"),
   noFriends: "Nenhum amigo ainda. Busque por username para adicionar.",
   noResults: "Nenhum usuário encontrado.",
   accept: "Aceitar",
@@ -189,6 +258,44 @@ const pt: typeof en = {
   you: "Você",
   rankingRow: (workouts: number, volume: string) =>
     `${workouts} ${workouts === 1 ? "treino" : "treinos"} · ${volume}`,
+  push: { channel: "Amigos e desafios" },
+  nudge: "Cutucar 👊",
+  nudgeSent: (username: string) => `@${username} recebeu sua cutucada 👊`,
+  nudgeAlready: (username: string) => `Você já cutucou @${username} hoje.`,
+  emptyActivity: {
+    title: "Treinar junto é melhor",
+    hint: "Convide um amigo para comparar treinos, reagir e competir em desafios.",
+  },
+  duel: {
+    title: "⚔️ Confronto direto",
+    you: "Você",
+    hint: (n: number) => `${n} ${n === 1 ? "desafio terminado" : "desafios terminados"} juntos`,
+  },
+  invite: {
+    button: "Convidar amigo",
+    message: (url: string) =>
+      `Bora treinar junto no Gymmaxxing! Me adiciona: ${url}`,
+    title: (username: string) => `@${username} te convidou`,
+    subtitle: "Adicione como amigo para comparar treinos e entrar em desafios.",
+    add: "Adicionar amigo",
+    sent: "Pedido enviado! 🤝",
+    accepted: "Agora vocês são amigos! 🤝",
+    notFound: "Este convite não é mais válido.",
+    goToFriends: "Ir para Amigos",
+  },
+  feed: {
+    title: "Atividade",
+    empty:
+      "Nenhuma atividade nos últimos 30 dias. Termine um treino para começar 💪",
+    loadError: "Não foi possível carregar o feed.",
+    more: "Carregar mais",
+    workout: (name: string) => `concluiu ${name}`,
+    minutes: (n: number) => `${n} min`,
+    pr: (name: string, weight: string) => `🏅 Novo PR: ${name} ${weight}`,
+    medal: (place: number, challenge: string) =>
+      `${["🥇", "🥈", "🥉"][place - 1]} ficou em ${place}º lugar em ${challenge}`,
+    reactedBy: (names: string) => `Reagiram: ${names}`,
+  },
   challenges: {
     title: "Desafios",
     create: "Novo desafio 🏆",
@@ -205,17 +312,37 @@ const pt: typeof en = {
     medalPlaces: ["1º lugar", "2º lugar", "3º lugar"],
     medalsEmpty: "Vença um desafio para encher sua estante de troféus 💪",
     by: (username: string) => `por @${username}`,
-    participants: (n: number) => `${n} ${n === 1 ? "participante" : "participantes"}`,
-    daysLeft: (n: number) => `${n} ${n === 1 ? "dia restante" : "dias restantes"}`,
+    participants: (n: number) =>
+      `${n} ${n === 1 ? "participante" : "participantes"}`,
+    daysLeft: (n: number) =>
+      `${n} ${n === 1 ? "dia restante" : "dias restantes"}`,
     lastDay: "⏰ Termina hoje",
     ended: "🏁 Encerrado",
     metrics: {
-      workouts: { label: "🔥 Mais treinos", hint: "Todo treino finalizado conta." },
-      days: { label: "📅 Mais dias treinados", hint: "Constância: vários treinos no mesmo dia contam 1." },
-      minutes: { label: "⏱️ Mais minutos", hint: "Tempo de treino. Cada treino conta até 3 horas." },
-      sets: { label: "🔁 Mais séries", hint: "Só séries de trabalho, não importa o peso." },
-      prs: { label: "🏅 Mais recordes batidos", hint: "Recordes de carga, 1RM estimado e volume. A primeira vez de um exercício é só a base." },
-      volume: { label: "🏋️ Maior volume", hint: "Carga × repetições. Favorece os mais fortes." },
+      workouts: {
+        label: "🔥 Mais treinos",
+        hint: "Todo treino finalizado conta.",
+      },
+      days: {
+        label: "📅 Mais dias treinados",
+        hint: "Constância: vários treinos no mesmo dia contam 1.",
+      },
+      minutes: {
+        label: "⏱️ Mais minutos",
+        hint: "Tempo de treino. Cada treino conta até 3 horas.",
+      },
+      sets: {
+        label: "🔁 Mais séries",
+        hint: "Só séries de trabalho, não importa o peso.",
+      },
+      prs: {
+        label: "🏅 Mais recordes batidos",
+        hint: "Recordes de carga, 1RM estimado e volume. A primeira vez de um exercício é só a base.",
+      },
+      volume: {
+        label: "🏋️ Maior volume",
+        hint: "Carga × repetições. Favorece os mais fortes.",
+      },
     },
     scores: {
       workouts: (n: number) => `${n} ${n === 1 ? "treino" : "treinos"}`,
@@ -227,15 +354,18 @@ const pt: typeof en = {
     overall: "🏆 Geral",
     categories: (n: number) => `${n} categorias`,
     points: (n: number) => `${n} pts`,
-    metricsHint: "Escolha uma ou mais. Com várias, cada categoria dá pontos por posição (5/3/2/1) e vence quem somar mais.",
-    fairHint: "Escolha o que combina com o grupo. Métricas de constância são justas para todos.",
+    metricsHint:
+      "Escolha uma ou mais. Com várias, cada categoria dá pontos por posição (5/3/2/1) e vence quem somar mais.",
+    fairHint:
+      "Escolha o que combina com o grupo. Métricas de constância são justas para todos.",
     days: (n: number) => `${n} dias`,
     nameLabel: "Nome",
     namePlaceholder: "Nome do desafio",
     metricLabel: "Quem vence (escolha uma ou mais)",
     durationLabel: "Duração",
     inviteLabel: "Convidar amigos 🤜🤛",
-    noFriendsToInvite: "Adicione amigos para convidar. Você ainda pode criar sozinho.",
+    noFriendsToInvite:
+      "Adicione amigos para convidar. Você ainda pode criar sozinho.",
     createButton: "Criar 🎯",
     winner: (usernames: string[]) =>
       `🏆🎉 ${usernames.map((u) => `@${u}`).join(" & ")} ${usernames.length > 1 ? "venceram" : "venceu"}!`,
@@ -244,6 +374,10 @@ const pt: typeof en = {
     leader: "Na frente",
     noScoresYet: "😴 Ninguém pontuou ainda. Bora treinar!",
     draw: "🤝 Empate",
+    rematch: "Revanche 🔁",
+    shareMedal: "Compartilhar medalha 📸",
+    medalCardLabel: "Medalha de desafio",
+    medalPlace: (place: number, total: number) => `${place}º de ${total}`,
     emptyTitle: "Nenhum desafio ainda",
     emptyHint: "Crie um, convide seus amigos e veja quem treina mais.",
     errors: {

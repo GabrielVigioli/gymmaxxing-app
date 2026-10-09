@@ -33,7 +33,7 @@ export default function WorkoutLoadIssue({
             accessibilityRole="button"
             className="h-14 items-center justify-center rounded-2xl bg-green-500 active:opacity-80"
           >
-            <Text className="text-base font-bold text-black">
+            <Text className="text-base font-bold text-white">
               {primaryLabel}
             </Text>
           </Pressable>

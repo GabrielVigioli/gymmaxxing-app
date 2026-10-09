@@ -23,6 +23,13 @@ type Props = {
   friends: Friendship[];
   onClose: () => void;
   onCreated: (id: string) => void;
+  // Revanche: já abre preenchido (só vale na montagem do modal)
+  initial?: {
+    name: string;
+    metrics: ChallengeMetric[];
+    days: (typeof CHALLENGE_DAYS)[number];
+    invitees: string[];
+  };
 };
 
 const NAME_MAX = 40;
@@ -32,14 +39,19 @@ export default function CreateChallengeModal({
   friends,
   onClose,
   onCreated,
+  initial,
 }: Props) {
   const { t } = useI18n();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initial?.name.slice(0, NAME_MAX) ?? "");
   const [metrics, setMetrics] = useState<Set<ChallengeMetric>>(
-    new Set(["workouts"]),
+    new Set(initial?.metrics ?? ["workouts"]),
   );
-  const [days, setDays] = useState<(typeof CHALLENGE_DAYS)[number]>(7);
-  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const [days, setDays] = useState<(typeof CHALLENGE_DAYS)[number]>(
+    initial?.days ?? 7,
+  );
+  const [invited, setInvited] = useState<Set<string>>(
+    new Set(initial?.invitees),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -185,7 +197,7 @@ export default function CreateChallengeModal({
               disabled={saving || name.trim().length === 0}
               className="flex-1 items-center rounded-2xl bg-green-500 py-3 active:opacity-80 disabled:opacity-50"
             >
-              <Text className="font-semibold text-black">
+              <Text className="font-semibold text-white">
                 {t.social.challenges.createButton}
               </Text>
             </Pressable>
