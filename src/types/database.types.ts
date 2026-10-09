@@ -414,6 +414,23 @@ export type Database = {
           workouts: number
         }[]
       }
+      challenge_scoreboard: { Args: { p_id: string }; Returns: Json }
+      create_challenge: {
+        Args: {
+          p_days: number
+          p_invitees: string[]
+          p_metric: string
+          p_name: string
+        }
+        Returns: string
+      }
+      join_challenge: { Args: { p_id: string }; Returns: undefined }
+      leave_challenge: { Args: { p_id: string }; Returns: undefined }
+      list_challenges: { Args: never; Returns: Json }
+      respond_challenge_invite: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
       friend_workouts: { Args: { p_friend: string }; Returns: Json }
       friend_sessions: {
         Args: { p_friend: string; p_limit?: number }

@@ -1,4 +1,10 @@
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { exerciseLabel, useI18n } from "@/i18n";
@@ -10,12 +16,20 @@ import {
   fetchFriendSessions,
   fetchFriendWorkouts,
 } from "@/lib/social";
-import { formatSessionDate } from "@/utils/formatSessionDate";
+import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
+import ShareSheet from "@/components/share/ShareSheet";
+import WorkoutShareCard, {
+  toShareExercises,
+  toShareMuscles,
+} from "@/components/share/WorkoutShareCard";
 import { formatVolume, formatWeight } from "@/utils/units";
 import {
   RECORD_KINDS,
   RecordKind,
+  beatenRecords,
+  bestsOf,
   buildRecordBoard,
+  mergeBests,
   recordLabel,
 } from "@/utils/personalRecords";
 
@@ -40,6 +54,7 @@ export default function FriendProfile() {
   const [copied, setCopied] = useState<Set<string>>(new Set());
   const [copying, setCopying] = useState<string | null>(null);
   const [copyError, setCopyError] = useState(false);
+  const [selected, setSelected] = useState<FriendSession | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +106,24 @@ export default function FriendProfile() {
     kind === "volume" ?
       formatVolume(value, unitSystem)
     : formatWeight(value, unitSystem);
+
+  // Recorde = bateu a melhor marca dos treinos anteriores dele (só dá para saber com o histórico carregado)
+  const hasRecord = (
+    session: FriendSession,
+    exercise: FriendSession["exercises"][number],
+  ) => {
+    if (state.status !== "ok") return false;
+    const previous = state.sessions
+      .filter((s) => s.startedAt < session.startedAt)
+      .flatMap((s) => s.exercises.filter((e) => e.name === exercise.name))
+      .filter((e) => e.sets.length > 0)
+      .map((e) => bestsOf(e.sets))
+      .reduce<ReturnType<typeof bestsOf> | undefined>(
+        (acc, bests) => (acc ? mergeBests(acc, bests) : bests),
+        undefined,
+      );
+    return beatenRecords(exercise.sets, previous).length > 0;
+  };
 
   const message =
     state.status === "private_profile" ? t.social.profilePrivate
@@ -187,9 +220,10 @@ export default function FriendProfile() {
               </Text>
             )}
             {state.sessions.slice(0, WORKOUTS_SHOWN).map((session) => (
-              <View
+              <Pressable
                 key={session.id}
-                className="mb-2 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
+                onPress={() => setSelected(session)}
+                className="mb-2 rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
               >
                 <Text className="text-base font-semibold text-white">
                   {session.workoutName}
@@ -198,7 +232,7 @@ export default function FriendProfile() {
                   {formatSessionDate(session.startedAt)} ·{" "}
                   {t.social.workoutSummary(session.exercises.length)}
                 </Text>
-              </View>
+              </Pressable>
             ))}
 
             {records.length > 0 && (
@@ -241,6 +275,53 @@ export default function FriendProfile() {
           </>
         : null}
       </ScrollView>
+
+      <ShareSheet
+        visible={selected !== null}
+        onClose={() => setSelected(null)}
+        renderCard={(width, background) =>
+          selected ?
+            <WorkoutShareCard
+              workoutName={selected.workoutName}
+              dateLabel={formatCardDate(selected.startedAt)}
+              durationSeconds={Math.max(
+                0,
+                Math.floor(
+                  (new Date(selected.finishedAt).getTime() -
+                    new Date(selected.startedAt).getTime()) /
+                    1000,
+                ),
+              )}
+              totalSets={selected.exercises.reduce((n, e) => n + e.sets.length, 0)}
+              // Como no treino original, o volume inclui o aquecimento
+              totalVolume={selected.exercises.reduce(
+                (sum, e) =>
+                  sum +
+                  e.warmupVolume +
+                  e.sets.reduce((v, set) => v + set.weight * set.reps, 0),
+                0,
+              )}
+              unitSystem={unitSystem}
+              muscles={toShareMuscles(
+                selected.exercises.map((e) => ({
+                  name: e.name,
+                  muscleGroup: e.muscleGroup,
+                  sets: e.sets.length,
+                })),
+              )}
+              exercises={toShareExercises(
+                selected.exercises.map((e) => ({
+                  name: e.name,
+                  sets: e.sets,
+                  hasRecord: hasRecord(selected, e),
+                })),
+              )}
+              width={width}
+              background={background}
+            />
+          : null
+        }
+      />
     </View>
   );
 }

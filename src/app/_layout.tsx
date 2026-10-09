@@ -50,6 +50,10 @@ export default function RootLayout() {
                 options={{ headerShown: false }}
               />
               <Stack.Screen
+                name="Challenge"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />

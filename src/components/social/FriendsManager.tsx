@@ -1,6 +1,14 @@
-import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/i18n";
 import {
   Friendship,
@@ -14,6 +22,8 @@ import {
 import { formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import LeaderboardCard from "@/components/social/LeaderboardCard";
+import ChallengesSection from "@/components/social/ChallengesSection";
+import { Avatar } from "@/components/social/SocialUi";
 
 const SEARCH_DELAY_MS = 300;
 const MIN_QUERY = 3;
@@ -127,22 +137,46 @@ export default function FriendsManager() {
       contentContainerClassName="pb-10"
       keyboardShouldPersistTaps="handled"
     >
-      {/* key muda a cada ação na lista de amigos: remonta e recarrega o ranking */}
-      <LeaderboardCard key={changes} />
-
-      <TextInput
-        value={query}
-        onChangeText={(text) => {
-          setQuery(text);
-          // Busca curta demais esconde os resultados antigos
-          if (text.trim().length < MIN_QUERY) setResults(null);
-        }}
-        placeholder={t.social.searchPlaceholder}
-        placeholderTextColor="#71717A"
-        autoCapitalize="none"
-        autoCorrect={false}
-        className="rounded-2xl bg-[#202020] px-4 py-4 text-white"
-      />
+      <View className="rounded-3xl mb-4 border border-neutral-800 bg-[#151515] p-4">
+        <View className="mb-3 flex-row items-center">
+          <Ionicons name="person-add" size={18} color="#22c55e" />
+          <Text className="ml-2 text-base font-bold text-white">
+            {t.social.addFriendTitle}
+          </Text>
+        </View>
+        <View className="flex-row items-center rounded-2xl bg-[#202020] px-4">
+          <Ionicons name="search" size={18} color="#71717A" />
+          <TextInput
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              // Busca curta demais esconde os resultados antigos
+              if (text.trim().length < MIN_QUERY) setResults(null);
+            }}
+            placeholder={t.social.searchPlaceholder}
+            placeholderTextColor="#71717A"
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="flex-1 px-3 py-4 text-white"
+          />
+          {query.length > 0 && (
+            <Pressable
+              onPress={() => {
+                setQuery("");
+                setResults(null);
+              }}
+              hitSlop={10}
+            >
+              <Ionicons name="close-circle" size={20} color="#71717A" />
+            </Pressable>
+          )}
+        </View>
+        {query.length > 0 && query.trim().length < MIN_QUERY && (
+          <Text className="mt-2 text-xs text-neutral-500">
+            {t.social.searchHint}
+          </Text>
+        )}
+      </View>
 
       {message && (
         <Text className="mt-3 text-center text-sm font-semibold text-red-500">
@@ -152,57 +186,63 @@ export default function FriendsManager() {
 
       {results && (
         <View className="mt-3">
-          {results.length === 0 ? (
+          {results.length === 0 ?
             <Text className="py-2 text-center text-neutral-500">
               {t.social.noResults}
             </Text>
-          ) : (
-            results.map((result) => {
+          : results.map((result) => {
               const existing = statusOf(result.userId);
               return (
                 <Row key={result.userId} username={result.username}>
-                  {existing?.status === "pending" &&
-                  existing.direction === "outgoing" ? (
+                  {(
+                    existing?.status === "pending" &&
+                    existing.direction === "outgoing"
+                  ) ?
                     <>
                       <Text className="text-sm text-neutral-400">
                         {t.social.requested}
                       </Text>
                       <Action
                         label={t.social.cancel}
-                        onPress={() => run(() => removeFriendship(existing.userId))}
+                        onPress={() =>
+                          run(() => removeFriendship(existing.userId))
+                        }
                         disabled={busy}
                       />
                     </>
-                  ) : existing?.status === "pending" ? (
+                  : existing?.status === "pending" ?
                     <>
                       <Action
                         label={t.social.decline}
-                        onPress={() => run(() => respondFriendRequest(existing.id, false))}
+                        onPress={() =>
+                          run(() => respondFriendRequest(existing.id, false))
+                        }
                         disabled={busy}
                       />
                       <Action
                         label={t.social.accept}
-                        onPress={() => run(() => respondFriendRequest(existing.id, true))}
+                        onPress={() =>
+                          run(() => respondFriendRequest(existing.id, true))
+                        }
                         disabled={busy}
                         primary
                       />
                     </>
-                  ) : existing ? (
+                  : existing ?
                     <Text className="text-sm text-neutral-400">
                       {t.social.alreadyFriends}
                     </Text>
-                  ) : (
-                    <Action
+                  : <Action
                       label={t.social.add}
                       onPress={() => add(result.username)}
                       disabled={busy}
                       primary
                     />
-                  )}
+                  }
                 </Row>
               );
             })
-          )}
+          }
         </View>
       )}
 
@@ -226,6 +266,10 @@ export default function FriendsManager() {
         </Section>
       )}
 
+      {/* key muda a cada ação na lista de amigos: remonta e recarrega o ranking */}
+      <LeaderboardCard key={changes} />
+      <ChallengesSection friends={friends} />
+
       {outgoing.length > 0 && (
         <Section title={t.social.outgoingTitle}>
           {outgoing.map((f) => (
@@ -241,10 +285,9 @@ export default function FriendsManager() {
       )}
 
       <Section title={t.social.friendsTitle}>
-        {friends.length === 0 ? (
+        {friends.length === 0 ?
           <Text className="py-2 text-neutral-500">{t.social.noFriends}</Text>
-        ) : (
-          friends.map((f) => (
+        : friends.map((f) => (
             <Row
               key={f.id}
               username={f.username}
@@ -267,7 +310,7 @@ export default function FriendsManager() {
               />
             </Row>
           ))
-        )}
+        }
       </Section>
 
       <ConfirmDialog
@@ -322,8 +365,11 @@ function Row({
       disabled={!onPress}
       // Sem isso o Row vira um único elemento e o leitor de tela não alcança os botões
       accessible={false}
-      className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
+      className="mb-2 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] p-3 active:opacity-80"
     >
+      <View className="mr-3">
+        <Avatar name={username} />
+      </View>
       <View className="flex-1">
         <Text className="text-base font-semibold text-white">@{username}</Text>
         {subtitle && (
@@ -352,7 +398,9 @@ function Action({
       disabled={disabled}
       className={`rounded-xl px-4 py-2 disabled:opacity-50 ${primary ? "bg-green-500" : "bg-neutral-800"}`}
     >
-      <Text className={`font-semibold ${primary ? "text-black" : "text-white"}`}>
+      <Text
+        className={`font-semibold ${primary ? "text-black" : "text-white"}`}
+      >
         {label}
       </Text>
     </Pressable>

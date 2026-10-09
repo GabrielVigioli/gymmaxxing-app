@@ -114,7 +114,12 @@ export type FriendSession = {
   workoutName: string;
   startedAt: string;
   finishedAt: string;
-  exercises: { name: string; sets: { weight: number; reps: number }[] }[];
+  exercises: {
+    name: string;
+    muscleGroup: string;
+    warmupVolume: number;
+    sets: { weight: number; reps: number }[];
+  }[];
 };
 
 export type FriendSessionsResult =
@@ -144,7 +149,12 @@ export async function fetchFriendSessions(
     workout_name: string;
     started_at: string;
     finished_at: string;
-    exercises: FriendSession["exercises"];
+    exercises: {
+      name: string;
+      muscle_group: string | null;
+      warmup_volume?: number;
+      sets: { weight: number; reps: number }[];
+    }[];
   }[];
   return {
     ok: true,
@@ -153,7 +163,12 @@ export async function fetchFriendSessions(
       workoutName: row.workout_name,
       startedAt: row.started_at,
       finishedAt: row.finished_at,
-      exercises: row.exercises,
+      exercises: row.exercises.map((e) => ({
+        name: e.name,
+        muscleGroup: e.muscle_group ?? "",
+        warmupVolume: Number(e.warmup_volume ?? 0),
+        sets: e.sets,
+      })),
     })),
   };
 }
