@@ -18,4 +18,6 @@ export type ExerciseAdd = {
   equipment: Equipment;
   // Outros músculos que o exercício trabalha, de 0 a 1 (o principal vale 1)
   secondary?: Partial<Record<MuscleGroup, number>>;
+  // Criado pelo usuário (tabela custom_exercises)
+  custom?: boolean;
 };

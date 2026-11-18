@@ -119,6 +119,11 @@ function AddedExerciseRow({
         <Pressable
           className="h-8 w-8 items-center justify-center rounded-full bg-red-600/10"
           onPress={onDelete}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.builder.removeExercise(
+            exerciseLabel(exercise.name),
+          )}
         >
           <Text className="text-base">🗑️</Text>
         </Pressable>

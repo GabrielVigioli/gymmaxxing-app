@@ -1,78 +1,70 @@
-import { Modal, Text, View, Pressable } from "react-native";
-import { exercises } from "@/data/exercises";
-import { useEffect, useState } from "react";
-import { Keyboard } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { ScrollViewContainer } from "react-native-reorderable-list";
+import { useState } from "react";
+import {
+  Modal,
+  Text,
+  View,
+  Pressable,
+  TextInput,
+  FlatList,
+  ScrollView,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { exercises as catalog, EQUIPMENT } from "@/data/exercises";
+import { MUSCLE_GROUPS } from "@/data/muscleGroups";
+import { useCustomExercises } from "@/lib/customExercises";
 import { WorkoutExercise } from "@/types/workoutExercise";
-import { ExerciseAdd } from "@/types/exerciseAdd";
-import AddExerciseSearch, {
-  ExerciseOptionRow,
-  searchCatalog,
-} from "./AddExerciseSearch";
-import AddedExercises, { ExerciseField } from "./AddedExercises";
-import { exercisesAlsoWorking } from "@/utils/workoutMuscles";
+import { Equipment, ExerciseAdd } from "@/types/exerciseAdd";
+import { ExerciseOptionRow } from "./AddExerciseSearch";
+import Chip from "./Chip";
+import CreateExerciseForm from "./CreateExerciseForm";
+import { useKeyboardVisible } from "./useKeyboardVisible";
+import { filterExercises } from "@/utils/workoutBuilder";
 import { muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
-  visible1: boolean;
+  visible: boolean;
   onClose: () => void;
-  selectedMuscles: string[];
   exercisesAdded: WorkoutExercise[];
   setExercisesAdded: React.Dispatch<React.SetStateAction<WorkoutExercise[]>>;
 };
 
 const DEFAULT_SETS = 3;
 const DEFAULT_REPS = 10;
-const ALSO_LIMIT = 6;
+
+const toggle = <T,>(list: T[], item: T) =>
+  list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+
+// Exercícios que já vieram do banco têm id próprio, então compara pelo nome
+const sameExercise = (a: { name: string }, b: { name: string }) =>
+  a.name.toLowerCase() === b.name.toLowerCase();
 
 export default function AddExerciseModal({
-  visible1,
+  visible,
   onClose,
-  selectedMuscles,
   exercisesAdded,
   setExercisesAdded,
 }: AddExerciseModalProps) {
   const { t } = useI18n();
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () => {
-      setKeyboardVisible(true);
-    });
-
-    const hide = Keyboard.addListener("keyboardDidHide", () => {
-      setKeyboardVisible(false);
-    });
-
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
+  const keyboardVisible = useKeyboardVisible();
+  const [customExercises, addCustomExercise] = useCustomExercises();
   const [search, setSearch] = useState("");
-  const [alsoOpen, setAlsoOpen] = useState<string[]>([]);
-  const toggleAlso = (muscle: string) =>
-    setAlsoOpen((prev) =>
-      prev.includes(muscle) ?
-        prev.filter((m) => m !== muscle)
-      : [...prev, muscle],
-    );
-  const handleSearch = (text: string) => {
-    setSearch(text);
-  };
-  // Exercícios que já vieram do banco têm id próprio, então compara pelo nome
+  const [muscles, setMuscles] = useState<string[]>([]);
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [creating, setCreating] = useState(false);
+
+  const allExercises = [...customExercises, ...catalog];
+  const results = filterExercises(allExercises, {
+    query: search,
+    muscles,
+    equipment,
+  });
+  const query = search.trim();
+  const hasFilters = muscles.length > 0 || equipment.length > 0;
+
   const isAdded = (exercise: ExerciseAdd) =>
-    exercisesAdded.some(
-      (added) =>
-        added.id === exercise.id ||
-        added.name.toLowerCase() === exercise.name.toLowerCase(),
-    );
+    exercisesAdded.some((added) => sameExercise(added, exercise));
 
-  const results = searchCatalog(search, isAdded);
-
-  const addExercise = (exercise: ExerciseAdd) => {
+  const addExercise = (exercise: ExerciseAdd) =>
     setExercisesAdded((prev) => [
       ...prev,
       {
@@ -84,161 +76,204 @@ export default function AddExerciseModal({
       },
     ]);
 
+  const toggleExercise = (exercise: ExerciseAdd) => {
+    if (isAdded(exercise)) {
+      setExercisesAdded((prev) =>
+        prev.filter((added) => !sameExercise(added, exercise)),
+      );
+      return;
+    }
+    addExercise(exercise);
+  };
+
+  const clearFilters = () => {
+    setMuscles([]);
+    setEquipment([]);
+  };
+
+  const close = () => {
+    setCreating(false);
     setSearch("");
+    onClose();
   };
 
-  const handleDelete = (exercise: WorkoutExercise) => {
-    setExercisesAdded((prev) => prev.filter((item) => item.id !== exercise.id));
-  };
-
-  const handleChange = (id: string, field: ExerciseField, value?: number) => {
-    setExercisesAdded((prev) =>
-      prev.map((exercise) =>
-        exercise.id === id ? { ...exercise, [field]: value } : exercise,
-      ),
-    );
-  };
-
-  const searching = search.trim().length > 0;
-
-  const recommendedByMuscle = selectedMuscles.map((muscle) => ({
-    muscle,
-    options: exercises.filter(
-      (exercise) => exercise.muscleGroup === muscle && !isAdded(exercise),
-    ),
-  }));
-
-  // "Também trabalha": sem repetir o que já aparece em outra seção
-  const shownIds = new Set(
-    recommendedByMuscle.flatMap((group) => group.options.map((e) => e.id)),
+  const createButton = (
+    <Pressable
+      onPress={() => setCreating(true)}
+      accessibilityRole="button"
+      className="mt-2 flex-row items-center justify-center rounded-2xl border border-dashed border-green-500/50 py-4 active:opacity-70"
+    >
+      <Ionicons name="add" size={20} color="#22c55e" />
+      <Text className="ml-1.5 text-base font-bold text-green-500">
+        {query ?
+          t.workout.builder.createNamed(query)
+        : t.workout.builder.createExercise}
+      </Text>
+    </Pressable>
   );
-  const sections = recommendedByMuscle
-    .map((group) => ({
-      ...group,
-      also: exercisesAlsoWorking(group.muscle)
-        .filter((exercise) => {
-          if (isAdded(exercise) || shownIds.has(exercise.id)) return false;
-          shownIds.add(exercise.id);
-          return true;
-        })
-        .slice(0, ALSO_LIMIT),
-    }))
-    .filter((group) => group.options.length > 0 || group.also.length > 0);
+
   return (
-    <Modal visible={visible1} animationType="slide">
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View className="flex-1 bg-[#0A0A0A] pt-20">
-          <View className="mb-6 px-5">
-            <Text className="text-3xl font-bold text-white">
-              {t.workout.builder.addExercises}
-            </Text>
-            <Text className="mt-1 text-sm text-neutral-400">
-              {t.workout.builder.addSubtitle}
-            </Text>
-          </View>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={creating ? () => setCreating(false) : close}
+    >
+      <View className="flex-1 bg-[#0A0A0A] pt-20">
+        {creating ?
+          <CreateExerciseForm
+            initialName={query}
+            // Um filtro só já diz o que a pessoa procura
+            initialMuscle={muscles.length === 1 ? muscles[0] : undefined}
+            initialEquipment={equipment.length === 1 ? equipment[0] : undefined}
+            existing={allExercises}
+            onCreated={(exercise) => {
+              addCustomExercise(exercise);
+              addExercise(exercise);
+              setSearch("");
+              setCreating(false);
+            }}
+            onBack={() => setCreating(false)}
+          />
+        : <>
+            <View className="mb-4 px-5">
+              <Text className="text-3xl font-bold text-white">
+                {t.workout.builder.addExercises}
+              </Text>
+              <Text className="mt-1 text-sm text-neutral-400">
+                {t.workout.builder.addSubtitle}
+              </Text>
+            </View>
 
-          <ScrollViewContainer
-            style={{ flex: 1 }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <AddExerciseSearch
-              search={search}
-              results={results}
-              onSearch={handleSearch}
-              onSelect={addExercise}
-            />
-
-            {exercisesAdded.length !== 0 && !searching && (
-              <AddedExercises
-                exercises={exercisesAdded}
-                deleteExercise={handleDelete}
-                onChange={handleChange}
-                onReorder={setExercisesAdded}
+            <View className="px-5">
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder={t.workout.builder.search}
+                placeholderTextColor="#A1A1AA"
+                autoCorrect={false}
+                returnKeyType="search"
+                className="rounded-2xl border border-neutral-800 bg-[#151515] p-4 text-base text-white"
               />
-            )}
+            </View>
 
-            {!searching && sections.length > 0 && (
-              <View className="mt-4 px-5">
-                <Text className="mb-1 text-lg font-bold text-white">
-                  {t.workout.builder.recommended}
-                </Text>
-                <Text className="mb-4 text-sm text-neutral-400">
-                  {t.workout.builder.recommendedHint}
-                </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              accessibilityLabel={t.workout.builder.filterMuscle}
+              className="mt-3 flex-grow-0"
+              contentContainerClassName="gap-2 px-5 py-1"
+              keyboardShouldPersistTaps="handled"
+            >
+              {MUSCLE_GROUPS.map((group) => (
+                <Chip
+                  key={group}
+                  label={muscleLabel(group)}
+                  selected={muscles.includes(group)}
+                  onPress={() => setMuscles((prev) => toggle(prev, group))}
+                />
+              ))}
+            </ScrollView>
 
-                {sections.map(({ muscle, options, also }) => (
-                  <View key={muscle} className="mb-2">
-                    <Text className="mb-2 text-sm font-semibold text-green-500">
-                      {muscleLabel(muscle)}
-                    </Text>
-                    {options.map((exercise) => (
-                      <ExerciseOptionRow
-                        key={exercise.id}
-                        exercise={exercise}
-                        onSelect={addExercise}
-                      />
-                    ))}
-                    {also.length > 0 && (
-                      <>
-                        <Pressable
-                          onPress={() => toggleAlso(muscle)}
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            expanded: alsoOpen.includes(muscle),
-                          }}
-                          className="min-h-[44px] flex-row items-center justify-between active:opacity-70"
-                        >
-                          <Text className="text-sm text-neutral-400">
-                            {t.workout.builder.alsoWorks(muscleLabel(muscle))}
-                          </Text>
-                          <Text className="text-sm text-neutral-500">
-                            {alsoOpen.includes(muscle) ? "−" : "+"}
-                          </Text>
-                        </Pressable>
-                        {alsoOpen.includes(muscle) &&
-                          also.map((exercise) => (
-                            <ExerciseOptionRow
-                              key={exercise.id}
-                              exercise={exercise}
-                              onSelect={addExercise}
-                            />
-                          ))}
-                      </>
-                    )}
-                  </View>
-                ))}
-              </View>
-            )}
-          </ScrollViewContainer>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              accessibilityLabel={t.workout.builder.filterEquipment}
+              className="mt-1 flex-grow-0"
+              contentContainerClassName="gap-2 px-5 py-1"
+              keyboardShouldPersistTaps="handled"
+            >
+              {EQUIPMENT.map((item) => (
+                <Chip
+                  key={item}
+                  label={t.workout.equipment[item]}
+                  selected={equipment.includes(item)}
+                  onPress={() => setEquipment((prev) => toggle(prev, item))}
+                />
+              ))}
+            </ScrollView>
 
-          {!keyboardVisible && (
-            <View className="gap-3 px-5 pb-10 pt-4">
-              {exercisesAdded.length > 0 && (
+            <View className="min-h-[44px] flex-row items-center justify-between px-5">
+              <Text className="text-xs text-neutral-500">
+                {t.workout.builder.resultCount(results.length)}
+              </Text>
+              {hasFilters && (
                 <Pressable
-                  onPress={onClose}
-                  className="rounded-2xl bg-green-500 py-4 active:opacity-80"
+                  onPress={clearFilters}
+                  accessibilityRole="button"
+                  hitSlop={10}
+                  className="active:opacity-70"
                 >
-                  <Text className="text-center text-lg font-bold text-white">
-                    {exercisesAdded.length <= 1 ?
-                      t.workout.builder.addExercise
-                    : t.workout.builder.addExercises}
+                  <Text className="text-sm font-semibold text-green-500">
+                    {t.workout.builder.clearFilters}
                   </Text>
                 </Pressable>
               )}
-
-              <Pressable
-                onPress={onClose}
-                className="rounded-2xl bg-neutral-800 py-4 active:opacity-80"
-              >
-                <Text className="text-center text-lg font-bold text-white">
-                  {t.common.cancel}
-                </Text>
-              </Pressable>
             </View>
-          )}
-        </View>
-      </GestureHandlerRootView>
+
+            <FlatList
+              data={results}
+              keyExtractor={(exercise) => exercise.id}
+              extraData={exercisesAdded}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16 }}
+              renderItem={({ item }) => (
+                <ExerciseOptionRow
+                  exercise={item}
+                  added={isAdded(item)}
+                  onSelect={toggleExercise}
+                />
+              )}
+              ListEmptyComponent={
+                <View className="items-center pt-6">
+                  <Text className="mb-2 text-center text-sm text-neutral-400">
+                    {query ?
+                      t.workout.builder.noMatch(query)
+                    : t.workout.builder.noFilterMatch}
+                  </Text>
+                  {hasFilters && (
+                    <Pressable
+                      onPress={clearFilters}
+                      accessibilityRole="button"
+                      className="min-h-[44px] justify-center px-4 active:opacity-70"
+                    >
+                      <Text className="text-sm font-semibold text-green-500">
+                        {t.workout.builder.clearFilters}
+                      </Text>
+                    </Pressable>
+                  )}
+                  <View className="self-stretch">{createButton}</View>
+                </View>
+              }
+              ListFooterComponent={
+                results.length > 0 ?
+                  <View className="mt-4">
+                    <Text className="text-center text-sm text-neutral-500">
+                      {t.workout.builder.cantFind}
+                    </Text>
+                    {createButton}
+                  </View>
+                : null
+              }
+            />
+
+            {!keyboardVisible && (
+              <View className="border-t border-neutral-800 px-5 pb-10 pt-4">
+                <Pressable
+                  onPress={close}
+                  accessibilityRole="button"
+                  className="rounded-2xl bg-green-500 py-4 active:opacity-80"
+                >
+                  <Text className="text-center text-lg font-bold text-white">
+                    {t.workout.builder.doneCount(exercisesAdded.length)}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </>
+        }
+      </View>
     </Modal>
   );
 }

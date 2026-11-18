@@ -1,4 +1,4 @@
-import type { ExerciseAdd } from "@/types/exerciseAdd";
+import type { Equipment, ExerciseAdd } from "@/types/exerciseAdd";
 
 // Quanto o exercício trabalha um músculo secundário (o principal vale 1)
 const HIGH = 0.5;
@@ -202,6 +202,21 @@ const bodyweightNames = new Set(
 );
 
 // Exercício com o peso do corpo: a carga salva é só a extra (0 = só o corpo).
-// Nome fora do catálogo conta como exercício com carga
+// Nome fora do catálogo (e dos personalizados já carregados) conta como com carga
 export const isBodyweight = (name: string) =>
   bodyweightNames.has(name.toLowerCase());
+
+// Personalizados entram aqui quando são carregados (lib/customExercises)
+export const registerBodyweight = (names: string[]) =>
+  names.forEach((name) => bodyweightNames.add(name.toLowerCase()));
+
+export const EQUIPMENT: Equipment[] = [
+  "barbell",
+  "dumbbell",
+  "machine",
+  "cable",
+  "kettlebell",
+  "band",
+  "bodyweight",
+  "other",
+];

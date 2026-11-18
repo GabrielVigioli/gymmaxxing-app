@@ -14,6 +14,7 @@ import AddExerciseSearch, {
   searchCatalog,
 } from "@/components/workout/AddExerciseSearch";
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { useCustomExercises } from "@/lib/customExercises";
 
 type ExerciseListSheetProps = {
   visible: boolean;
@@ -46,8 +47,12 @@ export default function ExerciseListSheet({
     onClose();
   };
 
-  const results = searchCatalog(search, (exercise) =>
-    exercises.some((used) => used.name === exercise.name),
+  const [customExercises] = useCustomExercises();
+
+  const results = searchCatalog(
+    search,
+    (exercise) => exercises.some((used) => used.name === exercise.name),
+    customExercises,
   );
 
   return (

@@ -1,46 +1,75 @@
 import { TextInput, View, Text, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { ExerciseAdd } from "@/types/exerciseAdd";
 import { exercises } from "@/data/exercises";
-import { exerciseLabel, foldText, muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { filterExercises } from "@/utils/workoutBuilder";
 
-// Busca no catálogo pelo nome em inglês e no idioma atual, sem ligar para acentos
+// Busca no catálogo e nos personalizados do usuário (eles vêm primeiro)
 export const searchCatalog = (
   search: string,
   exclude: (exercise: ExerciseAdd) => boolean,
+  custom: ExerciseAdd[] = [],
 ) => {
-  const query = foldText(search.trim());
-  if (query === "") return [];
-  return exercises.filter(
-    (exercise) =>
-      (foldText(exercise.name).includes(query) ||
-        foldText(exerciseLabel(exercise.name)).includes(query)) &&
-      !exclude(exercise),
-  );
+  if (search.trim() === "") return [];
+  return filterExercises([...custom, ...exercises], {
+    query: search,
+    muscles: [],
+    equipment: [],
+  }).filter((exercise) => !exclude(exercise));
 };
 
 type ExerciseOptionRowProps = {
   exercise: ExerciseAdd;
   onSelect: (exercise: ExerciseAdd) => void;
+  // Já está no treino: tocar de novo tira
+  added?: boolean;
 };
 
-export function ExerciseOptionRow({ exercise, onSelect }: ExerciseOptionRowProps) {
+export function ExerciseOptionRow({
+  exercise,
+  onSelect,
+  added = false,
+}: ExerciseOptionRowProps) {
   const { t } = useI18n();
+  const meta = [
+    muscleLabel(exercise.muscleGroup),
+    t.workout.equipment[exercise.equipment],
+    exercise.custom ? t.workout.builder.custom : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
   return (
     <Pressable
-      className="mb-3 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] p-4 active:opacity-70"
+      accessibilityRole="button"
+      accessibilityState={{ selected: added }}
+      className={
+        added ?
+          "mb-2 flex-row items-center justify-between rounded-2xl border border-green-500/60 bg-green-500/10 px-4 py-3.5 active:opacity-70"
+        : "mb-2 flex-row items-center justify-between rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3.5 active:opacity-70"
+      }
       onPress={() => onSelect(exercise)}
     >
-      <View>
+      <View className="flex-1 pr-3">
         <Text className="text-base font-bold text-white">
           {exerciseLabel(exercise.name)}
         </Text>
-        <Text className="mt-1 text-sm text-neutral-500">
-          {muscleLabel(exercise.muscleGroup)}
-        </Text>
+        <Text className="mt-1 text-sm text-neutral-500">{meta}</Text>
       </View>
 
-      <View className="h-8 w-8 items-center justify-center rounded-full bg-green-500/10">
-        <Text className="text-lg font-bold text-green-500">+</Text>
+      <View
+        className={
+          added ?
+            "h-8 w-8 items-center justify-center rounded-full bg-green-500"
+          : "h-8 w-8 items-center justify-center rounded-full bg-green-500/10"
+        }
+      >
+        <Ionicons
+          name={added ? "checkmark" : "add"}
+          size={18}
+          color={added ? "#0A0A0A" : "#22c55e"}
+        />
       </View>
     </Pressable>
   );
