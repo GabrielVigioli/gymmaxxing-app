@@ -27,6 +27,9 @@ import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import BodyMeasurementsCard from "@/components/progress/BodyMeasurementsCard";
 import CardioCard from "@/components/progress/CardioCard";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
+import { cached, orThrow } from "@/lib/cache";
+import { getCurrentUser } from "@/lib/currentUser";
+import OfflineHint from "@/components/OfflineHint";
 import { countRecordsBySession } from "@/utils/personalRecords";
 import { exerciseLabel, useI18n } from "@/i18n";
 
@@ -53,6 +56,7 @@ export default function ProgressScreen() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [exerciseSeries, setExerciseSeries] = useState<ExerciseSeries[]>([]);
   const [selectedExercise, setSelectedExercise] = useState<string | null>(
     null,
@@ -65,21 +69,39 @@ export default function ProgressScreen() {
     unitSystem === "imperial" ? kgToLbs(kg) : kg;
 
   const loadBodyWeights = async () => {
-    const entries = await fetchBodyWeights();
-    if (entries) setBodyWeights(entries);
+    const user = await getCurrentUser();
+    if (!user) return;
+    try {
+      const { data } = await cached(user.id, "body-weights", async () =>
+        orThrow(await fetchBodyWeights()),
+      );
+      setBodyWeights(data);
+    } catch {
+      // Sem rede e sem nada guardado: fica o que já estava na tela
+    }
   };
 
   const loadHistory = async () => {
     loadBodyWeights();
 
-    const { data, error } = await supabase
-      .from("workout_sessions")
-      .select(
-        "*, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
-      )
-      .order("started_at", { ascending: false });
-
-    if (error) {
+    // Rede primeiro; sem internet usa o histórico guardado da última vez
+    const user = await getCurrentUser();
+    let data;
+    try {
+      if (!user) throw new Error("Sem usuário");
+      const result = await cached(user.id, "progress-sessions", async () => {
+        const { data, error } = await supabase
+          .from("workout_sessions")
+          .select(
+            "*, session_exercises(name, muscle_group, session_sets(weight, reps, is_warmup))",
+          )
+          .order("started_at", { ascending: false });
+        if (error) throw error;
+        return data;
+      });
+      data = result.data;
+      setOffline(result.fromCache);
+    } catch (error) {
       console.log("Erro ao buscar histórico:", error);
       setLoadFailed(true);
       setLoading(false);
@@ -202,6 +224,8 @@ export default function ProgressScreen() {
             {t.progress.subtitle}
           </Text>
         </View>
+
+        {offline && !loading && <OfflineHint />}
 
         {loading ?
           <View className="items-center justify-center rounded-3xl border border-neutral-800 bg-[#151515] py-12">

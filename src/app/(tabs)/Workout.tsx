@@ -12,15 +12,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { GestureDetector, PanGesture } from "react-native-gesture-handler";
 import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
 import {
-  fetchWorkouts,
+  fetchWorkoutsCached,
   saveExerciseOrder,
   saveWorkoutOrder,
 } from "@/lib/workouts";
+import { precacheHistory } from "@/lib/exerciseHistory";
+import OfflineHint from "@/components/OfflineHint";
 import { WorkoutExercise } from "@/types/workoutExercise";
 
-import CreateWorkoutModal from "@/components/workout/CreateWorkoutModal";
+import WorkoutBuilder from "@/components/workout/WorkoutBuilder";
 import { Workout } from "@/types/workout";
-import EditWorkoutModal from "@/components/workout/EditWorkoutModal";
 import YouSureModal from "@/components/workout/YouSureModal";
 import WorkoutDetailModal from "@/components/workout/WorkoutDetailModal";
 import StartCardioCard from "@/components/workout/StartCardioCard";
@@ -42,6 +43,7 @@ export default function WorkoutScreen() {
   const [workoutToDelete, setWorkoutToDelete] = useState<Workout | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletingWorkout, setDeletingWorkout] = useState(false);
+  const [offline, setOffline] = useState(false);
   const loadWorkouts = async () => {
     const user = await getCurrentUser();
 
@@ -50,9 +52,14 @@ export default function WorkoutScreen() {
       return;
     }
 
-    const data = await fetchWorkouts(user.id);
-    if (data) {
+    try {
+      const { data, fromCache } = await fetchWorkoutsCached(user.id);
       setWorkouts(data);
+      setOffline(fromCache);
+      // Guarda o histórico dos exercícios para iniciar qualquer treino sem internet
+      if (!fromCache) precacheHistory(data);
+    } catch {
+      // Sem rede e sem nada guardado: fica a lista que já estava na tela
     }
     setLoading(false);
   };
@@ -94,6 +101,19 @@ export default function WorkoutScreen() {
     setVisibleEdit(false);
   };
 
+  // Treino criado ou editado; null = salvou, mas a busca de volta falhou
+  const handleSavedWorkout = (saved: Workout | null) => {
+    if (!saved) {
+      loadWorkouts();
+      return;
+    }
+    setWorkouts((prev) =>
+      prev.some((item) => item.id === saved.id) ?
+        prev.map((item) => (item.id === saved.id ? saved : item))
+      : [...prev, saved],
+    );
+  };
+
   const onCloseDetail = () => {
     setVisibleDetail(false);
   };
@@ -121,20 +141,14 @@ export default function WorkoutScreen() {
   };
   return (
     <View className="flex-1 mt-24  bg-[#0A0A0A]">
-      <CreateWorkoutModal
-        visible={visible}
-        onClose={onClose}
-        setWorkouts={setWorkouts}
-        setLoading={setLoading}
-        nextPosition={workouts.length}
-      />
-      {selectedWorkout && (
-        <EditWorkoutModal
-          visible={visibleEdit}
-          onClose={onCloseEdit}
+      {visible && (
+        <WorkoutBuilder onClose={onClose} onSaved={handleSavedWorkout} />
+      )}
+      {selectedWorkout && visibleEdit && (
+        <WorkoutBuilder
           workout={selectedWorkout}
-          setWorkouts={setWorkouts}
-          setLoading={setLoading}
+          onClose={onCloseEdit}
+          onSaved={handleSavedWorkout}
         />
       )}
       {selectedWorkout && (
@@ -175,6 +189,8 @@ export default function WorkoutScreen() {
             {t.workout.subtitle}
           </Text>
         </View>
+
+        {offline && <OfflineHint />}
 
         <StartCardioCard />
 

@@ -28,7 +28,10 @@ import {
 } from "@/types/workoutSession";
 import SetStepper from "@/components/execute/SetStepper";
 import RestTimer from "@/components/execute/RestTimer";
-import { supabase } from "@/lib/supabase";
+import { getCurrentUser } from "@/lib/currentUser";
+import { fetchWorkoutsCached } from "@/lib/workouts";
+import { Cached } from "@/lib/cache";
+import OfflineHint from "@/components/OfflineHint";
 import ExerciseGuideSheet from "@/components/execute/ExerciseGuideSheet";
 import { getExerciseGuide } from "@/data/exerciseGuides";
 import { Workout } from "@/types/workout";
@@ -190,6 +193,8 @@ export default function ExecuteWorkoutScreen() {
   } | null>(null);
 
   const [loadIssue, setLoadIssue] = useState<"error" | "empty" | null>(null);
+  // Treino aberto pelo que estava guardado (sem internet)
+  const [offline, setOffline] = useState(false);
   const goal = useWeeklyGoal();
   const mounted = useRef(true);
 
@@ -221,50 +226,40 @@ export default function ExecuteWorkoutScreen() {
       return;
     }
 
-    const { data: workoutData, error: workoutError } = await supabase
-      .from("workouts")
-      .select("*")
-      .eq("id", workoutId);
+    // Pela lista de treinos com cache: sem internet usa a última lista guardada
+    const user = await getCurrentUser();
+    let workouts: Cached<Workout[]> | null = null;
+    try {
+      if (user) workouts = await fetchWorkoutsCached(user.id);
+    } catch (error) {
+      console.log("Erro iniciando Workout:", error);
+    }
     if (!mounted.current) return;
-    if (workoutError) {
-      console.log("Erro iniciando Workout:", workoutError);
+    if (!workouts) {
       setLoadIssue("error");
       return;
     }
-    setName(
-      workoutData.find((w) => w.id === workoutId)?.name ||
-        t.execute.notFound,
-    );
-    const { data: exerciseData, error: exerciseError } = await supabase
-      .from("workout_exercises")
-      .select("*")
-      .eq("workout_id", workoutId)
-      .order("position");
-
-    if (!mounted.current) return;
-    if (exerciseError) {
-      console.log("Erro colentando exercicios", exerciseError);
-      setLoadIssue("error");
-      return;
-    }
-    if (exerciseData.length === 0) {
+    const workout = workouts.data.find((w) => w.id === workoutId);
+    setName(workout?.name || t.execute.notFound);
+    setOffline(workouts.fromCache);
+    if (!workout || workout.exercises.length === 0) {
       setLoadIssue("empty");
       return;
     }
 
-    const exercises: ExerciseSession[] = exerciseData.map((exercise, index) => {
-      return {
+    const exercises: ExerciseSession[] = workout.exercises.map(
+      (exercise, index) => ({
         id: `${Date.now()}-${index}`,
         exerciseId: exercise.id,
         name: exercise.name,
-        muscleGroup: exercise.muscle_group,
-        targetReps: exercise.target_reps,
-        targetSets: exercise.target_sets,
-        targetWeight: exercise.target_weight ?? undefined,
-        restSeconds: exercise.rest_seconds ?? undefined,
+        muscleGroup: exercise.muscleGroup,
+        targetReps: exercise.targetReps,
+        targetSets: exercise.targetSets,
+        targetWeight: exercise.targetWeight,
+        restSeconds: exercise.restSeconds,
         sets: [],
-      };
-    });
+      }),
+    );
 
     const loadedHistory = await loadExerciseHistory(
       exercises.map((exercise) => exercise.name),
@@ -935,6 +930,7 @@ export default function ExecuteWorkoutScreen() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
+        {offline && <OfflineHint />}
         <View className="flex-row items-center justify-between">
           <Text className="flex-1 pr-3 text-2xl font-bold text-white">
             {exerciseLabel(exercise.name)}

@@ -14,8 +14,11 @@ import RecentWorkoutCard, {
   RecentWorkout,
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
-import { fetchWorkouts } from "@/lib/workouts";
-import { flushPendingSaves } from "@/lib/pendingSaves";
+import { fetchWorkoutsCached } from "@/lib/workouts";
+import { flushPendingSaves, listPendingSaves } from "@/lib/pendingSaves";
+import { cached } from "@/lib/cache";
+import { precacheHistory } from "@/lib/exerciseHistory";
+import OfflineHint from "@/components/OfflineHint";
 import { useWeeklyGoal } from "@/lib/weeklyGoal";
 import { Workout } from "@/types/workout";
 import { computeWeekStats, formatDaysAgo } from "@/utils/weekStats";
@@ -55,6 +58,7 @@ export default function HomeScreen() {
   const [name, setName] = useState("");
   const [isReady, setIsReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [today, setToday] = useState<TodayWorkout | null>(null);
   // Calculada na renderização: a meta pode chegar depois dos treinos
   const [weekSessions, setWeekSessions] = useState<
@@ -79,27 +83,64 @@ export default function HomeScreen() {
     setName(user.user_metadata.name);
     setActiveWorkout(await loadActiveWorkout());
 
-    const [workouts, sessionsResult] = await Promise.all([
-      fetchWorkouts(user.id),
-      supabase
-        .from("workout_sessions")
-        .select(
-          "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe, is_warmup))",
-        )
-        .order("started_at", { ascending: false })
-        .limit(200),
-    ]);
-
-    if (!workouts || sessionsResult.error) {
-      console.log("Erro ao carregar a Home:", sessionsResult.error);
+    // Rede primeiro; sem internet usa o que foi guardado da última vez
+    let loaded;
+    try {
+      loaded = await Promise.all([
+        fetchWorkoutsCached(user.id),
+        cached(user.id, "home-sessions", async () => {
+          const { data, error } = await supabase
+            .from("workout_sessions")
+            .select(
+              "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, session_sets(weight, reps, rpe, is_warmup))",
+            )
+            .order("started_at", { ascending: false })
+            .limit(200);
+          if (error) throw error;
+          return data;
+        }),
+        listPendingSaves(user.id),
+      ]);
+    } catch (error) {
+      console.log("Erro ao carregar a Home:", error);
       setLoadFailed(true);
       setIsReady(true);
       return;
     }
 
+    const [{ data: workouts, fromCache: workoutsCached }, sessionsResult, pending] =
+      loaded;
     setLoadFailed(false);
+    setOffline(workoutsCached || sessionsResult.fromCache);
+    if (!workoutsCached) precacheHistory(workouts);
 
-    const sessions = sessionsResult.data.map((session) => {
+    // Treinos terminados que ainda esperam rede entram na lista como se já
+    // estivessem no banco (mesmo formato da consulta)
+    const pendingRows = pending
+      .filter((item) => !sessionsResult.data.some((row) => row.id === item.session.id))
+      .map(({ session, workoutName }) => ({
+        id: session.id,
+        workout_id: session.workoutId,
+        workout_name: workoutName,
+        started_at: session.startedAt,
+        finished_at: session.finishedAt ?? session.startedAt,
+        session_exercises: session.exercises.map((exercise) => ({
+          name: exercise.name,
+          muscle_group: exercise.muscleGroup,
+          session_sets: exercise.sets.map((set) => ({
+            weight: set.weight,
+            reps: set.reps,
+            rpe: set.rpe,
+            is_warmup: false,
+          })),
+        })),
+      }));
+    const rows = [...pendingRows, ...sessionsResult.data].sort(
+      (a, b) =>
+        new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
+    );
+
+    const sessions = rows.map((session) => {
       const allSets = session.session_exercises.flatMap(
         (exercise) => exercise.session_sets,
       );
@@ -272,6 +313,8 @@ export default function HomeScreen() {
             </View>
           </View>
         )}
+
+        {offline && <OfflineHint />}
 
         {loadFailed && (
           <Pressable

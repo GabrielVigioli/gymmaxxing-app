@@ -1,5 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import { ExerciseBests, bestsOf, mergeBests } from "@/utils/personalRecords";
+import { readCache, writeCache } from "@/lib/cache";
+import { getCurrentUser } from "@/lib/currentUser";
+import { mergeHistory, pickHistory } from "@/utils/historyCache";
+import { Workout } from "@/types/workout";
 
 export type PastSet = {
   setNumber: number;
@@ -20,7 +24,11 @@ export type ExerciseHistory = {
 
 export const emptyHistory: ExerciseHistory = { lastTime: {}, best: {} };
 
-// Com `before`, considera só os treinos anteriores a essa data
+// Um item só por conta com todos os exercícios já buscados
+const CACHE_NAME = "exercise-history";
+
+// Com `before`, considera só os treinos anteriores a essa data (sem cache).
+// Sem rede, devolve o histórico guardado da última vez que buscou com rede
 export async function loadExerciseHistory(
   exerciseNames: string[],
   before?: string,
@@ -40,7 +48,9 @@ export async function loadExerciseHistory(
 
   if (error) {
     console.log("Erro ao buscar histórico dos exercícios:", error);
-    return emptyHistory;
+    const user = before ? null : await getCurrentUser();
+    const saved = user && (await readCache<ExerciseHistory>(user.id, CACHE_NAME));
+    return saved ? pickHistory(saved, exerciseNames) : emptyHistory;
   }
 
   const lastTime: ExerciseHistory["lastTime"] = {};
@@ -73,5 +83,35 @@ export async function loadExerciseHistory(
     });
   });
 
-  return { lastTime, best };
+  const result = { lastTime, best };
+  if (!before) void saveToCache(result, exerciseNames);
+  return result;
+}
+
+// ponytail: ler-juntar-gravar sem trava; duas buscas ao mesmo tempo podem
+// perder a junção de uma delas (volta a valer na próxima busca com rede)
+async function saveToCache(fresh: ExerciseHistory, names: string[]) {
+  const user = await getCurrentUser();
+  if (!user) return;
+  const saved = await readCache<ExerciseHistory>(user.id, CACHE_NAME);
+  await writeCache(
+    user.id,
+    CACHE_NAME,
+    mergeHistory(saved ?? emptyHistory, fresh, names),
+  );
+}
+
+const PRECACHE_INTERVAL_MS = 10 * 60 * 1000;
+let lastPrecacheAt = 0;
+
+// Uma busca só com o histórico de todos os exercícios dos treinos, para
+// iniciar qualquer treino sem internet com carga sugerida e "da última vez".
+// No máximo a cada 10 min: Home e aba Treino chamam a cada foco
+export function precacheHistory(workouts: Workout[]) {
+  if (Date.now() - lastPrecacheAt < PRECACHE_INTERVAL_MS) return;
+  lastPrecacheAt = Date.now();
+  const names = new Set(
+    workouts.flatMap((workout) => workout.exercises.map((item) => item.name)),
+  );
+  void loadExerciseHistory([...names]);
 }

@@ -43,6 +43,7 @@ import {
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { clearCache } from "@/lib/cache";
 import { getMyUsername } from "@/lib/social";
 import UsernameEditModal from "@/components/social/UsernameEditModal";
 const MUSCLE_MAP_DAYS = 30;
@@ -209,6 +210,7 @@ export default function ProfileScreen() {
       return;
     }
 
+    await clearCache();
     await supabase.auth.signOut({ scope: "local" });
     setDeletingAccount(false);
     setDeleteDialogVisible(false);
@@ -220,6 +222,8 @@ export default function ProfileScreen() {
 
     setLoggingOut(true);
     await unregisterPush();
+    // Dados guardados para uso offline não ficam no aparelho depois de sair
+    await clearCache();
     const { error } = await supabase.auth.signOut();
     setLoggingOut(false);
 
