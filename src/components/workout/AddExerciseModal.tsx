@@ -6,10 +6,13 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ScrollViewContainer } from "react-native-reorderable-list";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { ExerciseAdd } from "@/types/exerciseAdd";
-import AddExerciseSearch, { ExerciseOptionRow } from "./AddExerciseSearch";
+import AddExerciseSearch, {
+  ExerciseOptionRow,
+  searchCatalog,
+} from "./AddExerciseSearch";
 import AddedExercises, { ExerciseField } from "./AddedExercises";
 import { exercisesAlsoWorking } from "@/utils/workoutMuscles";
-import { exerciseLabel, foldText, muscleLabel, useI18n } from "@/i18n";
+import { muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
   visible1: boolean;
@@ -67,17 +70,7 @@ export default function AddExerciseModal({
         added.name.toLowerCase() === exercise.name.toLowerCase(),
     );
 
-  // Busca pelo nome em inglês e no idioma atual, sem ligar para acentos
-  const query = foldText(search.trim());
-  const results =
-    query === "" ?
-      []
-    : exercises.filter(
-        (exercise) =>
-          (foldText(exercise.name).includes(query) ||
-            foldText(exerciseLabel(exercise.name)).includes(query)) &&
-          !isAdded(exercise),
-      );
+  const results = searchCatalog(search, isAdded);
 
   const addExercise = (exercise: ExerciseAdd) => {
     setExercisesAdded((prev) => [

@@ -9,7 +9,11 @@ export type PastSet = {
 };
 
 export type ExerciseHistory = {
-  lastTime: Record<string, { date: string; sets: PastSet[] }>;
+  // notes = nota que a pessoa deixou no exercício naquele treino
+  lastTime: Record<
+    string,
+    { date: string; sets: PastSet[]; notes: string | null }
+  >;
   // Recordes de cada exercício (carga, 1RM estimado e volume)
   best: Record<string, ExerciseBests>;
 };
@@ -26,7 +30,7 @@ export async function loadExerciseHistory(
   let query = supabase
     .from("workout_sessions")
     .select(
-      "started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe))",
+      "started_at, session_exercises!inner(name, notes, session_sets(set_number, weight, reps, rpe))",
     )
     .in("session_exercises.name", exerciseNames)
     .eq("session_exercises.session_sets.is_warmup", false);
@@ -56,7 +60,11 @@ export async function loadExerciseHistory(
         }));
 
       if (!lastTime[exercise.name]) {
-        lastTime[exercise.name] = { date: session.started_at, sets };
+        lastTime[exercise.name] = {
+          date: session.started_at,
+          sets,
+          notes: exercise.notes,
+        };
       }
 
       const previous = best[exercise.name];

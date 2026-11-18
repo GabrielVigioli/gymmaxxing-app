@@ -188,6 +188,7 @@ export type Database = {
           id: string
           muscle_group: string
           name: string
+          notes: string | null
           position: number
           session_id: string
           target_reps: number
@@ -201,6 +202,7 @@ export type Database = {
           id?: string
           muscle_group: string
           name: string
+          notes?: string | null
           position: number
           session_id: string
           target_reps: number
@@ -214,6 +216,7 @@ export type Database = {
           id?: string
           muscle_group?: string
           name?: string
+          notes?: string | null
           position?: number
           session_id?: string
           target_reps?: number

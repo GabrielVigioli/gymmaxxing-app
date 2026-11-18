@@ -17,7 +17,8 @@ import { formatTime } from "@/utils/formatTime";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
-import { formatVolume, formatWeight } from "@/utils/units";
+import { formatLoad, formatVolume, formatWeight } from "@/utils/units";
+import { isBodyweight } from "@/data/exercises";
 import { loadExerciseHistory } from "@/lib/exerciseHistory";
 import {
   BeatenRecord,
@@ -301,7 +302,8 @@ export default function SessionDetailScreen() {
                   className="text-sm font-semibold text-neutral-300"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                  {formatLoad(set.weight, unitSystem, isBodyweight(exercise.name))}{" "}
+                  × {set.reps}
                 </Text>
                 <Text className="flex-1 text-right text-sm text-neutral-500"> </Text>
               </View>
@@ -324,7 +326,8 @@ export default function SessionDetailScreen() {
                   className="text-sm font-semibold text-neutral-300"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                  {formatLoad(set.weight, unitSystem, isBodyweight(exercise.name))}{" "}
+                  × {set.reps}
                 </Text>
                 <Text className="flex-1 text-right text-sm text-neutral-500">
                   {set.rpe !== null ? `RPE ${set.rpe}` : ""}

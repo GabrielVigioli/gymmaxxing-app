@@ -10,9 +10,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { ExerciseSession, SetLog } from "@/types/workoutSession";
 import { suggestProgression } from "@/utils/progression";
 import { formatTime } from "@/utils/formatTime";
+import { isBodyweight } from "@/data/exercises";
 import { usePreferences } from "@/lib/preferences";
 import {
   formatVolume,
+  formatLoad,
   formatWeight,
   kgToLbs,
   weightUnit,
@@ -440,7 +442,12 @@ export default function WorkoutSummary({
                 className="text-lg font-bold text-white"
                 style={{ fontVariant: ["tabular-nums"] }}
               >
-                {formatWeight(bestSet.weight, unitSystem)} × {bestSet.reps}
+                {formatLoad(
+                  bestSet.weight,
+                  unitSystem,
+                  isBodyweight(bestSet.exerciseName),
+                )}{" "}
+                × {bestSet.reps}
               </Text>
             </View>
           )
@@ -473,8 +480,8 @@ export default function WorkoutSummary({
                   className="text-base font-bold text-white"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {suggestion.weight > 0 ?
-                    `${formatWeight(suggestion.weight, unitSystem)} × ${suggestion.reps}`
+                  {suggestion.weight > 0 || isBodyweight(name) ?
+                    `${formatLoad(suggestion.weight, unitSystem, isBodyweight(name))} × ${suggestion.reps}`
                   : t.execute.repsChip(suggestion.reps)}
                 </Text>
               </View>
@@ -569,7 +576,7 @@ export default function WorkoutSummary({
                   </Text>
                   <Text className="mt-0.5 text-sm text-neutral-400">
                     {exercise.sets.length > 0 && top ?
-                      `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatWeight(top.weight, unitSystem)} × ${top.reps}`
+                      `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatLoad(top.weight, unitSystem, isBodyweight(exercise.name))} × ${top.reps}`
                     : t.progress.session.skipped}
                     {exercise.warmups?.length ?
                       ` · +${exercise.warmups.length} ${t.execute.warmup.add.toLowerCase()}`
@@ -609,7 +616,12 @@ export default function WorkoutSummary({
                       className="text-sm font-semibold text-neutral-300"
                       style={{ fontVariant: ["tabular-nums"] }}
                     >
-                      {formatWeight(set.weight, unitSystem)} × {set.reps}
+                      {formatLoad(
+                        set.weight,
+                        unitSystem,
+                        isBodyweight(exercise.name),
+                      )}{" "}
+                      × {set.reps}
                     </Text>
                     <Text className="flex-1 text-right text-sm text-neutral-500">
                       {set.rpe !== null ? `RPE ${set.rpe}` : ""}

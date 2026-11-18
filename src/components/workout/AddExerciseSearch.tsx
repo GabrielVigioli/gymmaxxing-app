@@ -1,6 +1,22 @@
 import { TextInput, View, Text, Pressable } from "react-native";
 import { ExerciseAdd } from "@/types/exerciseAdd";
-import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { exercises } from "@/data/exercises";
+import { exerciseLabel, foldText, muscleLabel, useI18n } from "@/i18n";
+
+// Busca no catálogo pelo nome em inglês e no idioma atual, sem ligar para acentos
+export const searchCatalog = (
+  search: string,
+  exclude: (exercise: ExerciseAdd) => boolean,
+) => {
+  const query = foldText(search.trim());
+  if (query === "") return [];
+  return exercises.filter(
+    (exercise) =>
+      (foldText(exercise.name).includes(query) ||
+        foldText(exerciseLabel(exercise.name)).includes(query)) &&
+      !exclude(exercise),
+  );
+};
 
 type ExerciseOptionRowProps = {
   exercise: ExerciseAdd;

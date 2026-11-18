@@ -14,12 +14,14 @@ export async function saveWorkoutSession(
     p_started_at: session.startedAt,
     p_finished_at: session.finishedAt ?? new Date().toISOString(),
     p_exercises: session.exercises.map((exercise) => ({
+      // "" (exercício adicionado no meio do treino) vira nulo no banco
       workout_exercise_id: exercise.exerciseId,
       name: exercise.name,
       muscle_group: exercise.muscleGroup,
       target_sets: exercise.targetSets,
       target_reps: exercise.targetReps,
       target_weight: exercise.targetWeight ?? null,
+      notes: exercise.notes?.trim() || null,
       // Aquecimentos vão primeiro e marcados; as telas de volume e recordes os ignoram
       sets: [
         ...(exercise.warmups ?? []).map((set) => ({

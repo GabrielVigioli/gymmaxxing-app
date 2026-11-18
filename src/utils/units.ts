@@ -23,7 +23,34 @@ export const fromDisplayWeight = (value: number, system: UnitSystem) =>
 export const formatWeight = (kg: number, system: UnitSystem) =>
   `${toDisplayWeight(kg, system)} ${weightUnit(system)}`;
 
-export const formatVolume = (kg: number, system: UnitSystem) => {
+// Carga de uma série: "80 kg"; em exercício com o peso do corpo, "BW" ou
+// "BW + 10 kg" (o peso salvo é só a carga extra). Sem unidade: "80", "BW + 10"
+export const formatLoad = (
+  kg: number,
+  system: UnitSystem,
+  bodyweight: boolean,
+  withUnit = true,
+) => {
+  const load =
+    withUnit ? formatWeight(kg, system) : String(toDisplayWeight(kg, system));
+  if (!bodyweight) return load;
+  return kg > 0 ? `BW + ${load}` : "BW";
+};
+
+// Séries de um treino em uma linha, a unidade só na primeira: "80 kg × 8, 80 × 7"
+export const formatSetList = (
+  sets: { weight: number; reps: number }[],
+  system: UnitSystem,
+  bodyweight: boolean,
+) =>
+  sets
+    .map(
+      (set, index) =>
+        `${formatLoad(set.weight, system, bodyweight, index === 0)} × ${set.reps}`,
+    )
+    .join(", ");
+
+export const formatVolume =(kg: number, system: UnitSystem) => {
   const value = system === "imperial" ? kgToLbs(kg) : kg;
   return `${Math.round(value).toLocaleString()} ${weightUnit(system)}`;
 };
