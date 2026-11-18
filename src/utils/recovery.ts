@@ -53,7 +53,7 @@ export const computeRecovery = (
     const hoursSince = (now - new Date(startedAt).getTime()) / HOUR_MS;
     const initialFatigue = Math.min(1, sets / FULL_FATIGUE_SETS);
     const remaining =
-      initialFatigue * Math.max(0, (hoursNeeded - hoursSince) / hoursNeeded);
+      initialFatigue * Math.min(1, Math.max(0, (hoursNeeded - hoursSince) / hoursNeeded));
 
     fatigue[muscleGroup] = Math.max(fatigue[muscleGroup] ?? 0, remaining);
   });

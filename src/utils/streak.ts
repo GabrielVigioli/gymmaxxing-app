@@ -1,5 +1,5 @@
 // Sequência de semanas. Sem imports, para rodar no app e no teste
-// (scripts/check-streak.mjs)
+// (src/utils/streak.test.ts)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
