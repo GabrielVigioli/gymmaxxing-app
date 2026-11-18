@@ -198,6 +198,12 @@ const en = {
     deleteTitle: "Delete workout?",
     deleteMessage: (name: string, date: string) =>
       `This removes ${name} from ${date} and all its sets from your history. This can't be undone.`,
+    edit: "Edit",
+    addSet: "Add set",
+    removeSet: (label: string) => `Remove ${label}`,
+    removeExercise: (name: string) => `Remove ${name}`,
+    saveFailed: "Couldn't save your changes. Check your internet connection and try again. Your edits are still here.",
+    keepOneExercise: "Keep at least one exercise, or delete the workout instead.",
   },
   records: {
     title: "PRs",
@@ -414,6 +420,12 @@ const pt: typeof en = {
     deleteTitle: "Apagar treino?",
     deleteMessage: (name: string, date: string) =>
       `Isso remove ${name} de ${date} e todas as séries dele do seu histórico. Isso não pode ser desfeito.`,
+    edit: "Editar",
+    addSet: "Adicionar série",
+    removeSet: (label: string) => `Remover ${label}`,
+    removeExercise: (name: string) => `Remover ${name}`,
+    saveFailed: "Não foi possível salvar as alterações. Confira sua conexão com a internet e tente de novo. Suas edições continuam aqui.",
+    keepOneExercise: "Mantenha pelo menos um exercício, ou apague o treino.",
   },
   records: {
     title: "PRs",

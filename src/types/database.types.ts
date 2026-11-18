@@ -116,6 +116,33 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_exercises: {
+        Row: {
+          created_at: string
+          equipment: string
+          id: string
+          muscle_group: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          equipment?: string
+          id?: string
+          muscle_group: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          equipment?: string
+          id?: string
+          muscle_group?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friendships: {
         Row: {
           addressee_id: string
@@ -407,6 +434,16 @@ export type Database = {
     }
     Functions: {
       delete_account: { Args: never; Returns: undefined }
+      save_workout_template: {
+        Args: {
+          p_estimated_time?: number | null
+          p_exercises: Json
+          p_muscle_groups?: string[]
+          p_name: string
+          p_workout_id: string | null
+        }
+        Returns: string
+      }
       weekly_leaderboard: {
         Args: { p_week_start: string }
         Returns: {
@@ -484,6 +521,10 @@ export type Database = {
           p_workout_id: string | null
           p_workout_name: string
         }
+        Returns: string
+      }
+      update_workout_session: {
+        Args: { p_exercises: Json; p_session_id: string }
         Returns: string
       }
     }

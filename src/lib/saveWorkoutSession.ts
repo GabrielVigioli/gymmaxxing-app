@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { WorkoutSession } from "@/types/workoutSession";
+import { SessionExercisePayload } from "@/utils/sessionEdit";
 
 // Uma chamada só: o banco salva sessão, exercícios e séries juntos, ou nada.
 // session.id precisa ser um UUID fixo para reenvios não duplicarem o treino.
@@ -46,6 +47,25 @@ export async function saveWorkoutSession(
 
   if (error) {
     console.log("Erro ao salvar treino:", error);
+    return false;
+  }
+
+  return true;
+}
+
+// Edição de um treino já feito (precisa de internet). Troca exercícios e séries
+// numa transação; datas, nome e vínculo com o treino continuam os mesmos.
+export async function updateWorkoutSession(
+  sessionId: string,
+  exercises: SessionExercisePayload[],
+): Promise<boolean> {
+  const { error } = await supabase.rpc("update_workout_session", {
+    p_session_id: sessionId,
+    p_exercises: exercises,
+  });
+
+  if (error) {
+    console.log("Erro ao editar treino:", error);
     return false;
   }
 
