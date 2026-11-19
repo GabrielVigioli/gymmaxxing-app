@@ -1,39 +1,94 @@
 # Gymmaxxing
 
-A workout tracker for lifters, built with Expo and Supabase. Plan your routines, log every set at the gym, and see how your lifts, muscles and body change over time.
-
-<p>
-  <img src="docs/screenshots/home.png" width="200" alt="Home" />
-  <img src="docs/screenshots/workout.png" width="200" alt="Workout in progress" />
-  <img src="docs/screenshots/progress.png" width="200" alt="Progress calendar" />
-  <img src="docs/screenshots/recovery.png" width="200" alt="Muscle recovery map" />
-</p>
-<p>
-  <img src="docs/screenshots/workouts.png" width="200" alt="Workout routines" />
-  <img src="docs/screenshots/guide.png" width="200" alt="Exercise guide" />
-  <img src="docs/screenshots/muscles.png" width="200" alt="Weekly sets per muscle" />
-  <img src="docs/screenshots/body.png" width="200" alt="Body weight" />
-</p>
-<p>
-  <img src="docs/screenshots/records.png" width="200" alt="Personal records" />
-  <img src="docs/screenshots/poses.png" width="200" alt="Progress photo poses" />
-  <img src="docs/screenshots/profile.png" width="200" alt="Profile" />
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="Gymmaxxing screens" />
 </p>
 
-## Features
+<p align="center">
+  A workout tracker for lifters, built with Expo and Supabase.<br />
+  Plan your routines, log every set at the gym, and see how your lifts, muscles and body change over time.
+</p>
 
-- **Routines**: build workouts from an exercise catalog, reorder them, and get today's workout picked by muscle recovery.
-- **Workout logging**: set-by-set logging with progression hints from your last session, warm-up sets, notes, exercise swaps and a rest timer that keeps running in the background.
-- **Exercise guides**: muscle maps and setup and execution tips for every exercise.
-- **Progress**: training calendar, weekly volume, weekly sets per muscle, body weight and measurements.
-- **Personal records**: heaviest weight, estimated 1RM and volume per exercise, with a shareable card.
-- **Muscle recovery**: a body map that estimates how recovered each muscle is from your recent sets.
-- **Progress photos**: private photos with a pose guide so they are comparable over time.
-- **AI review**: a coach-style review of your training by Claude, or a PDF report you can send to your own Claude account.
-- **Friends**: follow friends, see their workouts and compete in challenges.
-- **Exports**: CSV and PDF exports of your data.
-- **Extras**: cardio with GPS, workout reminders, an Android home screen widget, offline-safe saving, metric and imperial units.
-- **Languages**: English and Brazilian Portuguese.
+<p align="center">
+  <img src="https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo" alt="Expo SDK 57" />
+  <img src="https://img.shields.io/badge/React%20Native-0.86-61DAFB?logo=react&logoColor=white" alt="React Native 0.86" />
+  <img src="https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license" />
+</p>
+
+## Tour
+
+Click a section to open it.
+
+<details open>
+<summary><b>🏋️ Train</b></summary>
+<br />
+
+Build routines from an exercise catalog and let the app pick today's workout by muscle recovery. Log set by set with progression hints from your last session, warm-up sets, notes, exercise swaps and a rest timer that keeps running in the background. Every exercise has a muscle map and form tips.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" width="200" alt="Home" /><br /><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/workout.png" width="200" alt="Workout in progress" /><br /><sub>Workout in progress</sub></td>
+    <td align="center"><img src="docs/screenshots/guide.png" width="200" alt="Exercise guide" /><br /><sub>Exercise guide</sub></td>
+    <td align="center"><img src="docs/screenshots/workouts.png" width="200" alt="Routines" /><br /><sub>Routines</sub></td>
+  </tr>
+</table>
+</details>
+
+<details>
+<summary><b>📈 Track progress</b></summary>
+<br />
+
+A training calendar, weekly volume, weekly sets per muscle, body weight and body measurements.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/progress.png" width="200" alt="Calendar and volume" /><br /><sub>Calendar and volume</sub></td>
+    <td align="center"><img src="docs/screenshots/muscles.png" width="200" alt="Sets per muscle" /><br /><sub>Sets per muscle</sub></td>
+    <td align="center"><img src="docs/screenshots/body.png" width="200" alt="Body weight" /><br /><sub>Body weight</sub></td>
+  </tr>
+</table>
+</details>
+
+<details>
+<summary><b>🏆 Records and recovery</b></summary>
+<br />
+
+Heaviest weight, estimated 1RM and volume for each lift, with a shareable card. A body map estimates how recovered each muscle is from your recent sets.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/records.png" width="200" alt="Personal records" /><br /><sub>Personal records</sub></td>
+    <td align="center"><img src="docs/screenshots/recovery.png" width="200" alt="Muscle recovery" /><br /><sub>Muscle recovery</sub></td>
+    <td align="center"><img src="docs/screenshots/profile.png" width="200" alt="Profile" /><br /><sub>Profile</sub></td>
+  </tr>
+</table>
+</details>
+
+<details>
+<summary><b>📸 Progress photos and AI review</b></summary>
+<br />
+
+Private progress photos with a pose guide, so photos stay comparable over time. Get a coach-style review of your training from Claude, or share a PDF report to your own Claude account.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/poses.png" width="200" alt="Pose guide" /><br /><sub>Pose guide</sub></td>
+  </tr>
+</table>
+</details>
+
+### Also included
+
+| | |
+| --- | --- |
+| 👥 **Friends** | Follow friends, see their workouts and compete in challenges |
+| 🏃 **Cardio** | Runs, walks and rides with GPS |
+| 📤 **Exports** | CSV and PDF exports of your data |
+| 🔔 **Reminders** | Workout reminders and an Android home screen widget |
+| 📶 **Offline-safe** | Finished workouts are kept and resent until they are saved |
+| 🌎 **Languages** | English and Brazilian Portuguese, metric and imperial units |
 
 ## Stack
 
