@@ -83,15 +83,15 @@ describe("buildSetsCsv", () => {
   test("sem treinos: só o cabeçalho", () => {
     const rows = lines(buildSetsCsv([], enOptions));
     expect(rows).toEqual([
-      "Date,Workout,Exercise,Exercise (display name),Set,Weight (kg),Weight (kg),Reps,RPE,Warm-up,Bodyweight exercise,Notes",
+      "Date,Workout,Exercise,Exercise (display name),Set,Weight (kg),Reps,RPE,Warm-up,Bodyweight exercise,Notes",
     ]);
   });
 
   test("uma linha por série, ordenadas pelo número da série", () => {
     const rows = lines(buildSetsCsv([session()], enOptions));
     expect(rows.slice(1)).toEqual([
-      "2025-10-15,Push,Bench Press,Bench Press,1,40,40,10,,yes,no,",
-      "2025-10-15,Push,Bench Press,Bench Press,2,80,80,8,8.5,no,no,",
+      "2025-10-15,Push,Bench Press,Bench Press,1,40,10,,yes,no,",
+      "2025-10-15,Push,Bench Press,Bench Press,2,80,8,8.5,no,no,",
     ]);
   });
 
@@ -141,7 +141,7 @@ describe("buildSetsCsv", () => {
     );
     expect(csv.startsWith(BOM)).toBe(true);
     expect(csv).toContain(
-      '2025-10-15;"Peito; ombro";Bench Press;Supino reto;1;82,5;82,5;5;9;não;não;"pegada ""fechada""\ncotovelo dói"\r\n',
+      '2025-10-15;"Peito; ombro";Bench Press;Supino reto;1;82,5;5;9;não;não;"pegada ""fechada""\ncotovelo dói"\r\n',
     );
   });
 
@@ -161,14 +161,14 @@ describe("buildSetsCsv", () => {
       ],
       enOptions,
     );
-    expect(lines(csv)[1]).toBe("2025-10-15,Push,Pull-up,Pull-up,1,0,0,10,,no,yes,");
+    expect(lines(csv)[1]).toBe("2025-10-15,Push,Pull-up,Pull-up,1,0,10,,no,yes,");
   });
 });
 
 describe("buildBodyCsv", () => {
   test("sem dados: só o cabeçalho", () => {
     expect(lines(buildBodyCsv([], [], enOptions))).toEqual([
-      "Date,Body weight (kg),Body weight (kg),Waist (cm),Chest (cm),Hips (cm),Neck (cm),Arm (cm),Thigh (cm),Calf (cm)",
+      "Date,Body weight (kg),Waist (cm),Chest (cm),Hips (cm),Neck (cm),Arm (cm),Thigh (cm),Calf (cm)",
     ]);
   });
 
@@ -195,7 +195,7 @@ describe("buildBodyCsv", () => {
       buildBodyCsv([], [{ date: "2025-10-03", values: { calf: 40 } }], ptOptions),
     );
     expect(rows[0]).toContain("Cintura (cm)");
-    expect(rows[1]).toBe("2025-10-03;;;;;;;;;40");
+    expect(rows[1]).toBe("2025-10-03;;;;;;;;40");
   });
 });
 

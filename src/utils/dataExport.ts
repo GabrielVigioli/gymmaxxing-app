@@ -109,7 +109,8 @@ export const buildSetsCsv = (sessions: ExportSession[], options: ExportOptions) 
     c.exerciseDisplay,
     c.set,
     c.weightIn("kg"),
-    c.weightIn(weightUnit(unitSystem)),
+    // Coluna na unidade do usuário só quando não é kg (senão repete a anterior)
+    ...(unitSystem === "imperial" ? [c.weightIn(weightUnit(unitSystem))] : []),
     c.reps,
     c.rpe,
     c.warmup,
@@ -132,7 +133,7 @@ export const buildSetsCsv = (sessions: ExportSession[], options: ExportOptions) 
           exerciseName(exercise.name),
           set.setNumber,
           round2(set.weight),
-          inUnit(set.weight, unitSystem),
+          ...(unitSystem === "imperial" ? [inUnit(set.weight, unitSystem)] : []),
           set.reps,
           set.rpe,
           yesNo(set.isWarmup),
@@ -163,7 +164,7 @@ export const buildBodyCsv = (
   const header: Cell[] = [
     c.date,
     c.bodyWeightIn("kg"),
-    c.bodyWeightIn(weightUnit(unitSystem)),
+    ...(unitSystem === "imperial" ? [c.bodyWeightIn(weightUnit(unitSystem))] : []),
     ...keys.map((key) => `${labels[key]} (cm)`),
   ];
 
@@ -173,7 +174,7 @@ export const buildBodyCsv = (
     return [
       date,
       kg === undefined ? null : round2(kg),
-      kg === undefined ? null : inUnit(kg, unitSystem),
+      ...(unitSystem === "imperial" ? [kg === undefined ? null : inUnit(kg, unitSystem)] : []),
       ...keys.map((key) => values[key] ?? null),
     ];
   });
