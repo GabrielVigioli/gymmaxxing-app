@@ -51,3 +51,6 @@ jobs:
               end if;
             end
             \$\$;"
+      # RLS entre usuários, idempotência e atomicidade do save_workout_session, funções de amigos
+      - name: Database tests
+        run: supabase db query --local -f supabase/tests/database.sql

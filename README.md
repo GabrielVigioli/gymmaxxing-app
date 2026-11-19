@@ -150,7 +150,7 @@ flowchart LR
 - [NativeWind](https://www.nativewind.dev) (Tailwind CSS for React Native)
 - [Supabase](https://supabase.com): auth, Postgres with row-level security, storage and an Edge Function
 - Jest tests for the logic in `src/utils` and the data layer in `src/lib`
-- GitHub Actions runs lint, type check and tests, and applies every migration to a fresh database
+- GitHub Actions runs lint, type check and tests, and applies every migration to a fresh database, then runs SQL tests for row-level security between users and for safe workout saves (`supabase/tests/database.sql`)
 
 ## Getting started
 
