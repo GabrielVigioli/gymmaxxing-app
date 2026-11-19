@@ -66,6 +66,11 @@ export default function RootLayout() {
                 name="PersonalRecords"
                 options={{ headerShown: false }}
               />
+              <Stack.Screen name="AiReview" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="BodyPhotos"
+                options={{ headerShown: false }}
+              />
               <Stack.Screen
                 name="PlanSetup"
                 options={{ headerShown: false, gestureEnabled: false }}

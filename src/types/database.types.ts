@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_reviews: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          included_photos: boolean
+          language: string | null
+          model: string | null
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          included_photos?: boolean
+          language?: string | null
+          model?: string | null
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          included_photos?: boolean
+          language?: string | null
+          model?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       body_measurements: {
         Row: {
           arm_cm: number | null
@@ -53,6 +83,33 @@ export type Database = {
           thigh_cm?: number | null
           user_id?: string
           waist_cm?: number | null
+        }
+        Relationships: []
+      }
+      body_photos: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          path: string
+          taken_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          path: string
+          taken_at: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          path?: string
+          taken_at?: string
+          user_id?: string
         }
         Relationships: []
       }
