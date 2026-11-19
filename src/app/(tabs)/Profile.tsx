@@ -10,6 +10,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Avatar } from "@/components/social/SocialUi";
 import { supabase } from "@/lib/supabase";
+import { deleteAllBodyPhotos } from "@/lib/bodyPhotos";
 import { unregisterPush } from "@/lib/pushNotifications";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
@@ -40,9 +41,10 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, getLanguage, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { clearCache } from "@/lib/cache";
 import { getMyUsername } from "@/lib/social";
 import UsernameEditModal from "@/components/social/UsernameEditModal";
 const MUSCLE_MAP_DAYS = 30;
@@ -200,6 +202,13 @@ export default function ProfileScreen() {
     setDeletingAccount(true);
     setDeleteFailed(false);
 
+    // Fotos do shape ficam no Storage, que não apaga em cascata com a conta
+    if (!(await deleteAllBodyPhotos())) {
+      setDeletingAccount(false);
+      setDeleteFailed(true);
+      return;
+    }
+
     const { error } = await supabase.rpc("delete_account");
 
     if (error) {
@@ -209,6 +218,7 @@ export default function ProfileScreen() {
       return;
     }
 
+    await clearCache();
     await supabase.auth.signOut({ scope: "local" });
     setDeletingAccount(false);
     setDeleteDialogVisible(false);
@@ -220,6 +230,8 @@ export default function ProfileScreen() {
 
     setLoggingOut(true);
     await unregisterPush();
+    // Dados guardados para uso offline não ficam no aparelho depois de sair
+    await clearCache();
     const { error } = await supabase.auth.signOut();
     setLoggingOut(false);
 
@@ -370,7 +382,7 @@ export default function ProfileScreen() {
             label={t.profile.lifted(weightUnit(unitSystem))}
             value={Math.round(
               unitSystem === "imperial" ? kgToLbs(totalVolume) : totalVolume,
-            ).toLocaleString()}
+            ).toLocaleString(getLanguage())}
           />
         </View>
 

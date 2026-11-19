@@ -1,5 +1,5 @@
 // Cálculo puro da trilha de GPS do cardio: distância, splits e ritmo. Sem imports,
-// para rodar no app e no teste (scripts/check-gps-track.mjs)
+// para rodar no app e no teste (src/utils/gpsTrack.test.ts)
 
 export type GpsFix = {
   lat: number;

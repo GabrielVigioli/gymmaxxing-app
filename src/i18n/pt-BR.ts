@@ -1,5 +1,7 @@
 import common from "@/i18n/ns/common";
+import aiReview from "@/i18n/ns/aiReview";
 import auth from "@/i18n/ns/auth";
+import bodyPhotos from "@/i18n/ns/bodyPhotos";
 import execute from "@/i18n/ns/execute";
 import home from "@/i18n/ns/home";
 import onboarding from "@/i18n/ns/onboarding";
@@ -13,7 +15,9 @@ import { Dictionary } from "@/i18n/en";
 
 const ptBR: Dictionary = {
   ...common.pt,
+  aiReview: aiReview.pt,
   auth: auth.pt,
+  bodyPhotos: bodyPhotos.pt,
   execute: execute.pt,
   home: home.pt,
   onboarding: onboarding.pt,

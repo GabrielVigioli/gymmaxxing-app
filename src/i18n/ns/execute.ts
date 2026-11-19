@@ -45,11 +45,16 @@ const en = {
   lastTime: (weight: string, reps: number) => `Last time: ${weight} × ${reps}`,
   firstTime: "First time doing this exercise",
   weight: "Weight",
+  extraWeight: "Extra weight",
   reps: "Reps",
+  lastSession: (sets: string) => `Last session: ${sets}`,
+  notes: {
+    add: "Add note",
+    title: "Note",
+    placeholder: "Seat height, grip, how it felt...",
+    lastTime: (note: string) => `Last time: ${note}`,
+  },
   effortPrompt: {
-    question: "How hard was it?",
-    hint: "Optional. It helps pick your next weight.",
-    done: "Exercise done",
     labels: { 6: "Easy", 8: "Good", 9: "Hard", 10: "Max" } as Record<number, string>,
     hints: {
       6: "4+ reps left",
@@ -57,7 +62,6 @@ const en = {
       9: "1 rep left",
       10: "nothing left",
     } as Record<number, string>,
-    skip: "Skip",
   },
   completedSets: "Completed sets",
   undoLast: "Undo last",
@@ -105,6 +109,8 @@ const en = {
     title: "Exercises",
     hint: "Machine taken? Hold and drag to change the order, or tap to jump.",
     now: "Now, ",
+    add: "Add exercise",
+    addHint: "Search the whole catalog. It only changes this workout, not your plan.",
   },
   finishSheet: {
     doneTitle: "Nice work! Ready to finish?",
@@ -118,6 +124,12 @@ const en = {
     saveFailed:
       "Couldn't save your workout. Check your connection and try again. Your sets are still here.",
     notYet: "Not yet",
+    suspect: {
+      short: "This workout lasted under a minute. Was it a test?",
+      duplicate: "This looks like the workout you saved a few hours ago.",
+      saveAnyway: "Save anyway",
+      discard: "Discard workout",
+    },
     keepTraining: "Keep training",
   },
   summary: {
@@ -218,11 +230,16 @@ const pt: typeof en = {
     `Última vez: ${weight} × ${reps}`,
   firstTime: "Primeira vez fazendo este exercício",
   weight: "Carga",
+  extraWeight: "Carga extra",
   reps: "Reps",
+  lastSession: (sets: string) => `Último treino: ${sets}`,
+  notes: {
+    add: "Adicionar nota",
+    title: "Nota",
+    placeholder: "Altura do banco, pegada, como foi...",
+    lastTime: (note: string) => `Da última vez: ${note}`,
+  },
   effortPrompt: {
-    question: "Como foi o esforço?",
-    hint: "Opcional. Ajuda a escolher a próxima carga.",
-    done: "Exercício concluído",
     labels: { 6: "Fácil", 8: "Bom", 9: "Pesado", 10: "Máximo" },
     hints: {
       6: "sobram 4+ reps",
@@ -230,7 +247,6 @@ const pt: typeof en = {
       9: "sobra 1 rep",
       10: "não sobra nada",
     },
-    skip: "Pular",
   },
   completedSets: "Séries feitas",
   undoLast: "Desfazer última",
@@ -278,6 +294,8 @@ const pt: typeof en = {
     title: "Exercícios",
     hint: "Aparelho ocupado? Segure e arraste para mudar a ordem, ou toque para pular.",
     now: "Agora, ",
+    add: "Adicionar exercício",
+    addHint: "Busque no catálogo inteiro. Muda só este treino, não o seu plano.",
   },
   finishSheet: {
     doneTitle: "Mandou bem! Pronto para concluir?",
@@ -291,6 +309,12 @@ const pt: typeof en = {
     saveFailed:
       "Não foi possível salvar seu treino. Confira sua conexão e tente de novo. Suas séries continuam aqui.",
     notYet: "Ainda não",
+    suspect: {
+      short: "Este treino durou menos de um minuto. Foi um teste?",
+      duplicate: "Parece o treino que você salvou há poucas horas.",
+      saveAnyway: "Salvar mesmo assim",
+      discard: "Descartar treino",
+    },
     keepTraining: "Continuar treinando",
   },
   summary: {

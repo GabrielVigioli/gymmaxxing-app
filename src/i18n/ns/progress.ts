@@ -7,6 +7,9 @@ const en = {
   emptyText: "Finish a workout and your progress will show up here.",
   lifts: "Lifts",
   liftsHint: "Most trained first, with how many workouts had each",
+  findLift: "Find a lift",
+  searchLift: "Search lifts...",
+  noLiftMatch: "No lift with that name",
   metrics: {
     oneRepMax: {
       label: "Est. 1RM",
@@ -22,6 +25,44 @@ const en = {
     },
   },
   needsLowReps: "Needs a set of 12 reps or fewer to estimate. Try Heaviest instead.",
+  tabs: {
+    overview: "Overview",
+    workouts: "Workouts",
+    muscles: "Muscles",
+    body: "Body",
+  },
+  byWorkout: {
+    volume: "Volume",
+    duration: "Duration",
+    volumeHint: "Weight × reps of the working sets. Warm-ups don't count.",
+    durationHint: "From start to finish, in minutes.",
+    min: "min",
+    lastVsBefore: "Last time vs the time before",
+    lastVsBeforeHint: "Best set of each exercise",
+    sessions: "Sessions",
+  },
+  byMuscle: {
+    hint: (weeks: number) =>
+      `Last ${weeks} weeks. Exercises where this muscle helps count partly.`,
+    setsTitle: "Weekly sets",
+    exercises: "Exercises",
+    exercisesHint: "Best set last time vs the time before",
+    helps: "helps",
+    empty: (weeks: number) => `No working sets in the last ${weeks} weeks.`,
+  },
+  trend: {
+    up: "Up",
+    down: "Down",
+    same: "Same",
+    new: "First time",
+    before: (set: string) => `before ${set}`,
+  },
+  bodyLinks: {
+    photos: "Progress photos",
+    photosHint: "See how your shape changes, side by side",
+    aiReview: "AI review",
+    aiReviewHint: "A read on your training and body, with next steps",
+  },
   history: "History",
   prCount: (count: number) => `${count} ${count === 1 ? "PR" : "PRs"}`,
   duration: "DURATION",
@@ -198,6 +239,12 @@ const en = {
     deleteTitle: "Delete workout?",
     deleteMessage: (name: string, date: string) =>
       `This removes ${name} from ${date} and all its sets from your history. This can't be undone.`,
+    edit: "Edit",
+    addSet: "Add set",
+    removeSet: (label: string) => `Remove ${label}`,
+    removeExercise: (name: string) => `Remove ${name}`,
+    saveFailed: "Couldn't save your changes. Check your internet connection and try again. Your edits are still here.",
+    keepOneExercise: "Keep at least one exercise, or delete the workout instead.",
   },
   records: {
     title: "PRs",
@@ -220,6 +267,9 @@ const pt: typeof en = {
   emptyText: "Termine um treino e seu progresso aparece aqui.",
   lifts: "Exercícios",
   liftsHint: "Os mais treinados primeiro, com quantos treinos tiveram cada um",
+  findLift: "Buscar exercício",
+  searchLift: "Buscar exercícios...",
+  noLiftMatch: "Nenhum exercício com esse nome",
   metrics: {
     oneRepMax: {
       label: "1RM est.",
@@ -236,6 +286,45 @@ const pt: typeof en = {
   },
   needsLowReps:
     "Precisa de uma série com 12 reps ou menos para estimar. Tente Mais pesado.",
+  tabs: {
+    overview: "Geral",
+    workouts: "Treinos",
+    muscles: "Músculos",
+    body: "Corpo",
+  },
+  byWorkout: {
+    volume: "Volume",
+    duration: "Duração",
+    volumeHint: "Carga × reps das séries de trabalho. Aquecimento não conta.",
+    durationHint: "Do início ao fim, em minutos.",
+    min: "min",
+    lastVsBefore: "Última vez vs a anterior",
+    lastVsBeforeHint: "Melhor série de cada exercício",
+    sessions: "Sessões",
+  },
+  byMuscle: {
+    hint: (weeks: number) =>
+      `Últimas ${weeks} semanas. Exercícios em que este músculo ajuda contam em parte.`,
+    setsTitle: "Séries por semana",
+    exercises: "Exercícios",
+    exercisesHint: "Melhor série da última vez vs a anterior",
+    helps: "ajuda",
+    empty: (weeks: number) =>
+      `Nenhuma série de trabalho nas últimas ${weeks} semanas.`,
+  },
+  trend: {
+    up: "Subiu",
+    down: "Caiu",
+    same: "Igual",
+    new: "Primeira vez",
+    before: (set: string) => `antes ${set}`,
+  },
+  bodyLinks: {
+    photos: "Fotos de progresso",
+    photosHint: "Veja seu shape mudar, lado a lado",
+    aiReview: "Análise por IA",
+    aiReviewHint: "Uma leitura do seu treino e corpo, com próximos passos",
+  },
   history: "Histórico",
   prCount: (count: number) => `${count} ${count === 1 ? "PR" : "PRs"}`,
   duration: "DURAÇÃO",
@@ -414,6 +503,12 @@ const pt: typeof en = {
     deleteTitle: "Apagar treino?",
     deleteMessage: (name: string, date: string) =>
       `Isso remove ${name} de ${date} e todas as séries dele do seu histórico. Isso não pode ser desfeito.`,
+    edit: "Editar",
+    addSet: "Adicionar série",
+    removeSet: (label: string) => `Remover ${label}`,
+    removeExercise: (name: string) => `Remover ${name}`,
+    saveFailed: "Não foi possível salvar as alterações. Confira sua conexão com a internet e tente de novo. Suas edições continuam aqui.",
+    keepOneExercise: "Mantenha pelo menos um exercício, ou apague o treino.",
   },
   records: {
     title: "PRs",

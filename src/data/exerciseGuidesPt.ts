@@ -1091,6 +1091,143 @@ export const guidesPt: Record<string, ExerciseGuide> = {
       "Só subir as pernas sem enrolar o quadril.",
     ],
   ),
+  // Corporais
+  "Incline Push Up": g(
+    [
+      "Apoie as mãos num banco ou caixa, um pouco mais abertas que os ombros.",
+      "Afaste os pés até o corpo formar uma linha reta.",
+      "Contraia o abdômen e os glúteos.",
+    ],
+    [
+      "Desça o peito até a borda do banco, cotovelos em cerca de 45°.",
+      "Mantenha o corpo reto durante toda a descida.",
+      "Empurre de volta até estender os braços.",
+    ],
+    [
+      "Deixar o quadril cair em direção ao chão.",
+      "Abrir os cotovelos totalmente para os lados.",
+      "Parar no meio em vez de encostar no banco.",
+    ],
+  ),
+  "Decline Push Up": g(
+    [
+      "Apoie os pés num banco ou caixa atrás de você.",
+      "Coloque as mãos no chão um pouco mais abertas que os ombros.",
+      "Contraia o abdômen para o corpo ficar em linha reta.",
+    ],
+    [
+      "Desça o peito em direção ao chão com controle.",
+      "Mantenha os cotovelos em cerca de 45° do corpo.",
+      "Empurre de volta até estender os braços.",
+    ],
+    [
+      "Deixar o quadril cair ou subir demais.",
+      "Baixar só a cabeça em vez de descer o corpo todo.",
+      "Ir rápido demais e perder o controle embaixo.",
+    ],
+  ),
+  "Pike Push Up": g(
+    [
+      "Comece na posição de flexão, aproxime os pés das mãos e suba o quadril.",
+      "O corpo forma um V invertido, mãos na largura dos ombros.",
+      "Mantenha as pernas o mais estendidas possível.",
+    ],
+    [
+      "Dobre os cotovelos e desça o alto da cabeça em direção ao chão.",
+      "Mantenha o quadril alto para os ombros fazerem o trabalho.",
+      "Empurre de volta até estender os braços.",
+    ],
+    [
+      "Deixar o quadril cair, o que vira uma flexão comum.",
+      "Abrir os cotovelos totalmente para os lados.",
+      "Encurtar o movimento.",
+    ],
+  ),
+  "Bodyweight Squat": g(
+    [
+      "Fique de pé com os pés na largura dos ombros, pontas levemente para fora.",
+      "Estenda os braços à frente para equilibrar.",
+      "Contraia o abdômen e mantenha o peito aberto.",
+    ],
+    [
+      "Leve o quadril para trás e dobre os joelhos.",
+      "Desça até as coxas ficarem pelo menos paralelas ao chão.",
+      "Suba empurrando o chão com o pé inteiro.",
+    ],
+    [
+      "Deixar os joelhos caírem para dentro.",
+      "Tirar os calcanhares do chão.",
+      "Arredondar as costas embaixo.",
+    ],
+  ),
+  "Bodyweight Lunge": g(
+    [
+      "Fique em pé com os pés na largura do quadril.",
+      "Coloque as mãos na cintura ou à frente do corpo.",
+      "Contraia o abdômen.",
+    ],
+    [
+      "Dê um passo longo à frente e desça o joelho de trás em direção ao chão.",
+      "Pare logo antes de encostar, com a canela da frente quase vertical.",
+      "Empurre com o calcanhar da frente para voltar e troque de perna.",
+    ],
+    [
+      "Dar um passo tão curto que o joelho da frente passa muito da ponta do pé.",
+      "Inclinar o tronco para a frente.",
+      "Deixar o joelho da frente cair para dentro.",
+    ],
+  ),
+  "Pistol Squat": g(
+    [
+      "Fique em uma perna só e estenda a outra à frente.",
+      "Estenda os braços à frente para equilibrar.",
+      "Segure num poste ou batente enquanto aprende.",
+    ],
+    [
+      "Leve o quadril para trás e agache na perna de apoio.",
+      "Desça até onde conseguir controlar, com o calcanhar no chão.",
+      "Suba empurrando o chão com o pé inteiro.",
+    ],
+    [
+      "Tirar o calcanhar da perna de apoio do chão.",
+      "Deixar o joelho cair para dentro.",
+      "Despencar até embaixo sem controle.",
+    ],
+  ),
+  "Single-Leg Glute Bridge": g(
+    [
+      "Deite de barriga para cima com um joelho dobrado e o pé no chão.",
+      "Estenda a outra perna ou segure esse joelho junto ao peito.",
+      "Braços no chão, ao lado do corpo.",
+    ],
+    [
+      "Empurre o chão com o calcanhar e suba o quadril.",
+      "Contraia o glúteo no alto até o corpo formar uma linha reta.",
+      "Desça devagar, repita e troque de perna.",
+    ],
+    [
+      "Arquear a lombar em vez de usar o glúteo.",
+      "Deixar o quadril inclinar para um lado.",
+      "Empurrar com a ponta do pé.",
+    ],
+  ),
+  "Hollow Hold": g(
+    [
+      "Deite de barriga para cima com os braços acima da cabeça e as pernas estendidas.",
+      "Encoste a lombar no chão.",
+      "Contraia bem o abdômen.",
+    ],
+    [
+      "Tire ombros, braços e pernas alguns centímetros do chão.",
+      "Segure em formato de canoa, com a lombar ainda encostada.",
+      "Respire e segure pelo tempo escolhido; as reps contam como segundos.",
+    ],
+    [
+      "Deixar a lombar sair do chão.",
+      "Prender a respiração.",
+      "Subir demais as pernas, o que deixa fácil.",
+    ],
+  ),
 };
 
 // Mesmo exercício com outro nome

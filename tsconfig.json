@@ -2,6 +2,7 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "types": ["jest"],
     "paths": {
       "@/*": [
         "./src/*"
@@ -17,5 +18,15 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts",
     "nativewind-env.d.ts"
-, "src/utils/capacitacao.js"  ]
+, "src/utils/capacitacao.js"  ],
+  // Edge Functions rodam em Deno (imports npm:/jsr:); o tsc do app não as entende
+  "exclude": [
+    "node_modules",
+    "babel.config.js",
+    "metro.config.js",
+    "jest.config.js",
+    "android",
+    "ios",
+    "supabase/functions"
+  ]
 }

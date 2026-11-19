@@ -4,8 +4,12 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import ShareSheet from "@/components/share/ShareSheet";
 import WorkoutShareCard, {
   toShareExercises,
@@ -17,8 +21,25 @@ import { formatTime } from "@/utils/formatTime";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import { usePreferences } from "@/lib/preferences";
-import { formatVolume, formatWeight } from "@/utils/units";
+import {
+  UnitSystem,
+  formatLoad,
+  formatVolume,
+  formatWeight,
+  weightUnit,
+} from "@/utils/units";
+import { isBodyweight } from "@/data/exercises";
 import { loadExerciseHistory } from "@/lib/exerciseHistory";
+import { updateWorkoutSession } from "@/lib/saveWorkoutSession";
+import SetEffortPicker from "@/components/execute/SetEffortPicker";
+import { cleanDecimal } from "@/components/progress/BodyWeightCard";
+import {
+  EditExercise,
+  EditSet,
+  toEditSet,
+  toUpdatePayload,
+} from "@/utils/sessionEdit";
+import { createUuid } from "@/utils/uuid";
 import {
   BeatenRecord,
   recordLabel,
@@ -33,13 +54,18 @@ type DetailSet = {
   weight: number;
   reps: number;
   rpe: number | null;
+  completedAt: string;
 };
 
 type DetailExercise = {
   id: string;
+  workoutExerciseId: string | null;
   name: string;
   muscleGroup: string;
   targetSets: number;
+  targetReps: number;
+  targetWeight: number | null;
+  notes: string | null;
   sets: DetailSet[];
   warmups: DetailSet[];
   records: BeatenRecord[];
@@ -67,6 +93,168 @@ function StatTile({ label, value }: { label: string; value: string }) {
   );
 }
 
+const inputClass =
+  "h-10 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-0 text-center text-base font-semibold text-white";
+
+// Um exercício no modo edição: carga, reps e RPE por série, apagar/adicionar
+// série, nota e apagar o exercício
+function EditExerciseCard({
+  exercise,
+  unitSystem,
+  onChange,
+  onRemove,
+}: {
+  exercise: EditExercise;
+  unitSystem: UnitSystem;
+  onChange: (exercise: EditExercise) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useI18n();
+  const bodyweight = isBodyweight(exercise.name);
+  const unit = weightUnit(unitSystem);
+  const name = exerciseLabel(exercise.name);
+
+  const updateSet = (key: string, patch: Partial<EditSet>) =>
+    onChange({
+      ...exercise,
+      sets: exercise.sets.map((set) =>
+        set.key === key ? { ...set, ...patch } : set,
+      ),
+    });
+
+  // Série nova copia carga e reps da última de trabalho
+  const addSet = () => {
+    const last = exercise.sets.filter((set) => !set.isWarmup).at(-1);
+    onChange({
+      ...exercise,
+      sets: [
+        ...exercise.sets,
+        {
+          key: createUuid(),
+          isWarmup: false,
+          weight: last?.weight ?? "",
+          reps: last?.reps ?? "",
+          rpe: null,
+          completedAt: null,
+          savedKg: null,
+          initialWeight: "",
+        },
+      ],
+    });
+  };
+
+  // Numeração separada para aquecimento e trabalho, como no resto do app
+  let warmupCount = 0;
+  let workCount = 0;
+
+  return (
+    <View className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+      <View className="flex-row items-center justify-between">
+        <Text className="flex-1 pr-3 text-base font-bold text-white">
+          {name}
+        </Text>
+        <Pressable
+          onPress={onRemove}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t.progress.session.removeExercise(name)}
+          className="h-9 w-9 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
+        >
+          <Ionicons name="trash-outline" size={16} color="#ef4444" />
+        </Pressable>
+      </View>
+
+      {exercise.sets.map((set) => {
+        const label =
+          set.isWarmup ?
+            t.execute.warmup.title(++warmupCount)
+          : t.progress.session.set(++workCount);
+        return (
+          <View key={set.key} className="mt-3">
+            <View className="flex-row items-center gap-2">
+              <Text
+                className={`flex-1 text-sm ${set.isWarmup ? "text-amber-400" : "text-neutral-500"}`}
+                numberOfLines={1}
+              >
+                {label}
+              </Text>
+              <TextInput
+                value={set.weight}
+                onChangeText={(value) =>
+                  updateSet(set.key, { weight: cleanDecimal(value) })
+                }
+                keyboardType="decimal-pad"
+                placeholder={bodyweight ? "BW" : "0"}
+                placeholderTextColor="#52525b"
+                accessibilityLabel={`${label}, ${bodyweight ? t.execute.extraWeight : t.execute.weight} (${unit})`}
+                maxLength={6}
+                className={`w-20 ${inputClass}`}
+              />
+              <Text className="text-sm text-neutral-500">{unit} ×</Text>
+              <TextInput
+                value={set.reps}
+                onChangeText={(value) =>
+                  updateSet(set.key, { reps: value.replace(/\D/g, "") })
+                }
+                keyboardType="number-pad"
+                placeholder="0"
+                placeholderTextColor="#52525b"
+                accessibilityLabel={`${label}, ${t.execute.reps}`}
+                maxLength={3}
+                className={`w-14 ${inputClass}`}
+              />
+              <Pressable
+                onPress={() =>
+                  onChange({
+                    ...exercise,
+                    sets: exercise.sets.filter((item) => item.key !== set.key),
+                  })
+                }
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t.progress.session.removeSet(label)}
+                className="h-9 w-9 items-center justify-center active:opacity-70"
+              >
+                <Ionicons name="close" size={18} color="#a3a3a3" />
+              </Pressable>
+            </View>
+            {!set.isWarmup && (
+              <SetEffortPicker
+                rpe={set.rpe}
+                onChange={(rpe) => updateSet(set.key, { rpe })}
+              />
+            )}
+          </View>
+        );
+      })}
+
+      <Pressable
+        onPress={addSet}
+        accessibilityRole="button"
+        hitSlop={8}
+        className="mt-3 flex-row items-center self-start rounded-full border border-neutral-700 px-3 py-2 active:opacity-70"
+      >
+        <Ionicons name="add" size={14} color="#d4d4d4" />
+        <Text className="ml-1.5 text-sm font-semibold text-neutral-300">
+          {t.progress.session.addSet}
+        </Text>
+      </Pressable>
+
+      <TextInput
+        value={exercise.notes}
+        onChangeText={(notes) => onChange({ ...exercise, notes })}
+        placeholder={t.execute.notes.placeholder}
+        placeholderTextColor="#737373"
+        accessibilityLabel={t.execute.notes.title}
+        multiline
+        maxLength={500}
+        textAlignVertical="top"
+        className="mt-3 min-h-[64px] rounded-2xl border border-neutral-800 bg-[#0F0F0F] px-4 py-3 text-base text-white"
+      />
+    </View>
+  );
+}
+
 export default function SessionDetailScreen() {
   const { t } = useI18n();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -77,6 +265,63 @@ export default function SessionDetailScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [shareVisible, setShareVisible] = useState(false);
+  // Modo edição: null fora dele. Se salvar falhar, as edições ficam aqui
+  const [editing, setEditing] = useState<EditExercise[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<"network" | "empty" | null>(
+    null,
+  );
+
+  const startEditing = () => {
+    if (!detail) return;
+    setSaveError(null);
+    setEditing(
+      detail.exercises.map((exercise) => ({
+        key: exercise.id,
+        workoutExerciseId: exercise.workoutExerciseId,
+        name: exercise.name,
+        muscleGroup: exercise.muscleGroup,
+        targetSets: exercise.targetSets,
+        targetReps: exercise.targetReps,
+        targetWeight: exercise.targetWeight,
+        notes: exercise.notes ?? "",
+        sets: [
+          ...exercise.warmups.map((set) =>
+            toEditSet({ ...set, isWarmup: true }, unitSystem),
+          ),
+          ...exercise.sets.map((set) =>
+            toEditSet({ ...set, isWarmup: false }, unitSystem),
+          ),
+        ],
+      })),
+    );
+  };
+
+  const saveEdits = async () => {
+    if (!editing || saving) return;
+    if (editing.length === 0) {
+      setSaveError("empty");
+      return;
+    }
+
+    setSaving(true);
+    setSaveError(null);
+    const saved = await updateWorkoutSession(
+      sessionId,
+      toUpdatePayload(editing, unitSystem),
+    );
+
+    if (!saved) {
+      setSaving(false);
+      setSaveError("network");
+      return;
+    }
+
+    // Recarrega para recalcular séries, volume e recordes com os dados novos
+    await loadSession();
+    setSaving(false);
+    setEditing(null);
+  };
 
   const deleteSession = async () => {
     if (deleting) return;
@@ -129,6 +374,7 @@ export default function SessionDetailScreen() {
           weight: set.weight,
           reps: set.reps,
           rpe: set.rpe,
+          completedAt: set.completed_at,
         });
         const ordered = [...exercise.session_sets].sort(
           (a, b) => a.set_number - b.set_number,
@@ -140,13 +386,17 @@ export default function SessionDetailScreen() {
 
         return {
           id: exercise.id,
+          workoutExerciseId: exercise.workout_exercise_id,
           name: exercise.name,
           muscleGroup: exercise.muscle_group,
           targetSets: exercise.target_sets,
+          targetReps: exercise.target_reps,
+          targetWeight: exercise.target_weight,
+          notes: exercise.notes,
           sets,
           warmups,
-          records: beatenRecords(sets, previous),
-          recordSets: recordSetIndexes(sets, previous),
+          records: beatenRecords(sets, previous, isBodyweight(exercise.name)),
+          recordSets: recordSetIndexes(sets, previous, isBodyweight(exercise.name)),
         };
       });
 
@@ -210,13 +460,33 @@ export default function SessionDetailScreen() {
     .reduce((acc, set) => acc + set.weight * set.reps, 0);
 
   return (
-    <View className="flex-1 bg-[#0A0A0A] pt-16">
+    // Android edge-to-edge não redimensiona a janela; no iOS a ScrollView já ajusta
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "android" ? "padding" : undefined}
+      className="flex-1 bg-[#0A0A0A] pt-16"
+    >
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-5 pb-10"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
-        {header}
+        <View className="flex-row items-start justify-between">
+          {header}
+          {!editing && (
+            <Pressable
+              onPress={startEditing}
+              accessibilityRole="button"
+              className="h-10 flex-row items-center rounded-full bg-neutral-800 px-4 active:opacity-70"
+            >
+              <Ionicons name="create-outline" size={16} color="#fff" />
+              <Text className="ml-1.5 text-sm font-semibold text-white">
+                {t.progress.session.edit}
+              </Text>
+            </Pressable>
+          )}
+        </View>
 
         <Text className="text-3xl font-bold text-white">
           {detail.workoutName}
@@ -244,7 +514,27 @@ export default function SessionDetailScreen() {
           {t.progress.session.exercises}
         </Text>
 
-        {detail.exercises.map((exercise) => (
+        {editing?.map((exercise) => (
+          <EditExerciseCard
+            key={exercise.key}
+            exercise={exercise}
+            unitSystem={unitSystem}
+            onChange={(changed) =>
+              setEditing((current) =>
+                current?.map((item) =>
+                  item.key === changed.key ? changed : item,
+                ) ?? null,
+              )
+            }
+            onRemove={() =>
+              setEditing((current) =>
+                current?.filter((item) => item.key !== exercise.key) ?? null,
+              )
+            }
+          />
+        ))}
+
+        {!editing && detail.exercises.map((exercise) => (
           <View
             key={exercise.id}
             className="mb-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4"
@@ -301,7 +591,8 @@ export default function SessionDetailScreen() {
                   className="text-sm font-semibold text-neutral-300"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                  {formatLoad(set.weight, unitSystem, isBodyweight(exercise.name))}{" "}
+                  × {set.reps}
                 </Text>
                 <Text className="flex-1 text-right text-sm text-neutral-500"> </Text>
               </View>
@@ -324,33 +615,80 @@ export default function SessionDetailScreen() {
                   className="text-sm font-semibold text-neutral-300"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {formatWeight(set.weight, unitSystem)} × {set.reps}
+                  {formatLoad(set.weight, unitSystem, isBodyweight(exercise.name))}{" "}
+                  × {set.reps}
                 </Text>
                 <Text className="flex-1 text-right text-sm text-neutral-500">
                   {set.rpe !== null ? `RPE ${set.rpe}` : ""}
                 </Text>
               </View>
             ))}
+
+            {exercise.notes && (
+              <Text className="mt-3 text-sm text-neutral-400">
+                <Text className="font-semibold text-neutral-300">
+                  {t.execute.notes.title}:{" "}
+                </Text>
+                {exercise.notes}
+              </Text>
+            )}
           </View>
         ))}
 
-        <Pressable
-          onPress={() => setShareVisible(true)}
-          className="mt-4 rounded-2xl bg-green-500 py-4 active:opacity-80"
-        >
-          <Text className="text-center text-base font-bold text-white">
-            {t.progress.session.share}
-          </Text>
-        </Pressable>
+        {editing ?
+          <>
+            {saveError && (
+              <Text className="mt-4 text-center text-sm text-red-400">
+                {saveError === "empty" ?
+                  t.progress.session.keepOneExercise
+                : t.progress.session.saveFailed}
+              </Text>
+            )}
+            <Pressable
+              onPress={saveEdits}
+              disabled={saving}
+              accessibilityRole="button"
+              className="mt-4 rounded-2xl bg-green-500 py-4 active:opacity-80"
+              style={{ opacity: saving ? 0.6 : 1 }}
+            >
+              <Text className="text-center text-base font-bold text-white">
+                {saving ? t.common.saving : t.common.save}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setEditing(null);
+                setSaveError(null);
+              }}
+              disabled={saving}
+              accessibilityRole="button"
+              className="mt-4 rounded-2xl border border-neutral-700 py-4 active:opacity-70"
+            >
+              <Text className="text-center text-base font-bold text-neutral-300">
+                {t.common.cancel}
+              </Text>
+            </Pressable>
+          </>
+        : <>
+            <Pressable
+              onPress={() => setShareVisible(true)}
+              className="mt-4 rounded-2xl bg-green-500 py-4 active:opacity-80"
+            >
+              <Text className="text-center text-base font-bold text-white">
+                {t.progress.session.share}
+              </Text>
+            </Pressable>
 
-        <Pressable
-          onPress={() => setDeleteDialogVisible(true)}
-          className="mt-4 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
-        >
-          <Text className="text-center text-base font-bold text-red-500">
-            {t.progress.session.delete}
-          </Text>
-        </Pressable>
+            <Pressable
+              onPress={() => setDeleteDialogVisible(true)}
+              className="mt-4 rounded-2xl border border-red-600/40 py-4 active:opacity-70"
+            >
+              <Text className="text-center text-base font-bold text-red-500">
+                {t.progress.session.delete}
+              </Text>
+            </Pressable>
+          </>
+        }
       </ScrollView>
 
       <ShareSheet
@@ -414,6 +752,6 @@ export default function SessionDetailScreen() {
           setDeleteDialogVisible(false);
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

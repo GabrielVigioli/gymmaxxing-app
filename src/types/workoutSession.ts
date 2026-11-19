@@ -9,7 +9,7 @@ export type SetLog = {
 
 export type ExerciseSession = {
   id: string;
-  exerciseId: string;      // referência ao workout_exercise original
+  exerciseId: string;      // referência ao workout_exercise original ("" = adicionado no meio do treino)
   name: string;
   muscleGroup: string;
   targetSets: number;
@@ -23,6 +23,8 @@ export type ExerciseSession = {
   warmups?: SetLog[];
   // Quantas séries de aquecimento o usuário abriu (feitas ou pendentes)
   warmupSlots?: number;
+  // Nota livre do exercício neste treino; rascunhos antigos não têm
+  notes?: string;
 };
 
 export type WorkoutSession = {

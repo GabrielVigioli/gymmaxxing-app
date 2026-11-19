@@ -7,6 +7,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { GestureDetector, PanGesture } from "react-native-gesture-handler";
 import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { isBodyweight } from "@/data/exercises";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import RestStepper from "./RestStepper";
@@ -119,6 +120,11 @@ function AddedExerciseRow({
         <Pressable
           className="h-8 w-8 items-center justify-center rounded-full bg-red-600/10"
           onPress={onDelete}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t.workout.builder.removeExercise(
+            exerciseLabel(exercise.name),
+          )}
         >
           <Text className="text-base">🗑️</Text>
         </Pressable>
@@ -157,7 +163,9 @@ function AddedExerciseRow({
 
         <View className="flex-1">
           <Text className="mb-2 text-xs font-semibold uppercase text-neutral-500">
-            {t.workout.builder.weight(weightUnit(unitSystem))}
+            {isBodyweight(exercise.name) ?
+              t.workout.builder.extraWeight(weightUnit(unitSystem))
+            : t.workout.builder.weight(weightUnit(unitSystem))}
           </Text>
           <TextInput
             placeholder="0"

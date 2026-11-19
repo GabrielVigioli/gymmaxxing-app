@@ -9,15 +9,20 @@ import { PreferencesProvider } from "@/lib/preferences";
 import { I18nProvider } from "@/i18n";
 import { flushPendingSaves } from "@/lib/pendingSaves";
 import { refreshReminders } from "@/lib/weeklyGoal";
+import { refreshBodyReminders } from "@/lib/reminders";
 // Registra a task de GPS do cardio no carregamento do app
 import "@/lib/gpsTracker";
 
 export default function RootLayout() {
   // Envia treinos que ficaram pendentes sem rede: ao abrir o app e ao voltar a ele
   useEffect(() => {
-    flushPendingSaves().then(refreshReminders);
+    const refresh = () =>
+      flushPendingSaves()
+        .then(refreshReminders)
+        .then(refreshBodyReminders);
+    refresh();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") flushPendingSaves().then(refreshReminders);
+      if (state === "active") refresh();
     });
     return () => subscription.remove();
   }, []);
@@ -64,6 +69,11 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="PersonalRecords"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen name="AiReview" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="BodyPhotos"
                 options={{ headerShown: false }}
               />
               <Stack.Screen

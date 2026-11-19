@@ -50,6 +50,15 @@ const en = {
     lastTime: "LAST TIME",
     start: "Start Workout",
   },
+  widget: {
+    title: "Gymmaxxing",
+    streak: (weeks: number) => `${weeks} ${weeks === 1 ? "week" : "weeks"} in a row`,
+    thisWeek: (count: number, goal: number) =>
+      goal > 0 ? `${count}/${goal} this week` : `${count} this week`,
+    next: (name: string) => `Next: ${name}`,
+    noNext: "Create a workout to get started",
+    noSnapshot: "Open the app to sync",
+  },
 };
 
 const pt: typeof en = {
@@ -103,6 +112,16 @@ const pt: typeof en = {
     exercises: "EXERCÍCIOS",
     lastTime: "ÚLTIMA VEZ",
     start: "Começar treino",
+  },
+  widget: {
+    title: "Gymmaxxing",
+    streak: (weeks: number) =>
+      `${weeks} ${weeks === 1 ? "semana" : "semanas"} seguidas`,
+    thisWeek: (count: number, goal: number) =>
+      goal > 0 ? `${count}/${goal} esta semana` : `${count} esta semana`,
+    next: (name: string) => `Próximo: ${name}`,
+    noNext: "Crie um treino para começar",
+    noSnapshot: "Abra o app para sincronizar",
   },
 };
 

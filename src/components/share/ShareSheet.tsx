@@ -52,9 +52,12 @@ export default function ShareSheet({
     };
   }, []);
 
-  useEffect(() => {
+  // Ao abrir de novo zera a falha anterior (ajuste de estado durante o render, sem efeito)
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) setFailed(false);
-  }, [visible]);
+  }
 
   const cardWidth = Math.min(
     width - 48,

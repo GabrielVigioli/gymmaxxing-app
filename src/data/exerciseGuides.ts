@@ -1086,6 +1086,143 @@ const guides: Record<string, ExerciseGuide> = {
       "Only lifting the legs without curling the pelvis.",
     ],
   },
+  // Corporais
+  "Incline Push Up": {
+    setup: [
+      "Put your hands on a bench or box, a little wider than your shoulders.",
+      "Walk your feet back until your body is one straight line.",
+      "Brace your abs and squeeze your glutes.",
+    ],
+    movement: [
+      "Lower your chest to the edge of the bench, elbows around 45°.",
+      "Keep your body straight the whole way down.",
+      "Push back up until your arms are straight.",
+    ],
+    mistakes: [
+      "Letting your hips sag toward the floor.",
+      "Flaring the elbows straight out.",
+      "Stopping halfway instead of touching the bench.",
+    ],
+  },
+  "Decline Push Up": {
+    setup: [
+      "Put your feet on a bench or box behind you.",
+      "Place your hands on the floor a little wider than your shoulders.",
+      "Brace your abs so your body stays in a straight line.",
+    ],
+    movement: [
+      "Lower your chest toward the floor with control.",
+      "Keep your elbows around 45° from your body.",
+      "Push back up until your arms are straight.",
+    ],
+    mistakes: [
+      "Letting your hips sag or pike up.",
+      "Dropping your head instead of moving the whole body.",
+      "Going too fast and losing control at the bottom.",
+    ],
+  },
+  "Pike Push Up": {
+    setup: [
+      "Start in a push-up position, then walk your feet in and lift your hips high.",
+      "Your body makes an upside-down V, hands shoulder width.",
+      "Keep your legs as straight as you can.",
+    ],
+    movement: [
+      "Bend your elbows and lower the top of your head toward the floor.",
+      "Keep your hips high so the shoulders do the work.",
+      "Press back up until your arms are straight.",
+    ],
+    mistakes: [
+      "Letting the hips drop, which turns it into a regular push-up.",
+      "Flaring the elbows straight out.",
+      "Cutting the range short.",
+    ],
+  },
+  "Bodyweight Squat": {
+    setup: [
+      "Stand with your feet about shoulder width, toes slightly out.",
+      "Hold your arms in front of you for balance.",
+      "Brace your abs and keep your chest up.",
+    ],
+    movement: [
+      "Push your hips back and bend your knees.",
+      "Go down until your thighs are at least parallel to the floor.",
+      "Stand back up by pushing through your whole foot.",
+    ],
+    mistakes: [
+      "Letting the knees cave in.",
+      "Lifting the heels off the floor.",
+      "Rounding your back at the bottom.",
+    ],
+  },
+  "Bodyweight Lunge": {
+    setup: [
+      "Stand tall with your feet hip width apart.",
+      "Put your hands on your hips or hold them in front of you.",
+      "Brace your abs.",
+    ],
+    movement: [
+      "Take a long step forward and lower your back knee toward the floor.",
+      "Stop just before the knee touches, front shin close to vertical.",
+      "Push through the front heel to return, then switch legs.",
+    ],
+    mistakes: [
+      "Taking a step so short the front knee shoots far past the toes.",
+      "Leaning the torso forward.",
+      "Letting the front knee cave in.",
+    ],
+  },
+  "Pistol Squat": {
+    setup: [
+      "Stand on one leg and hold the other leg straight in front of you.",
+      "Reach your arms forward for balance.",
+      "Hold on to a post or doorframe while you learn it.",
+    ],
+    movement: [
+      "Push your hips back and squat down on the standing leg.",
+      "Go as low as you can control, keeping the heel down.",
+      "Drive back up through the whole foot.",
+    ],
+    mistakes: [
+      "Lifting the heel of the standing leg.",
+      "Letting the knee cave in.",
+      "Dropping to the bottom without control.",
+    ],
+  },
+  "Single-Leg Glute Bridge": {
+    setup: [
+      "Lie on your back with one knee bent and that foot flat on the floor.",
+      "Lift the other leg straight or hold that knee to your chest.",
+      "Arms on the floor by your sides.",
+    ],
+    movement: [
+      "Push through the heel on the floor and lift your hips.",
+      "Squeeze the glute at the top so your body forms a straight line.",
+      "Lower slowly and repeat, then switch legs.",
+    ],
+    mistakes: [
+      "Arching the lower back instead of using the glute.",
+      "Letting the hips tilt to one side.",
+      "Pushing through the toes.",
+    ],
+  },
+  "Hollow Hold": {
+    setup: [
+      "Lie on your back with your arms overhead and legs straight.",
+      "Press your lower back into the floor.",
+      "Brace your abs hard.",
+    ],
+    movement: [
+      "Lift your shoulders, arms and legs a few inches off the floor.",
+      "Hold a banana shape, with the lower back still pressed down.",
+      "Breathe and hold for the time you chose; reps count as seconds.",
+    ],
+    mistakes: [
+      "Letting the lower back lift off the floor.",
+      "Holding your breath.",
+      "Lifting the legs too high so it gets easy.",
+    ],
+  },
 };
 
 // Mesmo exercício com outro nome

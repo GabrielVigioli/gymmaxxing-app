@@ -5,6 +5,7 @@ import { formatSessionDate } from "@/utils/formatSessionDate";
 import { useI18n } from "@/i18n";
 
 export type RecentWorkout = {
+  pending?: boolean;
   id: string;
   workoutName: string;
   startedAt: string;

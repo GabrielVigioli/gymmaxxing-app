@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/supabase";
+import { cached } from "@/lib/cache";
+import { getCurrentUser } from "@/lib/currentUser";
 
 export type PreviousWorkout = {
   volume: number;
@@ -16,9 +18,15 @@ export const emptyWorkoutContext: WorkoutContext = {
   pastSessions: [],
 };
 
-export async function loadWorkoutContext(
-  workoutId: string,
-): Promise<WorkoutContext> {
+type ContextSession = {
+  workoutId: string | null;
+  startedAt: string;
+  durationSeconds: number;
+  totalSets: number;
+  volume: number;
+};
+
+async function fetchSessions(): Promise<ContextSession[]> {
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
@@ -27,12 +35,9 @@ export async function loadWorkoutContext(
     .order("started_at", { ascending: false })
     .limit(200);
 
-  if (error) {
-    console.log("Erro ao buscar contexto do treino:", error);
-    return emptyWorkoutContext;
-  }
+  if (error) throw error;
 
-  const sessions = data.map((session) => {
+  return data.map((session) => {
     const sets = session.session_exercises.flatMap(
       (exercise) => exercise.session_sets,
     );
@@ -53,6 +58,22 @@ export async function loadWorkoutContext(
       volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
     };
   });
+}
+
+// Com cache: sem internet o resumo ainda compara com o último treino e conta
+// a semana certa, em vez de dizer "seu primeiro treino"
+export async function loadWorkoutContext(
+  workoutId: string,
+): Promise<WorkoutContext> {
+  let sessions: ContextSession[];
+  try {
+    const user = await getCurrentUser();
+    if (!user) return emptyWorkoutContext;
+    sessions = (await cached(user.id, "workout-context", fetchSessions)).data;
+  } catch (error) {
+    console.log("Erro ao buscar contexto do treino:", error);
+    return emptyWorkoutContext;
+  }
 
   const last = sessions.find((session) => session.workoutId === workoutId);
 

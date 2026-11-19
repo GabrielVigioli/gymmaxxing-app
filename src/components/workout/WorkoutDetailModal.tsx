@@ -16,13 +16,7 @@ import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
 import { formatWeight, UnitSystem } from "@/utils/units";
 import { formatRest, getRestSeconds } from "@/utils/restTime";
-import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
-import {
-  effectiveSets,
-  formatMuscleSets,
-  sumMuscleSets,
-  toIntensityLevels,
-} from "@/utils/muscleWork";
+import WorkoutMuscleSummary from "./WorkoutMuscleSummary";
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type WorkoutDetailModalProps = {
@@ -44,22 +38,6 @@ export default function WorkoutDetailModal({
 }: WorkoutDetailModalProps) {
   const { t } = useI18n();
   const { unitSystem } = usePreferences();
-
-  const muscleSets = Object.entries(
-    sumMuscleSets(
-      workout.exercises.map((exercise) => ({
-        name: exercise.name,
-        muscleGroup: exercise.muscleGroup,
-        sets: exercise.targetSets,
-      })),
-    ),
-  ).sort((a, b) => effectiveSets(b[1]) - effectiveSets(a[1]));
-  const muscleIntensity = toIntensityLevels(
-    Object.fromEntries(
-      muscleSets.map(([group, sets]) => [group, effectiveSets(sets)]),
-    ),
-    TRAINED_COLORS.length,
-  );
 
   return (
     <Modal visible={visible} animationType="slide">
@@ -153,39 +131,9 @@ export default function WorkoutDetailModal({
               </WithReorderPan>
             }
 
-            {muscleSets.length > 0 && (
-              <View className="mb-6 mt-3 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
-                <Text className="mb-1 text-base font-bold text-white">
-                  {t.workout.detail.musclesWorked}
-                </Text>
-                <Text className="mb-4 text-xs text-neutral-500">
-                  {t.workout.detail.musclesHint}
-                </Text>
-                <MuscleBody
-                  intensityByGroup={muscleIntensity}
-                  colors={TRAINED_COLORS}
-                  scale={0.6}
-                />
-                <View className="mt-4 flex-row flex-wrap gap-2">
-                  {muscleSets.map(([group, sets]) => (
-                    <View
-                      key={group}
-                      className="rounded-full border border-neutral-800 bg-[#0A0A0A] px-3 py-1.5"
-                    >
-                      <Text
-                        className={
-                          sets.direct > 0 ?
-                            "text-xs font-semibold text-neutral-300"
-                          : "text-xs font-semibold text-neutral-500"
-                        }
-                      >
-                        {muscleLabel(group)}, {formatMuscleSets(sets)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
+            <View className="mb-6 mt-3">
+              <WorkoutMuscleSummary exercises={workout.exercises} />
+            </View>
           </ScrollViewContainer>
 
           <View className="gap-3 px-5 pb-10 pt-4">

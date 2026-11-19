@@ -3,6 +3,7 @@ import { formatTime } from "@/utils/formatTime";
 import { formatVolume } from "@/utils/units";
 import { usePreferences } from "@/lib/preferences";
 import { useI18n } from "@/i18n";
+import { SessionSuspicion } from "@/utils/suspiciousSession";
 
 type FinishWorkoutSheetProps = {
   visible: boolean;
@@ -12,7 +13,10 @@ type FinishWorkoutSheetProps = {
   remainingSets: number;
   saving: boolean;
   saveFailed: boolean;
+  // Treino de teste ou repetido: pede confirmação antes de salvar
+  suspicion?: SessionSuspicion | null;
   onFinish: () => void;
+  onDiscard: () => void;
   onKeepGoing: () => void;
 };
 
@@ -38,7 +42,9 @@ export default function FinishWorkoutSheet({
   remainingSets,
   saving,
   saveFailed,
+  suspicion = null,
   onFinish,
+  onDiscard,
   onKeepGoing,
 }: FinishWorkoutSheetProps) {
   const { t } = useI18n();
@@ -92,6 +98,15 @@ export default function FinishWorkoutSheet({
             />
           </View>
 
+          {suspicion && (
+            <View className="mt-4 flex-row items-center rounded-xl bg-amber-500/10 px-3 py-2">
+              <Text className="mr-2 text-base">⚠️</Text>
+              <Text className="flex-1 text-sm text-amber-300">
+                {t.execute.finishSheet.suspect[suspicion]}
+              </Text>
+            </View>
+          )}
+
           {saveFailed && (
             <Text className="mt-4 text-center text-sm font-semibold text-red-500">
               {t.execute.finishSheet.saveFailed}
@@ -113,9 +128,22 @@ export default function FinishWorkoutSheet({
                 t.common.saving
               : saveFailed ?
                 t.common.tryAgain
+              : suspicion ? t.execute.finishSheet.suspect.saveAnyway
               : t.execute.finishWorkout}
             </Text>
           </Pressable>
+
+          {suspicion && (
+            <Pressable
+              onPress={onDiscard}
+              disabled={saving}
+              className="mt-3 py-2 active:opacity-70"
+            >
+              <Text className="text-center text-base font-semibold text-red-500">
+                {t.execute.finishSheet.suspect.discard}
+              </Text>
+            </Pressable>
+          )}
 
           <Pressable
             onPress={onKeepGoing}

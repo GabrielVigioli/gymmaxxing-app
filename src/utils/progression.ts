@@ -2,7 +2,7 @@ import { PastSet } from "@/lib/exerciseHistory";
 import { KG_PER_LB, UnitSystem, formatWeight } from "@/utils/units";
 import { tr } from "@/i18n";
 
-export type SuggestionKind = "increase" | "repeat" | "reps";
+export type SuggestionKind = "increase" | "repeat" | "reps" | "deload";
 
 export type Suggestion = {
   kind: SuggestionKind;
@@ -14,6 +14,9 @@ export type Suggestion = {
 // Até RPE 8 ainda sobravam ~2 reps: dá para subir a carga
 const MAX_RPE_TO_INCREASE = 8;
 const INCREASE_PERCENT = 0.05;
+// Duas sessões seguidas no limite (ou sem bater as reps) pedem descarga
+const DELOAD_RPE = 9.5;
+const DELOAD_PERCENT = 0.1;
 
 // ~5% arredondado para um passo que existe na academia, no mínimo um passo
 export const weightIncrement = (weightKg: number, unitSystem: UnitSystem) => {
@@ -35,6 +38,28 @@ export const weightIncrement = (weightKg: number, unitSystem: UnitSystem) => {
   );
 };
 
+// ~10% a menos, arredondado para um passo real e sempre abaixo da carga atual
+const deloadWeight = (weightKg: number, unitSystem: UnitSystem) => {
+  const step =
+    unitSystem === "imperial" ? 5 * KG_PER_LB
+    : weightKg < 20 ? 1
+    : 2.5;
+  const target = Math.round((weightKg * (1 - DELOAD_PERCENT)) / step) * step;
+  return Math.max(step, Math.min(target, weightKg - step));
+};
+
+// Sessão no limite: mesma carga e esforço máximo, ou reps não batidas
+const strained = (sets: PastSet[], targetReps: number) => {
+  const topWeight = Math.max(...sets.map((set) => set.weight));
+  const working = sets.filter((set) => set.weight === topWeight);
+  const rpes = working.flatMap((set) => (set.rpe === null ? [] : [set.rpe]));
+  return {
+    topWeight,
+    hard: rpes.length > 0 && Math.max(...rpes) >= DELOAD_RPE,
+    missed: working.some((set) => set.reps < targetReps),
+  };
+};
+
 const joinReps = (sets: PastSet[]) => sets.map((set) => set.reps).join(", ");
 
 // Progressão dupla: bateu as reps em todas as séries sem ir ao limite, sobe a
@@ -44,6 +69,8 @@ export const suggestProgression = (
   lastSets: PastSet[] | undefined,
   targetReps: number,
   unitSystem: UnitSystem,
+  // Sessão anterior à última, para detectar dois treinos seguidos no limite
+  priorSets?: PastSet[],
 ): Suggestion | null => {
   if (!lastSets || lastSets.length === 0 || targetReps <= 0) return null;
 
@@ -74,6 +101,23 @@ export const suggestProgression = (
   }
 
   const last = formatWeight(topWeight, unitSystem);
+
+  if (priorSets && priorSets.length > 0) {
+    const now = strained(lastSets, targetReps);
+    const before = strained(priorSets, targetReps);
+    if (
+      now.topWeight === before.topWeight &&
+      ((now.hard && before.hard) || (now.missed && before.missed))
+    ) {
+      const lighter = deloadWeight(topWeight, unitSystem);
+      return {
+        kind: "deload",
+        weight: lighter,
+        reps: targetReps,
+        reason: text.deload(last, formatWeight(lighter, unitSystem)),
+      };
+    }
+  }
 
   if (!hitAll) {
     return {

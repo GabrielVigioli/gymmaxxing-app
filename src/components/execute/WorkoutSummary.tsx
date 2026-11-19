@@ -10,9 +10,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { ExerciseSession, SetLog } from "@/types/workoutSession";
 import { suggestProgression } from "@/utils/progression";
 import { formatTime } from "@/utils/formatTime";
+import { isBodyweight } from "@/data/exercises";
 import { usePreferences } from "@/lib/preferences";
 import {
   formatVolume,
+  formatLoad,
   formatWeight,
   kgToLbs,
   weightUnit,
@@ -26,7 +28,6 @@ import { Week } from "@/types/week";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import {
   effectiveSets,
-  formatMuscleSets,
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
@@ -37,7 +38,7 @@ import WorkoutShareCard, {
 } from "@/components/share/WorkoutShareCard";
 import PrShareCard, { PrShareItem } from "@/components/share/PrShareCard";
 import { formatCardDate } from "@/utils/formatSessionDate";
-import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
+import { exerciseLabel, getLanguage, muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
   workoutName: string;
@@ -73,10 +74,7 @@ function useCountUp(target: number, animate: boolean) {
   const [value, setValue] = useState(animate ? 0 : target);
 
   useEffect(() => {
-    if (!animate) {
-      setValue(target);
-      return;
-    }
+    if (!animate) return;
 
     let frame: number;
     const start = Date.now();
@@ -95,7 +93,8 @@ function useCountUp(target: number, animate: boolean) {
     return () => cancelAnimationFrame(frame);
   }, [target, animate]);
 
-  return value;
+  // Sem animação mostra o alvo direto (sem precisar sincronizar o estado)
+  return animate ? value : target;
 }
 
 function StatTile({
@@ -298,7 +297,7 @@ export default function WorkoutSummary({
             className="text-6xl font-bold text-green-500"
             style={{ fontVariant: ["tabular-nums"] }}
           >
-            {displayedVolume.toLocaleString()}
+            {displayedVolume.toLocaleString(getLanguage())}
           </Text>
           <Text className="mt-1 text-lg font-semibold text-white">
             {t.execute.summary.lifted(weightUnit(unitSystem))}
@@ -440,7 +439,12 @@ export default function WorkoutSummary({
                 className="text-lg font-bold text-white"
                 style={{ fontVariant: ["tabular-nums"] }}
               >
-                {formatWeight(bestSet.weight, unitSystem)} × {bestSet.reps}
+                {formatLoad(
+                  bestSet.weight,
+                  unitSystem,
+                  isBodyweight(bestSet.exerciseName),
+                )}{" "}
+                × {bestSet.reps}
               </Text>
             </View>
           )
@@ -473,8 +477,8 @@ export default function WorkoutSummary({
                   className="text-base font-bold text-white"
                   style={{ fontVariant: ["tabular-nums"] }}
                 >
-                  {suggestion.weight > 0 ?
-                    `${formatWeight(suggestion.weight, unitSystem)} × ${suggestion.reps}`
+                  {suggestion.weight > 0 || isBodyweight(name) ?
+                    `${formatLoad(suggestion.weight, unitSystem, isBodyweight(name))} × ${suggestion.reps}`
                   : t.execute.repsChip(suggestion.reps)}
                 </Text>
               </View>
@@ -505,34 +509,36 @@ export default function WorkoutSummary({
             <Text className="mb-2 text-base font-bold text-white">
               {t.execute.summary.musclesWorked}
             </Text>
-            <View className="flex-row items-center">
-              <MuscleBody
-                intensityByGroup={muscleIntensity}
-                colors={TRAINED_COLORS}
-                scale={0.42}
-              />
-              <View className="ml-3 flex-1">
-                {workedGroups.slice(0, 6).map(([group, sets]) => (
-                  <View key={group} className="flex-row items-center py-1">
-                    <View
-                      className="mr-2 h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: sets.direct > 0 ? "#22c55e" : "#525252",
-                      }}
-                    />
-                    <Text
-                      className={
-                        sets.direct > 0 ?
-                          "flex-1 text-sm font-semibold text-neutral-200"
-                        : "flex-1 text-sm text-neutral-500"
-                      }
-                      numberOfLines={1}
-                    >
-                      {muscleLabel(group)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+            {/* Corpo centralizado, nomes dos músculos embaixo */}
+            <MuscleBody
+              intensityByGroup={muscleIntensity}
+              colors={TRAINED_COLORS}
+              scale={0.55}
+            />
+            <View className="mt-3 flex-row flex-wrap justify-center">
+              {workedGroups.slice(0, 6).map(([group, sets]) => (
+                <View
+                  key={group}
+                  className="flex-row items-center py-1"
+                  style={{ marginHorizontal: 8 }}
+                >
+                  <View
+                    className="mr-2 h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: sets.direct > 0 ? "#22c55e" : "#525252",
+                    }}
+                  />
+                  <Text
+                    className={
+                      sets.direct > 0 ?
+                        "text-sm font-semibold text-neutral-200"
+                      : "text-sm text-neutral-500"
+                    }
+                  >
+                    {muscleLabel(group)}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
         )}
@@ -569,7 +575,7 @@ export default function WorkoutSummary({
                   </Text>
                   <Text className="mt-0.5 text-sm text-neutral-400">
                     {exercise.sets.length > 0 && top ?
-                      `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatWeight(top.weight, unitSystem)} × ${top.reps}`
+                      `${t.progress.session.setsDone(exercise.sets.length, exercise.targetSets)} · ${formatLoad(top.weight, unitSystem, isBodyweight(exercise.name))} × ${top.reps}`
                     : t.progress.session.skipped}
                     {exercise.warmups?.length ?
                       ` · +${exercise.warmups.length} ${t.execute.warmup.add.toLowerCase()}`
@@ -609,7 +615,12 @@ export default function WorkoutSummary({
                       className="text-sm font-semibold text-neutral-300"
                       style={{ fontVariant: ["tabular-nums"] }}
                     >
-                      {formatWeight(set.weight, unitSystem)} × {set.reps}
+                      {formatLoad(
+                        set.weight,
+                        unitSystem,
+                        isBodyweight(exercise.name),
+                      )}{" "}
+                      × {set.reps}
                     </Text>
                     <Text className="flex-1 text-right text-sm text-neutral-500">
                       {set.rpe !== null ? `RPE ${set.rpe}` : ""}

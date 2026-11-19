@@ -14,6 +14,113 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_chat_usage: {
+        Row: {
+          count: number
+          day: string
+          model: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          day: string
+          model: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          model?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          model: string | null
+          review_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          model?: string | null
+          review_id: string
+          role: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          model?: string | null
+          review_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "ai_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_review_usage: {
+        Row: {
+          last_at: string
+          user_id: string
+        }
+        Insert: {
+          last_at: string
+          user_id: string
+        }
+        Update: {
+          last_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_reviews: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          included_photos: boolean
+          language: string | null
+          model: string | null
+          period_days: number
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          included_photos?: boolean
+          language?: string | null
+          model?: string | null
+          period_days?: number
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          included_photos?: boolean
+          language?: string | null
+          model?: string | null
+          period_days?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       body_measurements: {
         Row: {
           arm_cm: number | null
@@ -53,6 +160,36 @@ export type Database = {
           thigh_cm?: number | null
           user_id?: string
           waist_cm?: number | null
+        }
+        Relationships: []
+      }
+      body_photos: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          pose: string | null
+          path: string
+          taken_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          pose?: string | null
+          path: string
+          taken_at: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          pose?: string | null
+          path?: string
+          taken_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -112,6 +249,33 @@ export type Database = {
           performed_on?: string
           source?: string
           started_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      custom_exercises: {
+        Row: {
+          created_at: string
+          equipment: string
+          id: string
+          muscle_group: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          equipment?: string
+          id?: string
+          muscle_group: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          equipment?: string
+          id?: string
+          muscle_group?: string
+          name?: string
           user_id?: string
         }
         Relationships: []
@@ -188,6 +352,7 @@ export type Database = {
           id: string
           muscle_group: string
           name: string
+          notes: string | null
           position: number
           session_id: string
           target_reps: number
@@ -201,6 +366,7 @@ export type Database = {
           id?: string
           muscle_group: string
           name: string
+          notes?: string | null
           position: number
           session_id: string
           target_reps: number
@@ -214,6 +380,7 @@ export type Database = {
           id?: string
           muscle_group?: string
           name?: string
+          notes?: string | null
           position?: number
           session_id?: string
           target_reps?: number
@@ -404,6 +571,16 @@ export type Database = {
     }
     Functions: {
       delete_account: { Args: never; Returns: undefined }
+      save_workout_template: {
+        Args: {
+          p_estimated_time?: number | null
+          p_exercises: Json
+          p_muscle_groups?: string[]
+          p_name: string
+          p_workout_id: string | null
+        }
+        Returns: string
+      }
       weekly_leaderboard: {
         Args: { p_week_start: string }
         Returns: {
@@ -481,6 +658,10 @@ export type Database = {
           p_workout_id: string | null
           p_workout_name: string
         }
+        Returns: string
+      }
+      update_workout_session: {
+        Args: { p_exercises: Json; p_session_id: string }
         Returns: string
       }
     }

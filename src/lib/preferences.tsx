@@ -33,38 +33,43 @@ const PreferencesContext = createContext<PreferencesValue>({
   refresh: async () => {},
 });
 
+// Lê o perfil do usuário logado: null = sem login, undefined = falha (mantém o atual)
+const carregarPerfil = async (): Promise<Profile | null | undefined> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    console.log("Erro ao carregar preferências:", error);
+    return undefined;
+  }
+
+  return {
+    name: user.user_metadata.name ?? "",
+    unitSystem: data?.unit_system === "imperial" ? "imperial" : "metric",
+    sex: data?.sex === "male" || data?.sex === "female" ? data.sex : null,
+    birthYear: data?.birth_year ?? null,
+    heightCm: data?.height_cm ?? null,
+    weightKg: data?.weight_kg ?? null,
+  };
+};
+
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
 
-  const refresh = useCallback(async () => {
-    const user = await getCurrentUser();
-
-    if (!user) {
-      setProfile(null);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (error) {
-      console.log("Erro ao carregar preferências:", error);
-      return;
-    }
-
-    setProfile({
-      name: user.user_metadata.name ?? "",
-      unitSystem: data?.unit_system === "imperial" ? "imperial" : "metric",
-      sex:
-        data?.sex === "male" || data?.sex === "female" ? data.sex : null,
-      birthYear: data?.birth_year ?? null,
-      heightCm: data?.height_cm ?? null,
-      weightKg: data?.weight_kg ?? null,
-    });
-  }, []);
+  // O setState fica no .then: o efeito só dispara a leitura
+  const refresh = useCallback(
+    () =>
+      carregarPerfil().then((perfil) => {
+        if (perfil !== undefined) setProfile(perfil);
+      }),
+    [],
+  );
 
   useEffect(() => {
     refresh();

@@ -258,18 +258,29 @@ export default function FriendsManager({ username }: { username: string }) {
 
         {/* Abas só escondem: ranking e feed não recarregam a cada troca */}
         <View className={tab === "activity" ? "" : "hidden"}>
-          {friends.length === 0 && (
-            <View className="mb-4 items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-              <Text className="text-4xl">🤜🤛</Text>
-              <Text className="mt-3 text-center text-lg font-bold text-white">
-                {t.social.emptyActivity.title}
-              </Text>
-              <Text className="mb-4 mt-1 text-center text-sm text-neutral-400">
-                {t.social.emptyActivity.hint}
-              </Text>
-              <InviteButton username={username} />
-            </View>
-          )}
+          {friends.length === 0 &&
+            incoming.length === 0 &&
+            outgoing.length === 0 && (
+              <View className="mb-4 items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+                {/* O mesmo punho espelhado: 🤛 não existe em todas as fontes de emoji do Android */}
+                <View className="flex-row">
+                  <Text className="text-4xl">🤜</Text>
+                  <Text
+                    style={{ transform: [{ scaleX: -1 }] }}
+                    className="text-4xl"
+                  >
+                    🤜
+                  </Text>
+                </View>
+                <Text className="mt-3 text-center text-lg font-bold text-white">
+                  {t.social.emptyActivity.title}
+                </Text>
+                <Text className="mb-4 mt-1 text-center text-sm text-neutral-400">
+                  {t.social.emptyActivity.hint}
+                </Text>
+                <InviteButton username={username} />
+              </View>
+            )}
           {/* key muda a cada ação na lista de amigos ou ao puxar pra atualizar: remonta e recarrega */}
           <LeaderboardCard key={changes} />
           <ChallengesSection key={`ch-${changes}`} friends={friends} />

@@ -2,7 +2,7 @@ import { Week } from "@/types/week";
 import { View, Text } from "react-native";
 import { usePreferences } from "@/lib/preferences";
 import { kgToLbs, weightUnit } from "@/utils/units";
-import { useI18n } from "@/i18n";
+import { getLanguage, useI18n } from "@/i18n";
 
 type WeekProps = {
   week: Week;
@@ -46,7 +46,7 @@ export default function YourWeek({ week, goal = 0 }: WeekProps) {
         </View>
 
         <Text className="text-xl font-bold text-white">
-          {volume.toLocaleString()}
+          {volume.toLocaleString(getLanguage())}
         </Text>
 
         <Text className="mt-1 text-center text-xs text-neutral-500">

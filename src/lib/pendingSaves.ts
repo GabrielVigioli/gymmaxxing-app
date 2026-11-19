@@ -32,6 +32,11 @@ async function writeQueue(queue: PendingSave[]) {
   }
 }
 
+// Treinos da conta ainda na fila (a Home mostra antes de chegarem ao banco)
+export async function listPendingSaves(userId: string) {
+  return (await readQueue()).filter((item) => item.userId === userId);
+}
+
 const currentUserId = async () =>
   (await supabase.auth.getSession()).data.session?.user.id ?? null;
 

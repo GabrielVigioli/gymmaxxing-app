@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { Cached, cached, orThrow } from "@/lib/cache";
 import { Tables } from "@/types/database.types";
 import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
@@ -9,7 +10,7 @@ type WorkoutRow = Tables<"workouts"> & {
   workout_exercises: Tables<"workout_exercises">[];
 };
 
-const toWorkout = (row: WorkoutRow): Workout => {
+export const toWorkout = (row: WorkoutRow): Workout => {
   const exercises: WorkoutExercise[] = row.workout_exercises.map(
     (exercise) => ({
       id: exercise.id,
@@ -49,6 +50,14 @@ export async function fetchWorkouts(userId: string): Promise<Workout[] | null> {
   }
 
   return data.map(toWorkout);
+}
+
+// Lista com cache: sem rede devolve a última guardada. Os treinos já vêm com
+// os exercícios, então a lista guardada também serve para iniciar um treino offline
+export function fetchWorkoutsCached(userId: string): Promise<Cached<Workout[]>> {
+  return cached(userId, "workouts", async () =>
+    orThrow(await fetchWorkouts(userId)),
+  );
 }
 
 export async function fetchWorkout(id: string): Promise<Workout | null> {

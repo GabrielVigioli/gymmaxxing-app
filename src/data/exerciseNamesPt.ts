@@ -181,4 +181,13 @@ export const exerciseNamesPt: Record<string, string> = {
   "Bicycle Crunch": "Abdominal bicicleta",
   "Dead Bug": "Dead bug",
   "Mountain Climber": "Escalador",
+  // Corporais
+  "Incline Push Up": "Flexão inclinada",
+  "Decline Push Up": "Flexão declinada",
+  "Pike Push Up": "Flexão pike",
+  "Bodyweight Squat": "Agachamento livre sem peso",
+  "Bodyweight Lunge": "Afundo sem peso",
+  "Pistol Squat": "Agachamento pistol",
+  "Single-Leg Glute Bridge": "Ponte de glúteo unilateral",
+  "Hollow Hold": "Hollow hold (canoa)",
 };
