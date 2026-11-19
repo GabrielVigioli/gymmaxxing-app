@@ -2,6 +2,7 @@ import type { Language } from "@/i18n";
 import type { Dictionary } from "@/i18n/en";
 import {
   escapeHtml,
+  localDate,
   type ExportBodyWeight,
   type ExportMeasurement,
   type ExportSession,
@@ -81,15 +82,13 @@ Write everything, headings included, in ${language === "pt-BR" ? "Brazilian Port
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Dia no fuso do celular, como o peso corporal: treino às 23h não vira o dia seguinte
-const localDay = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const day = (iso: string) => localDay(new Date(iso));
+const day = localDate;
 
 // Segunda-feira da semana da data, no fuso do celular
 const weekStart = (iso: string) => {
   const date = new Date(iso);
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-  return localDay(date);
+  return localDate(date.toISOString());
 };
 
 const round = (value: number) => Math.round(value * 10) / 10;
