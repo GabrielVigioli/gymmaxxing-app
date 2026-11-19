@@ -63,6 +63,8 @@ const en = {
     resultCount: (count: number) =>
       `${count} exercise${count === 1 ? "" : "s"}`,
     clearFilters: "Clear filters",
+    selected: "Selected exercises",
+    tapToRemove: "Removes it from the workout",
     noMatch: (query: string) => `No exercises match "${query}".`,
     noFilterMatch: "No exercises match these filters.",
     cantFind: "Can't find it?",
@@ -167,6 +169,8 @@ const pt: typeof en = {
     resultCount: (count: number) =>
       `${count} exercício${count === 1 ? "" : "s"}`,
     clearFilters: "Limpar filtros",
+    selected: "Exercícios escolhidos",
+    tapToRemove: "Tira do treino",
     noMatch: (query: string) => `Nenhum exercício com "${query}".`,
     noFilterMatch: "Nenhum exercício com esses filtros.",
     cantFind: "Não achou?",

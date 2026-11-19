@@ -28,7 +28,6 @@ import { Week } from "@/types/week";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import {
   effectiveSets,
-  formatMuscleSets,
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
@@ -512,34 +511,36 @@ export default function WorkoutSummary({
             <Text className="mb-2 text-base font-bold text-white">
               {t.execute.summary.musclesWorked}
             </Text>
-            <View className="flex-row items-center">
-              <MuscleBody
-                intensityByGroup={muscleIntensity}
-                colors={TRAINED_COLORS}
-                scale={0.42}
-              />
-              <View className="ml-3 flex-1">
-                {workedGroups.slice(0, 6).map(([group, sets]) => (
-                  <View key={group} className="flex-row items-center py-1">
-                    <View
-                      className="mr-2 h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: sets.direct > 0 ? "#22c55e" : "#525252",
-                      }}
-                    />
-                    <Text
-                      className={
-                        sets.direct > 0 ?
-                          "flex-1 text-sm font-semibold text-neutral-200"
-                        : "flex-1 text-sm text-neutral-500"
-                      }
-                      numberOfLines={1}
-                    >
-                      {muscleLabel(group)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+            {/* Corpo centralizado, nomes dos músculos embaixo */}
+            <MuscleBody
+              intensityByGroup={muscleIntensity}
+              colors={TRAINED_COLORS}
+              scale={0.55}
+            />
+            <View className="mt-3 flex-row flex-wrap justify-center">
+              {workedGroups.slice(0, 6).map(([group, sets]) => (
+                <View
+                  key={group}
+                  className="flex-row items-center py-1"
+                  style={{ marginHorizontal: 8 }}
+                >
+                  <View
+                    className="mr-2 h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: sets.direct > 0 ? "#22c55e" : "#525252",
+                    }}
+                  />
+                  <Text
+                    className={
+                      sets.direct > 0 ?
+                        "text-sm font-semibold text-neutral-200"
+                      : "text-sm text-neutral-500"
+                    }
+                  >
+                    {muscleLabel(group)}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
         )}

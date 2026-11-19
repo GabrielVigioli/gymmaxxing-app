@@ -19,7 +19,7 @@ import Chip from "./Chip";
 import CreateExerciseForm from "./CreateExerciseForm";
 import { useKeyboardVisible } from "./useKeyboardVisible";
 import { filterExercises } from "@/utils/workoutBuilder";
-import { muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 
 type AddExerciseModalProps = {
   visible: boolean;
@@ -136,6 +136,15 @@ export default function AddExerciseModal({
           />
         : <>
             <View className="mb-4 px-5">
+              {/* Voltar mantém o que já foi marcado (cada toque já adiciona) */}
+              <Pressable
+                onPress={close}
+                accessibilityRole="button"
+                accessibilityLabel={t.common.back}
+                className="mb-4 h-10 w-10 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
+              >
+                <Text className="text-lg font-bold text-white">‹</Text>
+              </Pressable>
               <Text className="text-3xl font-bold text-white">
                 {t.workout.builder.addExercises}
               </Text>
@@ -143,6 +152,50 @@ export default function AddExerciseModal({
                 {t.workout.builder.addSubtitle}
               </Text>
             </View>
+
+            {/* Já escolhidos ficam sempre no topo, com qualquer busca ou filtro.
+                Tocar tira do treino */}
+            {exercisesAdded.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                accessibilityLabel={t.workout.builder.selected}
+                className="mb-3 flex-grow-0 flex-shrink-0"
+                contentContainerClassName="gap-2 px-5 py-1"
+                keyboardShouldPersistTaps="handled"
+              >
+                {exercisesAdded.map((exercise) => (
+                  <Pressable
+                    key={exercise.id}
+                    onPress={() =>
+                      setExercisesAdded((prev) =>
+                        prev.filter((added) => !sameExercise(added, exercise)),
+                      )
+                    }
+                    accessibilityRole="button"
+                    accessibilityHint={t.workout.builder.tapToRemove}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    className="flex-row items-center rounded-full border border-green-500 bg-green-500/10 px-3.5 py-2 active:opacity-70"
+                  >
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color="#22c55e"
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text className="text-sm font-semibold text-green-500">
+                      {exerciseLabel(exercise.name)}
+                    </Text>
+                    <Ionicons
+                      name="close"
+                      size={14}
+                      color="#22c55e"
+                      style={{ marginLeft: 6 }}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
 
             <View className="px-5">
               <TextInput
