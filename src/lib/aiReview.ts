@@ -21,6 +21,7 @@ export type AiReview = {
   createdAt: string;
   language: string | null;
   includedPhotos: boolean;
+  periodDays: number;
   content: string;
   model: string | null;
 };
@@ -44,6 +45,7 @@ type Row = {
   created_at: string;
   language: string | null;
   included_photos: boolean;
+  period_days: number;
   content: string;
   model: string | null;
 };
@@ -53,19 +55,27 @@ const toAiReview = (row: Row): AiReview => ({
   createdAt: row.created_at,
   language: row.language,
   includedPhotos: row.included_photos,
+  periodDays: row.period_days,
   content: row.content,
   model: row.model,
 });
 
 // Pede uma análise nova à Edge Function ai-review (pode levar 30 a 60 s).
-// A função monta os dados no servidor; o app só manda idioma, consentimento e fuso
+// A função monta os dados no servidor; o app só manda idioma, fotos escolhidas e fuso
 export async function generateAiReview(
   language: Language,
-  includePhotos: boolean,
+  photoIds: string[],
+  days: number,
 ): Promise<GenerateResult> {
   const { data, error } = await supabase.functions.invoke("ai-review", {
     // Fuso do celular: os dias do relatório batem com os do app
-    body: { language, includePhotos, tzOffset: new Date().getTimezoneOffset() },
+    body: {
+      language,
+      includePhotos: photoIds.length > 0,
+      photoIds,
+      days,
+      tzOffset: new Date().getTimezoneOffset(),
+    },
   });
   if (!error) return { review: toAiReview(data.review) };
   return invokeError(error);
@@ -171,7 +181,7 @@ export async function askAiReview(
 export async function fetchAiReviews(): Promise<AiReview[] | null> {
   const { data, error } = await supabase
     .from("ai_reviews")
-    .select("id, created_at, language, included_photos, content, model")
+    .select("id, created_at, language, included_photos, period_days, content, model")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -193,13 +203,14 @@ export async function deleteAiReview(id: string) {
 
 // --- Caminho grátis: o usuário manda o relatório ao Claude pelo próprio plano ---
 
-// Foto mais antiga e mais recente (sem repetir), baixadas e em base64.
+// Fotos escolhidas, da mais antiga à mais nova, baixadas e em base64.
 // Foto que falhar fica de fora, como na função
-async function loadReportPhotos(): Promise<ReportPhoto[]> {
+async function loadReportPhotos(photoIds: string[]): Promise<ReportPhoto[]> {
+  if (photoIds.length === 0) return [];
   const photos = (await fetchBodyPhotos()) ?? [];
-  const picked = [photos[photos.length - 1], photos[0]].filter(
-    (photo, index, list) => !!photo?.url && list.indexOf(photo) === index,
-  );
+  const picked = photos
+    .filter((photo) => !!photo.url && photoIds.includes(photo.id))
+    .reverse();
   const result: ReportPhoto[] = [];
   for (const [index, photo] of picked.entries()) {
     try {
@@ -217,11 +228,12 @@ async function loadReportPhotos(): Promise<ReportPhoto[]> {
   return result;
 }
 
-// Monta o markdown com os dados do servidor. null = nenhum treino em 30 dias
+// Monta o markdown com os dados do servidor. null = nenhum treino no período
 async function buildReport(
   language: Language,
   labels: ReportLabels,
   photos: ReportPhoto[],
+  days: number,
 ) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Sem usuário logado");
@@ -238,7 +250,7 @@ async function buildReport(
   if (profile.error) throw profile.error;
 
   const now = new Date();
-  if (recentSessions(sessions, now).length === 0) return null;
+  if (recentSessions(sessions, now, days).length === 0) return null;
 
   const p = profile.data;
   return buildClaudeReport({
@@ -257,6 +269,7 @@ async function buildReport(
     sessions,
     weights,
     measurements,
+    days,
     withPhotos: photos.length > 0,
   });
 }
@@ -266,10 +279,11 @@ async function buildReport(
 export async function shareClaudeReport(
   language: Language,
   labels: ReportLabels,
-  includePhotos: boolean,
+  photoIds: string[],
+  days: number,
 ): Promise<"shared" | "no_data"> {
-  const photos = includePhotos ? await loadReportPhotos() : [];
-  const markdown = await buildReport(language, labels, photos);
+  const photos = await loadReportPhotos(photoIds);
+  const markdown = await buildReport(language, labels, photos, days);
   if (markdown === null) return "no_data";
 
   const { uri } = await Print.printToFileAsync({
@@ -286,8 +300,9 @@ export async function shareClaudeReport(
 export async function copyClaudeReport(
   language: Language,
   labels: ReportLabels,
+  days: number,
 ): Promise<"copied" | "no_data"> {
-  const markdown = await buildReport(language, labels, []);
+  const markdown = await buildReport(language, labels, [], days);
   if (markdown === null) return "no_data";
   Clipboard.setString(markdown);
   return "copied";

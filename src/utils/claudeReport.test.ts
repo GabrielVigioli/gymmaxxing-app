@@ -3,6 +3,7 @@ import ptBR from "@/i18n/pt-BR";
 import {
   buildClaudeReport,
   buildClaudeReportHtml,
+  photoLabel,
   SYSTEM_PROMPT,
   type ClaudeReportInput,
 } from "@/utils/claudeReport";
@@ -35,6 +36,7 @@ const input = (over: Partial<ClaudeReportInput> = {}): ClaudeReportInput => ({
   language: "en",
   labels: en.aiReview.report,
   profile: null,
+  days: 30,
   sessions: [],
   weights: [],
   measurements: [],
@@ -51,14 +53,14 @@ test("sem dados: instruções completas e seções vazias", () => {
   expect(md).toContain(SYSTEM_PROMPT);
   expect(md).toContain("Today is 2026-11-18.");
   expect(md).toContain("do not include a body composition section");
-  expect(section(md, "sessionsLast30Days")).toBe("None.");
+  expect(section(md, "sessionsInPeriod")).toBe("None.");
   expect(section(md, "personalRecords")).toBe("None.");
   expect(section(md, "profile")).toBe("None.");
 });
 
 test("séries no formato do prompt, ordenadas, com aquecimento e notas", () => {
   const md = buildClaudeReport(input({ sessions: [session()] }));
-  expect(section(md, "sessionsLast30Days")).toBe(
+  expect(section(md, "sessionsInPeriod")).toBe(
     "#### 2026-11-17 · Push (62 min)\n" +
       "- Bench Press (Chest): W 40kg x 10, 80kg x 8 @9, 80kg x 7\n" +
       "  - notes: felt heavy",
@@ -88,8 +90,12 @@ test("treino com mais de 30 dias fica fora da lista, mas conta nos recordes", ()
     ],
   });
   const md = buildClaudeReport(input({ sessions: [old] }));
-  expect(section(md, "sessionsLast30Days")).toBe("None.");
+  expect(section(md, "sessionsInPeriod")).toBe("None.");
   expect(section(md, "personalRecords")).toContain("- Squat: set 120kg x 5");
+  // Período de 90 dias inclui o mesmo treino
+  const wide = buildClaudeReport(input({ sessions: [old], days: 90 }));
+  expect(section(wide, "sessionsInPeriod")).toContain("Squat");
+  expect(wide).toContain("periodDays: 90");
 });
 
 test("peso corporal: 0kg = só o corpo, e o recorde fica com mais reps", () => {
@@ -149,7 +155,7 @@ test("idioma: títulos traduzidos e pedido de resposta em pt-BR", () => {
     input({ language: "pt-BR", labels: ptBR.aiReview.report, withPhotos: true }),
   );
   expect(pt).toContain("# Relatório de treino para o Claude");
-  expect(pt).toContain("### Treinos dos últimos 30 dias (sessionsLast30Days)\nNenhum registro.");
+  expect(pt).toContain("### Treinos do período (sessionsInPeriod)\nNenhum registro.");
   expect(pt).toContain("in Brazilian Portuguese (pt-BR), with exercise names in Portuguese");
   expect(pt).toContain("Body composition, Next 4 weeks");
   expect(pt).toContain("Progress photos are at the end of this document.");
@@ -175,6 +181,8 @@ test("HTML: markdown escapado e fotos com legenda da função", () => {
   expect(buildClaudeReportHtml("x", [{ date: "2026-01-01", base64: "A" }], "en")).toContain(
     "(only photo)",
   );
+  expect(photoLabel(1, 4)).toBe("photo 2 of 4");
+  expect(photoLabel(3, 4)).toBe("most recent photo");
 });
 
 test("datas no fuso do celular: treino às 23h30 de domingo fica no domingo", () => {

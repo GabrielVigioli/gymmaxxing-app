@@ -1,6 +1,6 @@
 # ai-review
 
-Edge Function that builds a user's last 30 days of training (plus PRs, body weight, measurements and, with consent, the oldest and newest progress photo) on the server and asks Claude (`claude-opus-5-5`, constant `MODEL` in `index.ts`) for a review. Stores it in `ai_reviews`; limit 1 per user per 24 h.
+Edge Function that builds a user's last 30 days of training (plus PRs, body weight, measurements and, with consent, up to 4 progress photos the user picks) on the server and asks Claude (`claude-opus-5-5`, constant `MODEL` in `index.ts`) for a review. Stores it in `ai_reviews`; limit 1 per user per 24 h.
 
 ## Deploy
 

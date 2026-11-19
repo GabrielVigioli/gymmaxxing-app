@@ -17,6 +17,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PHOTO_BUCKET = "progress-photos";
 // Limite da API da Anthropic por imagem
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+// Fotos por análise: limita custo e tamanho do pedido
+const MAX_PHOTOS = 4;
+// Períodos que o app oferece, em dias
+// 0 = histórico inteiro
+const PERIODS = [7, 30, 60, 90, 0];
+// Teto de treinos enviados (custo e contexto do modelo), os mais recentes
+const MAX_SESSIONS = 200;
+const DEFAULT_DAYS = 30;
+const UUID = /^[0-9a-f-]{36}$/;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type PhotoType = (typeof PHOTO_TYPES)[number];
 
@@ -74,8 +83,8 @@ const dropNulls = (row: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value != null));
 
 // Tudo filtrado por user_id: a chave de serviço ignora RLS
-async function buildInput(db: SupabaseClient, userId: string, tzOffset: number) {
-  const since30 = new Date(Date.now() - 30 * DAY_MS).toISOString();
+async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, days: number) {
+  const since = days ? new Date(Date.now() - days * DAY_MS).toISOString() : new Date(0).toISOString();
   const since180 = day(new Date(Date.now() - 180 * DAY_MS).toISOString(), tzOffset);
 
   const [profile, sessions, weights, measurements] = await Promise.all([
@@ -90,8 +99,9 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number) 
         "workout_name, started_at, finished_at, session_exercises(name, muscle_group, notes, position, session_sets(set_number, weight, reps, rpe, is_warmup))",
       )
       .eq("user_id", userId)
-      .gte("started_at", since30)
-      .order("started_at"),
+      .gte("started_at", since)
+      .order("started_at", { ascending: false })
+      .limit(MAX_SESSIONS),
     db
       .from("body_weights")
       .select("measured_on, weight_kg")
@@ -110,7 +120,7 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number) 
 
   // Séries de trabalho (sem aquecimento) por músculo principal, por semana
   const weeklySets: Record<string, Record<string, number>> = {};
-  const sessionList = (sessions.data ?? []).map((session) => {
+  const sessionList = [...(sessions.data ?? [])].reverse().map((session) => {
     const week = (weeklySets[weekStart(session.started_at, tzOffset)] ??= {});
     return {
       date: day(session.started_at, tzOffset),
@@ -150,7 +160,8 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number) 
           preferredUnits: p.unit_system,
         })
       : {},
-    sessionsLast30Days: sessionList,
+    periodDays: days || "all",
+    sessionsInPeriod: sessionList,
     workingSetsPerMuscleByWeek: weeklySets,
     personalRecords: await bestSets(db, userId, tzOffset),
     bodyWeightKgLast180Days: (weights.data ?? []).map((row) => `${row.measured_on}: ${row.weight_kg}`),
@@ -190,21 +201,36 @@ async function bestSets(db: SupabaseClient, userId: string, tzOffset: number) {
   return best;
 }
 
-// Foto mais antiga e mais recente, como blocos de imagem em base64
-async function loadPhotos(db: SupabaseClient, userId: string) {
-  const pick = (ascending: boolean) =>
-    db
+// Fotos escolhidas no app (até MAX_PHOTOS), da mais antiga à mais nova, como
+// blocos de imagem em base64. App antigo sem photoIds: mais antiga e mais recente
+async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[] | null) {
+  type Row = { id: string; taken_at: string; path: string };
+  let rows: Row[];
+  if (photoIds) {
+    const { data, error } = await db
       .from("body_photos")
       .select("id, taken_at, path")
       .eq("user_id", userId)
-      .order("taken_at", { ascending })
-      .limit(1)
-      .maybeSingle();
-  const [oldest, newest] = await Promise.all([pick(true), pick(false)]);
-  const rows = [oldest.data, newest.data].filter(
-    (row, index, list): row is { id: string; taken_at: string; path: string } =>
-      !!row && list.findIndex((other) => other?.id === row.id) === index,
-  );
+      .in("id", photoIds)
+      .order("taken_at", { ascending: true })
+      .limit(MAX_PHOTOS);
+    if (error) throw error;
+    rows = data;
+  } else {
+    const pick = (ascending: boolean) =>
+      db
+        .from("body_photos")
+        .select("id, taken_at, path")
+        .eq("user_id", userId)
+        .order("taken_at", { ascending })
+        .limit(1)
+        .maybeSingle();
+    const [oldest, newest] = await Promise.all([pick(true), pick(false)]);
+    rows = [oldest.data, newest.data].filter(
+      (row, index, list): row is Row =>
+        !!row && list.findIndex((other) => other?.id === row.id) === index,
+    );
+  }
 
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const [index, row] of rows.entries()) {
@@ -219,8 +245,12 @@ async function loadPhotos(db: SupabaseClient, userId: string) {
     }
     const mediaType: PhotoType =
       PHOTO_TYPES.includes(blob.type as PhotoType) ? (blob.type as PhotoType) : "image/jpeg";
+    // Mesma legenda do PDF (photoLabel em src/utils/claudeReport.ts)
     const label =
-      rows.length === 1 ? "only photo" : index === 0 ? "oldest photo" : "most recent photo";
+      rows.length === 1 ? "only photo"
+      : index === 0 ? "oldest photo"
+      : index === rows.length - 1 ? "most recent photo"
+      : `photo ${index + 1} of ${rows.length}`;
     blocks.push(
       { type: "text", text: `Progress photo taken on ${row.taken_at} (${label}):` },
       {
@@ -262,7 +292,7 @@ const sectionsFor = (withPhotos: boolean) =>
     "Next 4 weeks",
   ].join(", ");
 
-const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter.
+const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter covering the training in sessionsInPeriod: the last periodDays days, or the whole logged history when periodDays is "all" (at most the 200 most recent workouts).
 
 Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images, code or horizontal rules. Aim for roughly 700 to 1200 words.
 
@@ -328,7 +358,7 @@ async function chat(
   // A análise tem que ser do usuário (a chave de serviço ignora RLS)
   const { data: review, error: reviewError } = await db
     .from("ai_reviews")
-    .select("id, content")
+    .select("id, content, period_days")
     .eq("id", body.reviewId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -341,7 +371,7 @@ async function chat(
     .eq("review_id", review.id)
     .order("created_at");
   if (historyError) throw historyError;
-  const input = await buildInput(db, userId, tzOffset);
+  const input = await buildInput(db, userId, tzOffset, review.period_days);
 
   const { data: claimed, error: claimError } = await db.rpc("claim_ai_chat_slot", {
     p_user_id: userId,
@@ -440,6 +470,8 @@ Deno.serve(async (req) => {
     action?: unknown;
     language?: unknown;
     includePhotos?: unknown;
+    photoIds?: unknown;
+    days?: unknown;
     tzOffset?: unknown;
     reviewId?: unknown;
     question?: unknown;
@@ -452,6 +484,15 @@ Deno.serve(async (req) => {
   }
   const language = body.language === "pt-BR" ? "pt-BR" : "en";
   const includePhotos = body.includePhotos === true;
+  const days =
+    typeof body.days === "number" && PERIODS.includes(body.days) ? body.days : DEFAULT_DAYS;
+  // Ids das fotos escolhidas: só UUIDs, no máximo MAX_PHOTOS (a consulta filtra pelo dono)
+  const photoIds =
+    Array.isArray(body.photoIds) ?
+      body.photoIds
+        .filter((id): id is string => typeof id === "string" && UUID.test(id))
+        .slice(0, MAX_PHOTOS)
+    : null;
   // Fusos reais vão de -14 h a +12 h; fora disso (ou app antigo) fica UTC
   const tzOffset =
     typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
@@ -468,9 +509,9 @@ Deno.serve(async (req) => {
   let slotClaimed = false;
   let paid = false;
   try {
-    const input = await buildInput(db, user.id, tzOffset);
+    const input = await buildInput(db, user.id, tzOffset, days);
     // Sem treino no período não há o que analisar (e não gasta a vaga)
-    if (input.sessionsLast30Days.length === 0) return json({ error: "no_data" }, 422);
+    if (input.sessionsInPeriod.length === 0) return json({ error: "no_data" }, 422);
 
     // Limite: 1 análise por 24 h, reservado de forma atômica em ai_review_usage
     // (apagar uma análise do histórico não libera outra)
@@ -481,7 +522,7 @@ Deno.serve(async (req) => {
     if (retryAt) return json({ error: "rate_limited", retryAt }, 429);
     slotClaimed = true;
 
-    const photos = includePhotos ? await loadPhotos(db, user.id) : [];
+    const photos = includePhotos ? await loadPhotos(db, user.id, photoIds) : [];
     const withPhotos = photos.length > 0;
 
     const client = new Anthropic({ apiKey, maxRetries: 1 });
@@ -529,6 +570,7 @@ Deno.serve(async (req) => {
       created_at: new Date().toISOString(),
       language,
       included_photos: withPhotos,
+      period_days: days,
       content,
       model: message.model,
     };

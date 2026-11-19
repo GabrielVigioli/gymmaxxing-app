@@ -96,6 +96,7 @@ export type Database = {
           included_photos: boolean
           language: string | null
           model: string | null
+          period_days: number
           user_id: string
         }
         Insert: {
@@ -105,6 +106,7 @@ export type Database = {
           included_photos?: boolean
           language?: string | null
           model?: string | null
+          period_days?: number
           user_id?: string
         }
         Update: {
@@ -114,6 +116,7 @@ export type Database = {
           included_photos?: boolean
           language?: string | null
           model?: string | null
+          period_days?: number
           user_id?: string
         }
         Relationships: []

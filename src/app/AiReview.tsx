@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/i18n";
+import PhotoPickerModal from "@/components/aiReview/PhotoPickerModal";
 import {
   AiMessage,
   AiReview,
@@ -223,12 +224,20 @@ function ReviewChat({ reviewId }: { reviewId: string }) {
   );
 }
 
+// Mesmos períodos aceitos pela função ai-review (0 = histórico inteiro)
+const PERIODS = [7, 30, 60, 90, 0];
+
 export default function AiReviewScreen() {
   const { t, language } = useI18n();
   const [reviews, setReviews] = useState<AiReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [days, setDays] = useState(30);
   const [includePhotos, setIncludePhotos] = useState(false);
+  // Última seleção do seletor (null = nunca abriu)
+  const [photoIds, setPhotoIds] = useState<string[] | null>(null);
+  // Ação esperando a escolha das fotos
+  const [picking, setPicking] = useState<"share" | "generate" | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<{ kind: AiReviewError; retryAt?: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -255,10 +264,10 @@ export default function AiReviewScreen() {
     }, []),
   );
 
-  const generate = async () => {
+  const generate = async (photos: string[]) => {
     setError(null);
     setGenerating(true);
-    const result = await generateAiReview(language, includePhotos);
+    const result = await generateAiReview(language, photos, days);
     setGenerating(false);
     if ("review" in result) {
       setReviews((current) => [result.review, ...current]);
@@ -268,14 +277,14 @@ export default function AiReviewScreen() {
     }
   };
 
-  const runReport = async (kind: "share" | "copy") => {
+  const runReport = async (kind: "share" | "copy", photos: string[] = []) => {
     setReportMessage(null);
     setReporting(kind);
     try {
       const result =
         kind === "share" ?
-          await shareClaudeReport(language, t.aiReview.report, includePhotos)
-        : await copyClaudeReport(language, t.aiReview.report);
+          await shareClaudeReport(language, t.aiReview.report, photos, days)
+        : await copyClaudeReport(language, t.aiReview.report, days);
       if (result === "no_data") {
         setReportMessage({ text: t.aiReview.errors.no_data, ok: false });
       } else if (result === "copied") {
@@ -286,6 +295,21 @@ export default function AiReviewScreen() {
       setReportMessage({ text: t.aiReview.reportFailed, ok: false });
     }
     setReporting(null);
+  };
+
+  // Com as fotos ligadas, escolhe quais antes de enviar
+  const start = (kind: "share" | "generate") => {
+    if (includePhotos) setPicking(kind);
+    else if (kind === "share") runReport("share");
+    else generate([]);
+  };
+
+  const confirmPhotos = (ids: string[]) => {
+    const kind = picking;
+    setPhotoIds(ids);
+    setPicking(null);
+    if (kind === "share") runReport("share", ids);
+    else if (kind === "generate") generate(ids);
   };
 
   const confirmDelete = (id: string) =>
@@ -328,20 +352,46 @@ export default function AiReviewScreen() {
         <Text className="text-3xl font-bold text-white">{t.aiReview.title}</Text>
         <Text className="mt-2 text-base text-neutral-400">{t.aiReview.subtitle}</Text>
 
-        {/* Consentimento das fotos: vale para o relatório e para a análise no app */}
-        <View className="mt-6 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-          <View className="flex-1 pr-4">
-            <Text className="text-base font-semibold text-white">{t.aiReview.photosTitle}</Text>
-            <Text className="mt-1 text-xs leading-5 text-neutral-400">
-              {t.aiReview.photosHint}
-            </Text>
+        {/* Período: vale para o relatório e para a análise no app */}
+        <View className="mt-6 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <Text className="text-base font-semibold text-white">{t.aiReview.periodTitle}</Text>
+          <View className="mt-3 flex-row gap-2">
+            {PERIODS.map((option) => {
+              const on = option === days;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => setDays(option)}
+                  disabled={generating || reporting !== null}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  className={`h-11 flex-1 items-center justify-center rounded-2xl border ${on ? "border-green-500 bg-green-500/10" : "border-neutral-800 active:opacity-70"}`}
+                >
+                  <Text className={`text-sm font-semibold ${on ? "text-green-500" : "text-white"}`}>
+                    {t.aiReview.periodDays(option)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <Switch
-            value={includePhotos}
-            disabled={generating || reporting !== null}
-            onValueChange={setIncludePhotos}
-            trackColor={{ false: "#404040", true: "#16a34a" }}
-          />
+        </View>
+
+        {/* Consentimento das fotos: vale para o relatório e para a análise no app */}
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <View className="flex-row items-center">
+            <View className="flex-1 pr-4">
+              <Text className="text-base font-semibold text-white">{t.aiReview.photosTitle}</Text>
+              <Text className="mt-1 text-xs leading-5 text-neutral-400">
+                {t.aiReview.photosHint}
+              </Text>
+            </View>
+            <Switch
+              value={includePhotos}
+              disabled={generating || reporting !== null}
+              onValueChange={setIncludePhotos}
+              trackColor={{ false: "#404040", true: "#16a34a" }}
+            />
+          </View>
         </View>
 
         {/* Padrão e grátis: o usuário manda o relatório ao Claude pelo próprio plano */}
@@ -351,7 +401,7 @@ export default function AiReviewScreen() {
             {t.aiReview.ownPlanText}
           </Text>
           <Pressable
-            onPress={() => runReport("share")}
+            onPress={() => start("share")}
             disabled={reporting !== null}
             className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl ${reporting ? "bg-neutral-800" : "bg-green-600 active:opacity-80"}`}
           >
@@ -387,7 +437,7 @@ export default function AiReviewScreen() {
           <Text className="mt-1 text-sm leading-5 text-neutral-400">{t.aiReview.inAppText}</Text>
 
           <Pressable
-            onPress={generate}
+            onPress={() => start("generate")}
             disabled={generating}
             className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl border border-neutral-700 ${generating ? "bg-neutral-800" : "bg-neutral-900 active:opacity-80"}`}
           >
@@ -443,11 +493,10 @@ export default function AiReviewScreen() {
                     <Text className="text-base font-semibold text-white">
                       {formatSessionDate(review.createdAt)}
                     </Text>
-                    {review.includedPhotos && (
-                      <Text className="mt-0.5 text-xs text-neutral-500">
-                        {t.aiReview.withPhotos}
-                      </Text>
-                    )}
+                    <Text className="mt-0.5 text-xs text-neutral-500">
+                      {t.aiReview.lastDays(review.periodDays)}
+                      {review.includedPhotos && ` · ${t.aiReview.withPhotos}`}
+                    </Text>
                   </View>
                   <Pressable
                     onPress={() => confirmDelete(review.id)}
@@ -476,6 +525,14 @@ export default function AiReviewScreen() {
           })
         }
       </ScrollView>
+      {picking && (
+        <PhotoPickerModal
+          visible
+          initial={photoIds}
+          onConfirm={confirmPhotos}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </View>
   );
 }

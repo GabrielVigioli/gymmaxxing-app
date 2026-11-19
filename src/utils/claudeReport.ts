@@ -31,7 +31,8 @@ export type ClaudeReportInput = {
   language: Language;
   labels: ReportLabels;
   profile: ReportProfile | null;
-  sessions: ExportSession[]; // histórico todo: os PRs usam tudo, a lista só 30 dias
+  days: number; // período analisado
+  sessions: ExportSession[]; // histórico todo: os PRs usam tudo, a lista só o período
   weights: ExportBodyWeight[];
   measurements: ExportMeasurement[];
   withPhotos: boolean;
@@ -65,7 +66,7 @@ const sectionsFor = (withPhotos: boolean) =>
     "Next 4 weeks",
   ].join(", ");
 
-export const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter.
+export const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter covering the training in sessionsInPeriod: the last periodDays days, or the whole logged history when periodDays is "all" (at most the 200 most recent workouts).
 
 Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images, code or horizontal rules. Aim for roughly 700 to 1200 words.
 
@@ -96,11 +97,13 @@ const round = (value: number) => Math.round(value * 10) / 10;
 const setText = (set: { weight: number; reps: number; rpe: number | null; isWarmup: boolean }) =>
   `${set.isWarmup ? "W " : ""}${set.weight}kg x ${set.reps}${set.rpe ? ` @${set.rpe}` : ""}`;
 
-// Treinos dos últimos 30 dias, do mais antigo ao mais novo
-export const recentSessions = (sessions: ExportSession[], now: Date) =>
+// Treinos dos últimos `days` dias (0 = todos), do mais antigo ao mais novo.
+// Só os 200 mais recentes, como a função
+export const recentSessions = (sessions: ExportSession[], now: Date, days: number) =>
   sessions
-    .filter((session) => Date.parse(session.startedAt) >= now.getTime() - 30 * DAY_MS)
-    .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+    .filter((session) => !days || Date.parse(session.startedAt) >= now.getTime() - days * DAY_MS)
+    .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
+    .slice(-200);
 
 // Melhor série de todos os tempos por exercício (maior 1RM estimado) e mais reps.
 // Começa em -1 como a função: com só séries acima de 12 reps fica a primeira
@@ -132,7 +135,7 @@ const list = (lines: string[], none: string) => (lines.length ? lines.join("\n")
 // Markdown com as instruções no topo e os dados embaixo
 export const buildClaudeReport = (input: ClaudeReportInput) => {
   const { now, language, labels: l, profile: p, withPhotos } = input;
-  const recent = recentSessions(input.sessions, now);
+  const recent = recentSessions(input.sessions, now, input.days);
 
   const profile =
     p ?
@@ -211,7 +214,9 @@ Today is ${day(now.toISOString())}.${withPhotos ? " Progress photos are at the e
 ### ${l.profile} (profile)
 ${list(profile, l.none)}
 
-### ${l.sessions} (sessionsLast30Days)
+periodDays: ${input.days || "all"}
+
+### ${l.sessions} (sessionsInPeriod)
 ${list(sessions, l.none)}
 
 ### ${l.weeklySets} (workingSetsPerMuscleByWeek)
@@ -228,6 +233,13 @@ ${list(measurements, l.none)}
 `;
 };
 
+// Legenda de cada foto (da mais antiga à mais nova), igual à da função ai-review
+export const photoLabel = (index: number, count: number) =>
+  count === 1 ? "only photo"
+  : index === 0 ? "oldest photo"
+  : index === count - 1 ? "most recent photo"
+  : `photo ${index + 1} of ${count}`;
+
 // PDF: o markdown como texto (o Claude lê igual ao que foi copiado) e as fotos
 // no fim, com a mesma legenda da função. A largura do img só reduz a exibição;
 // o tamanho do arquivo depende do JPEG original
@@ -237,10 +249,7 @@ export const buildClaudeReportHtml = (
   language: Language,
 ) => {
   const figures = photos.map((photo, index) => {
-    const label =
-      photos.length === 1 ? "only photo"
-      : index === 0 ? "oldest photo"
-      : "most recent photo";
+    const label = photoLabel(index, photos.length);
     return `<figure><figcaption>Progress photo taken on ${escapeHtml(photo.date)} (${label}):</figcaption><img src="data:image/jpeg;base64,${photo.base64}" /></figure>`;
   });
 
