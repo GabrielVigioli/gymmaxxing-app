@@ -330,12 +330,14 @@ export default function BodyPhotosScreen() {
         transparent
         onRequestClose={() => setSourceOpen(false)}
       >
-        <Pressable
-          onPress={() => setSourceOpen(false)}
-          className="flex-1 justify-end bg-black/60"
-        >
+        {/* Fundo e folha são irmãos: um Pressable em volta roubava o arraste do carrossel */}
+        <View className="flex-1 justify-end bg-black/60">
           <Pressable
-            onPress={() => {}}
+            onPress={() => setSourceOpen(false)}
+            accessibilityLabel={t.common.close}
+            className="absolute inset-0"
+          />
+          <View
             className="rounded-t-3xl border-t border-neutral-800 bg-[#121212] px-5 pt-3"
             style={{ paddingBottom: insets.bottom + 24 }}
           >
@@ -360,8 +362,8 @@ export default function BodyPhotosScreen() {
                 <Text className="ml-3 text-base font-bold text-white">{label}</Text>
               </Pressable>
             ))}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Prévia da foto nova, com data editável */}
@@ -417,7 +419,7 @@ export default function BodyPhotosScreen() {
                   </View>
                 </Pressable>
                 <Text className="mb-2 mt-4 text-sm font-semibold text-neutral-300">{text.pose}</Text>
-                <PoseGuide selected={pickedPose} onSelect={setPickedPose} />
+                <PoseGuide selected={pickedPose} onSelect={setPickedPose} inset={24} />
                 {saveFailed && (
                   <Text className="mt-3 text-sm text-red-400">{text.saveFailed}</Text>
                 )}
