@@ -7,6 +7,7 @@ import CardioCard from "@/components/progress/CardioCard";
 import ExerciseProgressChart from "@/components/progress/ExerciseProgressChart";
 import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import WorkoutCalendar from "@/components/progress/WorkoutCalendar";
+import WorkoutProgress from "@/components/progress/WorkoutProgress";
 import { todayKey } from "@/lib/bodyWeight";
 import { mockTable, queries, signIn } from "@/test/supabaseMock";
 
@@ -58,6 +59,28 @@ describe("WorkoutCalendar", () => {
     expect(screen.getByText(t.common.workouts(1))).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(String(now.getDate())));
     expect(onDayPress).toHaveBeenCalledWith("s1");
+  });
+
+  test("dia com dois treinos lista os dois para escolher", async () => {
+    const onDayPress = jest.fn();
+    const now = new Date();
+    const earlier = new Date(now);
+    earlier.setHours(0, 5);
+    await render(
+      <WorkoutCalendar
+        sessions={[
+          { id: "s1", startedAt: earlier.toISOString(), workoutName: "Push" },
+          { id: "s2", startedAt: now.toISOString(), workoutName: "Pull" },
+        ]}
+        onDayPress={onDayPress}
+      />,
+    );
+    await layout();
+    await fireEvent.press(screen.getByText(String(now.getDate())));
+    expect(onDayPress).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Pull"));
+    expect(onDayPress).toHaveBeenCalledWith("s2");
+    expect(screen.getByText("Push")).toBeOnTheScreen();
   });
 
   test("dia sem treino não faz nada", async () => {
@@ -199,5 +222,21 @@ describe("BodyMeasurementsCard", () => {
     await render(<BodyMeasurementsCard />);
     await fireEvent.press(await screen.findByText(t.progress.bodyMeasurements.loadFailed));
     expect(await screen.findByText(t.progress.bodyMeasurements.empty)).toBeOnTheScreen();
+  });
+});
+
+describe("WorkoutProgress", () => {
+  test("cada opção do seletor tem o próprio nome", async () => {
+    const session = {
+      id: "s1",
+      startedAt: "2026-11-18T10:00:00Z",
+      finishedAt: "2026-11-18T11:00:00Z",
+      workoutId: "w1",
+      workoutName: "Push",
+      exercises: [],
+    };
+    await render(<WorkoutProgress sessions={[session]} unitSystem="metric" onOpenSession={jest.fn()} />);
+    expect(screen.getByText(t.progress.byWorkout.volume)).toBeOnTheScreen();
+    expect(screen.getByText(t.progress.byWorkout.duration)).toBeOnTheScreen();
   });
 });

@@ -101,7 +101,7 @@ export default function WorkoutProgress({
                   : "text-center text-sm font-semibold text-neutral-500"
                 }
               >
-                {t.progress.byWorkout[metric]}
+                {t.progress.byWorkout[value]}
               </Text>
             </Pressable>
           ))}

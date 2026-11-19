@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n";
 type CalendarSession = {
   id: string;
   startedAt: string;
+  workoutName?: string;
 };
 
 type WorkoutCalendarProps = {
@@ -31,6 +32,8 @@ export default function WorkoutCalendar({
   const today = new Date();
   const [monthOffset, setMonthOffset] = useState(0);
   const [gridWidth, setGridWidth] = useState(0);
+  // Dia com mais de um treino: lista os treinos dele embaixo da grade
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const cellSize = Math.min(MAX_CELL_SIZE, Math.floor(gridWidth / 7));
 
   const shown = new Date(
@@ -63,7 +66,10 @@ export default function WorkoutCalendar({
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
       <View className="mb-4 flex-row items-center justify-between">
         <Pressable
-          onPress={() => setMonthOffset((prev) => prev - 1)}
+          onPress={() => {
+            setMonthOffset((prev) => prev - 1);
+            setPickedDay(null);
+          }}
           className="h-9 w-9 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
         >
           <Text className="text-lg font-bold text-white">‹</Text>
@@ -79,7 +85,10 @@ export default function WorkoutCalendar({
         </View>
 
         <Pressable
-          onPress={() => setMonthOffset((prev) => Math.min(0, prev + 1))}
+          onPress={() => {
+            setMonthOffset((prev) => Math.min(0, prev + 1));
+            setPickedDay(null);
+          }}
           disabled={monthOffset === 0}
           className={
             monthOffset === 0
@@ -131,7 +140,11 @@ export default function WorkoutCalendar({
                   >
                     <Pressable
                       disabled={!trained}
-                      onPress={() => onDayPress(daySessions[0].id)}
+                      onPress={() =>
+                        daySessions.length === 1 ?
+                          onDayPress(daySessions[0].id)
+                        : setPickedDay(dayKey(date))
+                      }
                       className={
                         trained
                           ? "flex-1 items-center justify-center rounded-full bg-green-500 active:opacity-80"
@@ -158,6 +171,25 @@ export default function WorkoutCalendar({
           </View>
         </View>
       </View>
+
+      {pickedDay &&
+        (sessionsByDay.get(pickedDay) ?? []).map((session) => {
+          const date = new Date(session.startedAt);
+          const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+          return (
+            <Pressable
+              key={session.id}
+              onPress={() => onDayPress(session.id)}
+              accessibilityRole="button"
+              className="mt-3 flex-row items-center justify-between rounded-xl bg-neutral-800 px-4 py-3 active:opacity-70"
+            >
+              <Text className="flex-1 text-sm font-semibold text-white" numberOfLines={1}>
+                {session.workoutName}
+              </Text>
+              <Text className="ml-3 text-sm text-neutral-400">{time} ›</Text>
+            </Pressable>
+          );
+        })}
     </View>
   );
 }
