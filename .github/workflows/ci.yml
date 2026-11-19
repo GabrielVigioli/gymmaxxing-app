@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # expo-env.d.ts é gerado pelo `expo start` e fica fora do git; traz os tipos de CSS e Node
+      - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npx tsc --noEmit
       - run: npm test -- --ci
 
