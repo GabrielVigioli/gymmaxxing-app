@@ -95,6 +95,25 @@ describe("buildSetsCsv", () => {
     ]);
   });
 
+  test("aquecimentos antes das séries de trabalho, cada um na sua ordem", () => {
+    const sets = [
+      { setNumber: 1, weight: 80, reps: 8, rpe: null, isWarmup: false },
+      { setNumber: 2, weight: 60, reps: 5, rpe: null, isWarmup: true },
+      { setNumber: 1, weight: 40, reps: 10, rpe: null, isWarmup: true },
+    ];
+    const rows = lines(
+      buildSetsCsv(
+        [session({ exercises: [{ name: "Bench Press", muscleGroup: "Chest", notes: null, sets }] })],
+        enOptions,
+      ),
+    );
+    expect(rows.slice(1).map((row) => row.split(",").slice(4, 6).join("/"))).toEqual([
+      "1/40",
+      "2/60",
+      "1/80",
+    ]);
+  });
+
   test("em libras: kg exato e libras com uma casa", () => {
     const rows = lines(
       buildSetsCsv([session()], { ...enOptions, unitSystem: "imperial" }),

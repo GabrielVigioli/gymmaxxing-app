@@ -97,6 +97,7 @@ export default function BodyPhotosScreen() {
     const result = await pickBodyPhoto(source);
     if (result === "denied") return setNotice(text.denied);
     if (result === "tooLarge") return setNotice(text.tooLarge);
+    if (result === "notJpeg") return setNotice(text.notJpeg);
     if (!result) return;
     setPicked(result);
     setPickedDate(result.date);

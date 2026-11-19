@@ -15,6 +15,7 @@ import RecentWorkoutCard, {
 } from "@/components/RecentWorkoutCard";
 import { supabase } from "@/lib/supabase";
 import { fetchWorkoutsCached } from "@/lib/workouts";
+import { preloadCustomExercises } from "@/lib/customExercises";
 import { flushPendingSaves, listPendingSaves } from "@/lib/pendingSaves";
 import { cached } from "@/lib/cache";
 import { precacheHistory } from "@/lib/exerciseHistory";
@@ -82,6 +83,7 @@ export default function HomeScreen() {
     }
     setName(user.user_metadata.name);
     setActiveWorkout(await loadActiveWorkout());
+    void preloadCustomExercises(user.id);
 
     // Rede primeiro; sem internet usa o que foi guardado da última vez
     let loaded;
@@ -170,6 +172,7 @@ export default function HomeScreen() {
       last ?
         {
           id: last.id,
+          pending: pending.some((item) => item.session.id === last.id),
           workoutName: last.workoutName,
           startedAt: last.startedAt,
           durationSeconds: Math.max(
@@ -392,12 +395,15 @@ export default function HomeScreen() {
           {recent ?
             <RecentWorkoutCard
               recent={recent}
-              onPress={() =>
+              onPress={async () => {
+                // Treino ainda na fila offline: tenta enviar antes, senão o
+                // detalhe (que lê do servidor) mostra "não encontrado"
+                if (recent.pending) await flushPendingSaves();
                 router.push({
                   pathname: "/SessionDetail",
                   params: { sessionId: recent.id },
-                })
-              }
+                });
+              }}
             />
           : <View className="rounded-3xl border border-neutral-800 bg-[#151515] px-6 py-8">
               <Text className="text-center text-base text-neutral-400">

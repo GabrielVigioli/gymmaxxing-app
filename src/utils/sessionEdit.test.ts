@@ -93,6 +93,17 @@ describe("toUpdatePayload", () => {
     expect(payload.sets[0].completed_at).toBeNull();
   });
 
+  test("carga apagada mantém o kg salvo, exceto no peso do corpo", () => {
+    const cleared = { ...saved("a", 80, 8), weight: "" };
+    const [bench] = toUpdatePayload([exercise([cleared])], "metric");
+    expect(bench.sets[0].weight).toBe(80);
+    const [pullUp] = toUpdatePayload(
+      [{ ...exercise([{ ...saved("b", 10, 8), weight: "" }]), name: "Pull Up" }],
+      "metric",
+    );
+    expect(pullUp.sets[0].weight).toBe(0);
+  });
+
   test("exercício sem séries continua no treino", () => {
     const payload = toUpdatePayload([exercise([])], "metric");
     expect(payload).toHaveLength(1);

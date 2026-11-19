@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { registerBodyweight } from "@/data/exercises";
+import { cached } from "@/lib/cache";
 import { supabase } from "@/lib/supabase";
 import { Tables } from "@/types/database.types";
 import { Equipment, ExerciseAdd } from "@/types/exerciseAdd";
@@ -32,6 +33,21 @@ export async function fetchCustomExercises(): Promise<ExerciseAdd[]> {
     return [];
   }
   return remember(data.map(toExercise));
+}
+
+// Na abertura do app (Home): registra os de peso do corpo para o resto do app
+// (detalhe, progresso, exportar) mostrar "BW". Com cache, vale sem internet
+export async function preloadCustomExercises(userId: string) {
+  try {
+    const { data } = await cached(userId, "custom-exercises", async () => {
+      const { data, error } = await supabase.from("custom_exercises").select("*");
+      if (error) throw error;
+      return data.map(toExercise);
+    });
+    remember(data);
+  } catch {
+    // Sem rede e sem cache: só o catálogo conta
+  }
 }
 
 export type CreateCustomResult =

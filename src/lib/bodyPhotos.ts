@@ -61,10 +61,10 @@ export async function fetchBodyPhotos(): Promise<BodyPhoto[] | null> {
 }
 
 // Abre a câmera ou a galeria. "denied" = sem permissão, null = cancelou,
-// "tooLarge" = passou do limite do bucket
+// "tooLarge" = passou do limite do bucket, "notJpeg" = outro formato (ex.: PNG)
 export async function pickBodyPhoto(
   source: "camera" | "library",
-): Promise<PickedPhoto | "denied" | "tooLarge" | null> {
+): Promise<PickedPhoto | "denied" | "tooLarge" | "notJpeg" | null> {
   const permission =
     source === "camera" ?
       await ImagePicker.requestCameraPermissionsAsync()
@@ -86,9 +86,10 @@ export async function pickBodyPhoto(
   const asset = result.canceled ? null : result.assets[0];
   if (!asset?.base64) return null;
 
-  // base64 do picker já vem em JPEG
   const binary = atob(asset.base64);
   if (binary.length > MAX_BYTES) return "tooLarge";
+  // O bucket só aceita JPEG; PNG da galeria pode vir sem conversão no Android
+  if (binary.charCodeAt(0) !== 0xff || binary.charCodeAt(1) !== 0xd8) return "notJpeg";
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 

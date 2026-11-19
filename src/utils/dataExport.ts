@@ -120,7 +120,11 @@ export const buildSetsCsv = (sessions: ExportSession[], options: ExportOptions) 
   const rows = [...sessions].sort(byDate).flatMap((session) =>
     session.exercises.flatMap((exercise) =>
       [...exercise.sets]
-        .sort((a, b) => a.setNumber - b.setNumber)
+        // Aquecimento primeiro: as duas numerações começam em 1
+        .sort(
+          (a, b) =>
+            Number(b.isWarmup) - Number(a.isWarmup) || a.setNumber - b.setNumber,
+        )
         .map((set): Cell[] => [
           localDate(session.startedAt),
           session.workoutName,

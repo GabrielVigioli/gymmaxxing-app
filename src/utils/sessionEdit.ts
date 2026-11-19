@@ -1,3 +1,4 @@
+import { isBodyweight } from "@/data/exercises";
 import { UnitSystem, fromDisplayWeight, toDisplayWeight } from "@/utils/units";
 
 // Estado da edição de um treino já feito. Carga e reps ficam como texto do
@@ -72,13 +73,15 @@ export const toEditSet = (
   };
 };
 
-const toKg = (set: EditSet, system: UnitSystem) => {
+const toKg = (set: EditSet, system: UnitSystem, bodyweight: boolean) => {
   if (set.savedKg !== null && set.weight === set.initialWeight) {
     return set.savedKg;
   }
   const value = Number(set.weight.replace(",", "."));
-  // Campo vazio vale 0 (peso do corpo sem carga extra)
-  return Number.isFinite(value) && value > 0 ? fromDisplayWeight(value, system) : 0;
+  if (Number.isFinite(value) && value > 0) return fromDisplayWeight(value, system);
+  // Campo vazio vale 0 só no peso do corpo; nos outros mantém a carga salva,
+  // para um campo apagado sem querer não virar 0 kg
+  return bodyweight ? 0 : (set.savedKg ?? 0);
 };
 
 // Monta o p_exercises: séries sem reps somem, aquecimento e trabalho são
@@ -95,7 +98,7 @@ export const toUpdatePayload = (
     });
     const toPayload = (set: EditSet, index: number) => ({
       set_number: index + 1,
-      weight: toKg(set, system),
+      weight: toKg(set, system, isBodyweight(exercise.name)),
       reps: Number(set.reps),
       rpe: set.isWarmup ? null : set.rpe,
       completed_at: set.completedAt,
