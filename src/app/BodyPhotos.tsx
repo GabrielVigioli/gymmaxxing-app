@@ -15,13 +15,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@/i18n";
 import CalendarPicker from "@/components/progress/CalendarPicker";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
+import PoseGuide, { Pose } from "@/components/PoseGuide";
 import {
   BodyPhoto,
   PickedPhoto,
   deleteBodyPhoto,
   fetchBodyPhotos,
   pickBodyPhoto,
-  setBodyPhotoDate,
+  updateBodyPhoto,
   uploadBodyPhoto,
 } from "@/lib/bodyPhotos";
 import { daysBetween, groupByMonth } from "@/utils/bodyPhotos";
@@ -50,6 +51,7 @@ export default function BodyPhotosScreen() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [picked, setPicked] = useState<PickedPhoto | null>(null);
   const [pickedDate, setPickedDate] = useState("");
+  const [pickedPose, setPickedPose] = useState<Pose | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -101,6 +103,7 @@ export default function BodyPhotosScreen() {
     if (!result) return;
     setPicked(result);
     setPickedDate(result.date);
+    setPickedPose(null);
     setSaveFailed(false);
     setCalendarOpen(false);
   };
@@ -109,21 +112,21 @@ export default function BodyPhotosScreen() {
     if (!picked || saving) return;
     setSaving(true);
     setSaveFailed(false);
-    const ok = await uploadBodyPhoto(picked, pickedDate);
+    const ok = await uploadBodyPhoto(picked, pickedDate, pickedPose);
     setSaving(false);
     if (!ok) return setSaveFailed(true);
     setPicked(null);
     loadPhotos();
   };
 
-  const changeDate = async (date: string) => {
+  const changePhoto = async (changes: { date?: string; pose?: Pose | null }) => {
     if (!viewing) return;
     setViewerCalendar(false);
     setBusy(true);
-    const ok = await setBodyPhotoDate(viewing.id, date);
+    const ok = await updateBodyPhoto(viewing.id, { taken_at: changes.date, pose: changes.pose });
     setBusy(false);
     if (!ok) return setNotice(text.saveFailed);
-    setViewing({ ...viewing, date });
+    setViewing({ ...viewing, ...changes });
     loadPhotos();
   };
 
@@ -275,6 +278,11 @@ export default function BodyPhotosScreen() {
                         <Text className="text-xs font-semibold text-white">
                           {formatDate(photo.date, false)}
                         </Text>
+                        {photo.pose && (
+                          <Text className="text-[10px] text-neutral-300" numberOfLines={1}>
+                            {text.poses[photo.pose].name}
+                          </Text>
+                        )}
                       </View>
                       {compareMode && (
                         <View
@@ -332,6 +340,11 @@ export default function BodyPhotosScreen() {
             style={{ paddingBottom: insets.bottom + 24 }}
           >
             <View className="mb-4 h-1 w-10 self-center rounded-full bg-neutral-700" />
+            <Text className="text-xl font-bold text-white">{text.guideTitle}</Text>
+            <Text className="mb-4 mt-2 text-sm leading-5 text-neutral-400">{text.guideText}</Text>
+            <View className="mb-5">
+              <PoseGuide />
+            </View>
             {(
               [
                 ["camera", "camera-outline", text.camera],
@@ -387,7 +400,7 @@ export default function BodyPhotosScreen() {
                   <Image
                     source={{ uri: picked.uri }}
                     contentFit="contain"
-                    style={{ width: "100%", height: 320, marginTop: 16 }}
+                    style={{ width: "100%", height: 240, marginTop: 16 }}
                   />
                 )}
                 <Pressable
@@ -403,6 +416,8 @@ export default function BodyPhotosScreen() {
                     <Ionicons name="calendar-outline" size={18} color="#a3a3a3" />
                   </View>
                 </Pressable>
+                <Text className="mb-2 mt-4 text-sm font-semibold text-neutral-300">{text.pose}</Text>
+                <PoseGuide selected={pickedPose} onSelect={setPickedPose} />
                 {saveFailed && (
                   <Text className="mt-3 text-sm text-red-400">{text.saveFailed}</Text>
                 )}
@@ -465,6 +480,11 @@ export default function BodyPhotosScreen() {
             />
           )}
 
+          {viewing && (
+            <View className="mb-3 px-5">
+              <PoseGuide selected={viewing.pose} onSelect={(pose) => changePhoto({ pose })} />
+            </View>
+          )}
           <View className="flex-row gap-3 px-5">
             <Pressable
               onPress={() => setViewerCalendar(true)}
@@ -499,7 +519,7 @@ export default function BodyPhotosScreen() {
                 onPress={() => {}}
                 className="w-full rounded-3xl bg-[#151515] p-6"
               >
-                <CalendarPicker value={viewing.date} onSelect={changeDate} />
+                <CalendarPicker value={viewing.date} onSelect={(date) => changePhoto({ date })} />
                 <Pressable
                   onPress={() => setViewerCalendar(false)}
                   className="mt-4 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
@@ -561,6 +581,11 @@ export default function BodyPhotosScreen() {
                   <Text className="mt-3 text-center text-sm font-semibold text-white">
                     {formatDate(photo.date)}
                   </Text>
+                  {photo.pose && (
+                    <Text className="text-center text-xs text-neutral-400">
+                      {text.poses[photo.pose].name}
+                    </Text>
+                  )}
                 </View>
               ))}
             </View>

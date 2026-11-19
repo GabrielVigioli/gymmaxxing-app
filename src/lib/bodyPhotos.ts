@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/currentUser";
 import { todayKey } from "@/lib/bodyWeight";
 import { createUuid } from "@/utils/uuid";
 import { exifDate, photoPath } from "@/utils/bodyPhotos";
+import type { Pose } from "@/components/PoseGuide";
 
 // Fotos são privadas: nunca logar URL assinada nem caminho, só o erro
 const BUCKET = "progress-photos";
@@ -15,6 +16,7 @@ export type BodyPhoto = {
   id: string;
   date: string; // AAAA-MM-DD
   path: string;
+  pose: Pose | null;
   url: string | null; // URL assinada, vale 1 h
 };
 
@@ -28,7 +30,7 @@ export type PickedPhoto = {
 export async function fetchBodyPhotos(): Promise<BodyPhoto[] | null> {
   const { data, error } = await supabase
     .from("body_photos")
-    .select("id, taken_at, path")
+    .select("id, taken_at, path, pose")
     .order("taken_at", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -56,6 +58,7 @@ export async function fetchBodyPhotos(): Promise<BodyPhoto[] | null> {
     id: row.id,
     date: row.taken_at,
     path: row.path,
+    pose: row.pose as Pose | null,
     url: urlByPath.get(row.path) ?? null,
   }));
 }
@@ -100,7 +103,7 @@ export async function pickBodyPhoto(
   };
 }
 
-export async function uploadBodyPhoto(photo: PickedPhoto, date: string) {
+export async function uploadBodyPhoto(photo: PickedPhoto, date: string, pose: Pose | null) {
   const user = await getCurrentUser();
   if (!user) return false;
 
@@ -115,7 +118,7 @@ export async function uploadBodyPhoto(photo: PickedPhoto, date: string) {
 
   const { error } = await supabase
     .from("body_photos")
-    .insert({ user_id: user.id, taken_at: date, path });
+    .insert({ user_id: user.id, taken_at: date, path, pose });
   if (error) {
     console.log("Erro ao salvar foto do shape:", error.message);
     // Sem registro a foto ficaria órfã no bucket
@@ -125,13 +128,13 @@ export async function uploadBodyPhoto(photo: PickedPhoto, date: string) {
   return true;
 }
 
-export async function setBodyPhotoDate(id: string, date: string) {
+export async function updateBodyPhoto(id: string, changes: { taken_at?: string; pose?: Pose | null }) {
   const { error } = await supabase
     .from("body_photos")
-    .update({ taken_at: date })
+    .update(changes)
     .eq("id", id);
   if (error) {
-    console.log("Erro ao mudar data da foto:", error.message);
+    console.log("Erro ao atualizar foto:", error.message);
     return false;
   }
   return true;

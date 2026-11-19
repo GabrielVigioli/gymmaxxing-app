@@ -219,7 +219,7 @@ async function loadReportPhotos(photoIds: string[]): Promise<ReportPhoto[]> {
         new File(Paths.cache, `claude-photo-${index}.jpg`),
         { idempotent: true },
       );
-      result.push({ date: photo.date, base64: await file.base64() });
+      result.push({ date: photo.date, pose: photo.pose, base64: await file.base64() });
       file.delete();
     } catch (error) {
       console.log("Foto ignorada no relatório:", error);

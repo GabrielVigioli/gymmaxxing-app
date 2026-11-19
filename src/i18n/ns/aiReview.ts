@@ -8,7 +8,7 @@ const en = {
   lastDays: (days: number) => (days ? `Last ${days} days` : "Whole history"),
   photosTitle: "Include progress photos",
   photosHint:
-    "When you send, you pick up to 4 progress photos for Claude (by Anthropic) to analyze. Off by default. Your workout data is always included.",
+    "When you send, you pick up to 10 progress photos for Claude (by Anthropic) to analyze. Off by default. Your workout data is always included.",
   picker: {
     title: "Photos for Claude",
     subtitle: (max: number) =>
@@ -16,18 +16,6 @@ const en = {
     selected: (count: number, max: number) => `${count}/${max} selected`,
     continueWith: (count: number) => (count === 1 ? "Continue with 1 photo" : `Continue with ${count} photos`),
     continueWithout: "Continue without photos",
-    guideTitle: "How to take good photos",
-    guideText:
-      "Same place, light and distance every time. Camera at chest height, whole body in frame (or head to knees). Tight or training clothes, plain background, no filters. Take the same poses each time so Claude can compare.",
-    poses: {
-      front: { name: "Front, relaxed", tip: "Face the camera, arms loose at your sides, feet shoulder-width apart. Don't flex or suck in your belly." },
-      side: { name: "Side, relaxed", tip: "Turn sideways, arms loose. Shows posture, chest, belly and glutes." },
-      back: { name: "Back, relaxed", tip: "Back to the camera, arms loose. Shows back width and left/right balance." },
-      doubleBiceps: { name: "Front double biceps (optional)", tip: "Bodybuilding pose: arms bent at shoulder height, flexing. Shows arms, shoulders and definition." },
-      latSpread: { name: "Front lat spread (optional)", tip: "Hands on your waist, push the elbows forward and spread your lats. Shows back width from the front (V-taper)." },
-      sideChest: { name: "Side chest (optional)", tip: "Side to the camera, front leg bent, hands clasped below the chest, pushing the chest up. Shows chest thickness, shoulders and arms from the side." },
-      backDoubleBiceps: { name: "Back double biceps (optional)", tip: "Back to the camera, arms like the front double biceps, one calf flexed. Shows back detail, rear delts and hamstrings." },
-    },
   },
   noPhotos: "No progress photos yet. Add them in Progress > Photos.",
   ownPlanTitle: "Use your own Claude plan",
@@ -101,7 +89,7 @@ const pt: typeof en = {
   lastDays: (days: number) => (days ? `Últimos ${days} dias` : "Todo o histórico"),
   photosTitle: "Incluir fotos do shape",
   photosHint:
-    "Ao enviar, você escolhe até 4 fotos do shape para o Claude (da Anthropic) analisar. Desligado por padrão. Os dados de treino sempre vão.",
+    "Ao enviar, você escolhe até 10 fotos do shape para o Claude (da Anthropic) analisar. Desligado por padrão. Os dados de treino sempre vão.",
   picker: {
     title: "Fotos para o Claude",
     subtitle: (max: number) =>
@@ -109,18 +97,6 @@ const pt: typeof en = {
     selected: (count: number, max: number) => `${count}/${max} selecionadas`,
     continueWith: (count: number) => (count === 1 ? "Continuar com 1 foto" : `Continuar com ${count} fotos`),
     continueWithout: "Continuar sem fotos",
-    guideTitle: "Como tirar boas fotos",
-    guideText:
-      "Mesmo lugar, mesma luz e mesma distância toda vez. Câmera na altura do peito, corpo inteiro no quadro (ou da cabeça aos joelhos). Roupa justa ou de treino, fundo liso, sem filtro. Repita as mesmas poses para o Claude conseguir comparar.",
-    poses: {
-      front: { name: "Frente, relaxado", tip: "De frente para a câmera, braços soltos ao lado do corpo, pés na largura dos ombros. Sem contrair nem encolher a barriga." },
-      side: { name: "Lado, relaxado", tip: "De perfil, braços soltos. Mostra postura, peito, barriga e glúteos." },
-      back: { name: "Costas, relaxado", tip: "De costas para a câmera, braços soltos. Mostra a largura das costas e o equilíbrio entre os lados." },
-      doubleBiceps: { name: "Duplo bíceps de frente (opcional)", tip: "Pose de fisiculturismo: braços dobrados na altura dos ombros, contraindo. Mostra braços, ombros e definição." },
-      latSpread: { name: "Abertura de dorsais de frente (opcional)", tip: "Mãos na cintura, leve os cotovelos para frente e abra as dorsais. Mostra a largura das costas vista de frente (o V)." },
-      sideChest: { name: "Peitoral de lado (opcional)", tip: "De lado para a câmera, perna da frente dobrada, mãos juntas abaixo do peito, empurrando o peito para cima. Mostra a espessura do peito, ombros e braços de lado." },
-      backDoubleBiceps: { name: "Duplo bíceps de costas (opcional)", tip: "De costas para a câmera, braços como no duplo bíceps de frente, uma panturrilha contraída. Mostra o detalhe das costas, deltoide posterior e posteriores de coxa." },
-    },
   },
   noPhotos: "Nenhuma foto do shape ainda. Adicione em Progresso > Fotos.",
   ownPlanTitle: "Use seu próprio plano do Claude",

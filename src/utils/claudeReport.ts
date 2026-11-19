@@ -24,7 +24,7 @@ export type ReportProfile = {
 };
 
 // Do mais antigo ao mais novo
-export type ReportPhoto = { date: string; base64: string };
+export type ReportPhoto = { date: string; base64: string; pose?: string | null };
 
 export type ClaudeReportInput = {
   now: Date;
@@ -74,7 +74,7 @@ Sections, in this order: ${sectionsFor(withPhotos)}.
 - Next 4 weeks: a concrete plan with the weekly split, exercises, sets x reps, load or RPE targets, a progression rule, and what changes compared with what they do now.
 ${
   withPhotos ?
-    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
+    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose when they are labeled. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
   : "- No photos were provided: do not include a body composition section."
 }
 
@@ -250,7 +250,7 @@ export const buildClaudeReportHtml = (
 ) => {
   const figures = photos.map((photo, index) => {
     const label = photoLabel(index, photos.length);
-    return `<figure><figcaption>Progress photo taken on ${escapeHtml(photo.date)} (${label}):</figcaption><img src="data:image/jpeg;base64,${photo.base64}" /></figure>`;
+    return `<figure><figcaption>Progress photo taken on ${escapeHtml(photo.date)} (${label}${photo.pose ? `, pose: ${photo.pose}` : ""}):</figcaption><img src="data:image/jpeg;base64,${photo.base64}" /></figure>`;
   });
 
   return `<!DOCTYPE html>

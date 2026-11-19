@@ -18,7 +18,9 @@ const PHOTO_BUCKET = "progress-photos";
 // Limite da API da Anthropic por imagem
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 // Fotos por análise: limita custo e tamanho do pedido
-const MAX_PHOTOS = 4;
+const MAX_PHOTOS = 10;
+// Soma das fotos: em base64 (+33%) cabe no limite de 32 MB do pedido à API
+const MAX_TOTAL_PHOTO_BYTES = 20 * 1024 * 1024;
 // Períodos que o app oferece, em dias
 // 0 = histórico inteiro
 const PERIODS = [7, 30, 60, 90, 0];
@@ -204,12 +206,12 @@ async function bestSets(db: SupabaseClient, userId: string, tzOffset: number) {
 // Fotos escolhidas no app (até MAX_PHOTOS), da mais antiga à mais nova, como
 // blocos de imagem em base64. App antigo sem photoIds: mais antiga e mais recente
 async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[] | null) {
-  type Row = { id: string; taken_at: string; path: string };
+  type Row = { id: string; taken_at: string; path: string; pose: string | null };
   let rows: Row[];
   if (photoIds) {
     const { data, error } = await db
       .from("body_photos")
-      .select("id, taken_at, path")
+      .select("id, taken_at, path, pose")
       .eq("user_id", userId)
       .in("id", photoIds)
       .order("taken_at", { ascending: true })
@@ -220,7 +222,7 @@ async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[]
     const pick = (ascending: boolean) =>
       db
         .from("body_photos")
-        .select("id, taken_at, path")
+        .select("id, taken_at, path, pose")
         .eq("user_id", userId)
         .order("taken_at", { ascending })
         .limit(1)
@@ -233,16 +235,18 @@ async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[]
   }
 
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+  let totalBytes = 0;
   for (const [index, row] of rows.entries()) {
     // O caminho vem de uma linha que o próprio usuário grava: só aceita arquivo da
     // pasta dele, senão a chave de serviço baixaria a foto de outra pessoa
     // Formato exato {uid}/{uuid}.jpg: bloqueia "uid/../outro/..."
     if (!new RegExp(`^${userId}/[0-9a-f-]{36}\\.jpg$`).test(row.path)) continue;
     const { data: blob, error } = await db.storage.from(PHOTO_BUCKET).download(row.path);
-    if (error || !blob || blob.size > MAX_PHOTO_BYTES) {
+    if (error || !blob || blob.size > MAX_PHOTO_BYTES || totalBytes + blob.size > MAX_TOTAL_PHOTO_BYTES) {
       console.error("Foto ignorada:", row.id, error ?? `tamanho ${blob?.size}`);
       continue;
     }
+    totalBytes += blob.size;
     const mediaType: PhotoType =
       PHOTO_TYPES.includes(blob.type as PhotoType) ? (blob.type as PhotoType) : "image/jpeg";
     // Mesma legenda do PDF (photoLabel em src/utils/claudeReport.ts)
@@ -252,7 +256,7 @@ async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[]
       : index === rows.length - 1 ? "most recent photo"
       : `photo ${index + 1} of ${rows.length}`;
     blocks.push(
-      { type: "text", text: `Progress photo taken on ${row.taken_at} (${label}):` },
+      { type: "text", text: `Progress photo taken on ${row.taken_at} (${label}${row.pose ? `, pose: ${row.pose}` : ""}):` },
       {
         type: "image",
         source: {
@@ -300,7 +304,7 @@ Sections, in this order: ${sectionsFor(withPhotos)}.
 - Next 4 weeks: a concrete plan with the weekly split, exercises, sets x reps, load or RPE targets, a progression rule, and what changes compared with what they do now.
 ${
   withPhotos ?
-    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
+    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose when they are labeled. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
   : "- No photos were provided: do not include a body composition section."
 }
 

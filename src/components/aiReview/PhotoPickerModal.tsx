@@ -2,58 +2,11 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import Svg, { Circle, Polygon, Polyline } from "react-native-svg";
 import { useI18n } from "@/i18n";
+import PoseGuide from "@/components/PoseGuide";
 import { BodyPhoto, fetchBodyPhotos } from "@/lib/bodyPhotos";
 
-export const MAX_PHOTOS = 4;
-
-// Silhuetas das poses (viewBox 60x100): tronco preenchido, membros como traços
-// grossos. De costas ganha a coluna e as escápulas marcadas
-const FRONT = "16,22 44,22 37,50 39,60 21,60 23,50";
-const WIDE = "11,22 49,22 37,50 39,60 21,60 23,50";
-const SIDE = "25,22 35,22 38,36 34,50 35,60 25,60 26,50 24,36";
-const LEGS = ["26,58 24,78 24,95", "34,58 36,78 36,95"];
-const RELAXED = ["17,24 13,40 12,55", "43,24 47,40 48,55"];
-const BICEPS = ["17,24 5,26 8,9", "43,24 55,26 52,9"];
-const POSES = {
-  front: { torso: FRONT, limbs: [...LEGS, ...RELAXED] },
-  side: { torso: SIDE, limbs: ["28,58 28,78 28,95", "32,58 32,78 32,95 38,95", "30,24 31,40 31,54"] },
-  back: { torso: FRONT, limbs: [...LEGS, ...RELAXED], back: true },
-  doubleBiceps: { torso: FRONT, limbs: [...LEGS, ...BICEPS] },
-  latSpread: { torso: WIDE, limbs: [...LEGS, "13,24 7,38 23,48", "47,24 53,38 37,48"] },
-  sideChest: {
-    torso: SIDE,
-    limbs: ["28,58 27,78 27,95", "31,58 37,76 34,95", "28,25 31,40 37,43", "33,25 42,36 37,43"],
-  },
-  backDoubleBiceps: { torso: WIDE, limbs: [...LEGS, ...BICEPS], back: true },
-};
-type Pose = keyof typeof POSES;
-
-function PoseFigure({ pose }: { pose: Pose }) {
-  const { torso, limbs, back } = POSES[pose] as (typeof POSES)[Pose] & { back?: boolean };
-  return (
-    <Svg width={56} height={92} viewBox="0 0 60 100">
-      <Circle cx={30} cy={11} r={7} fill="#22c55e" />
-      <Polygon points={torso} fill="#22c55e" stroke="#22c55e" strokeWidth={2} strokeLinejoin="round" />
-      {limbs.map((points) => (
-        <Polyline
-          key={points}
-          points={points}
-          fill="none"
-          stroke="#22c55e"
-          strokeWidth={7}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-      {back &&
-        ["30,25 30,50", "22,28 27,36", "38,28 33,36"].map((points) => (
-          <Polyline key={points} points={points} stroke="#151515" strokeWidth={1.5} strokeLinecap="round" />
-        ))}
-    </Svg>
-  );
-}
+export const MAX_PHOTOS = 10;
 
 // Abre ao enviar o relatório ou gerar a análise com as fotos ligadas
 // (a tela monta o modal só enquanto ele está aberto, então carrega a cada vez).
@@ -154,6 +107,11 @@ export default function PhotoPickerModal({
                       <Text className="mt-1 text-center text-xs text-neutral-500">
                         {formatDate(photo.date)}
                       </Text>
+                      {photo.pose && (
+                        <Text className="text-center text-[10px] text-neutral-600" numberOfLines={1}>
+                          {t.bodyPhotos.poses[photo.pose].name}
+                        </Text>
+                      )}
                     </Pressable>
                   );
                 })}
@@ -162,26 +120,11 @@ export default function PhotoPickerModal({
           }
 
           {/* Guia de poses: fotos padronizadas deixam a comparação do Claude melhor */}
-          <Text className="mt-8 text-xl font-bold text-white">{t.aiReview.picker.guideTitle}</Text>
-          <Text className="mt-2 text-sm leading-5 text-neutral-400">
-            {t.aiReview.picker.guideText}
+          <Text className="mt-8 text-xl font-bold text-white">{t.bodyPhotos.guideTitle}</Text>
+          <Text className="mb-4 mt-2 text-sm leading-5 text-neutral-400">
+            {t.bodyPhotos.guideText}
           </Text>
-          {(Object.keys(POSES) as Pose[]).map((pose) => (
-            <View
-              key={pose}
-              className="mt-3 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-4"
-            >
-              <PoseFigure pose={pose} />
-              <View className="ml-4 flex-1">
-                <Text className="text-base font-semibold text-white">
-                  {t.aiReview.picker.poses[pose].name}
-                </Text>
-                <Text className="mt-1 text-sm leading-5 text-neutral-400">
-                  {t.aiReview.picker.poses[pose].tip}
-                </Text>
-              </View>
-            </View>
-          ))}
+          <PoseGuide />
         </ScrollView>
 
         <View className="border-t border-neutral-800 px-5 pb-10 pt-4">
