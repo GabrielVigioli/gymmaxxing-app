@@ -20,7 +20,7 @@ export type ExportKind = "sets" | "body" | "pdf";
 const PAGE_SIZE = 500;
 
 // Todos os treinos do usuário, direto do servidor (o export não usa cache)
-async function fetchAllSessions(): Promise<ExportSession[]> {
+export async function fetchAllSessions(): Promise<ExportSession[]> {
   const user = await getCurrentUser();
   if (!user) throw new Error("Sem usuário logado");
 
@@ -29,7 +29,7 @@ async function fetchAllSessions(): Promise<ExportSession[]> {
     const { data, error } = await supabase
       .from("workout_sessions")
       .select(
-        "id, started_at, workout_name, session_exercises(name, muscle_group, notes, position, session_sets(set_number, weight, reps, rpe, is_warmup))",
+        "id, started_at, finished_at, workout_name, session_exercises(name, muscle_group, notes, position, session_sets(set_number, weight, reps, rpe, is_warmup))",
       )
       .eq("user_id", user.id)
       .order("started_at")
@@ -42,6 +42,7 @@ async function fetchAllSessions(): Promise<ExportSession[]> {
       ...data.map((session) => ({
         id: session.id,
         startedAt: session.started_at,
+        finishedAt: session.finished_at,
         workoutName: session.workout_name,
         exercises: [...session.session_exercises]
           .sort((a, b) => a.position - b.position)
@@ -66,7 +67,7 @@ async function fetchAllSessions(): Promise<ExportSession[]> {
 
 // ponytail: peso e medidas vêm sem paginação (um registro por dia, o limite
 // de 1000 só chega depois de ~3 anos registrando todo dia)
-async function fetchBody() {
+export async function fetchBody() {
   const [weights, measurements] = await Promise.all([
     fetchBodyWeights(),
     fetchBodyMeasurements(),
@@ -75,7 +76,7 @@ async function fetchBody() {
   return { weights, measurements };
 }
 
-async function share(file: File, mimeType: string, UTI: string) {
+export async function share(file: File, mimeType: string, UTI: string) {
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error("Compartilhar indisponível");
   }

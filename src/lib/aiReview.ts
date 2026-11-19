@@ -1,6 +1,20 @@
+import { Clipboard } from "react-native";
+import { File, Paths } from "expo-file-system";
+import * as Print from "expo-print";
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { getCurrentUser } from "@/lib/currentUser";
+import { fetchAllSessions, fetchBody, share } from "@/lib/dataExport";
+import { fetchBodyPhotos } from "@/lib/bodyPhotos";
 import { Language } from "@/i18n";
+import {
+  buildClaudeReport,
+  buildClaudeReportHtml,
+  recentSessions,
+  type ReportLabels,
+  type ReportPhoto,
+} from "@/utils/claudeReport";
+import { localDate } from "@/utils/dataExport";
 
 export type AiReview = {
   id: string;
@@ -92,4 +106,106 @@ export async function deleteAiReview(id: string) {
     return false;
   }
   return true;
+}
+
+// --- Caminho grátis: o usuário manda o relatório ao Claude pelo próprio plano ---
+
+// Foto mais antiga e mais recente (sem repetir), baixadas e em base64.
+// Foto que falhar fica de fora, como na função
+async function loadReportPhotos(): Promise<ReportPhoto[]> {
+  const photos = (await fetchBodyPhotos()) ?? [];
+  const picked = [photos[photos.length - 1], photos[0]].filter(
+    (photo, index, list) => !!photo?.url && list.indexOf(photo) === index,
+  );
+  const result: ReportPhoto[] = [];
+  for (const [index, photo] of picked.entries()) {
+    try {
+      const file = await File.downloadFileAsync(
+        photo.url!,
+        new File(Paths.cache, `claude-photo-${index}.jpg`),
+        { idempotent: true },
+      );
+      result.push({ date: photo.date, base64: await file.base64() });
+      file.delete();
+    } catch (error) {
+      console.log("Foto ignorada no relatório:", error);
+    }
+  }
+  return result;
+}
+
+// Monta o markdown com os dados do servidor. null = nenhum treino em 30 dias
+async function buildReport(
+  language: Language,
+  labels: ReportLabels,
+  photos: ReportPhoto[],
+) {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Sem usuário logado");
+
+  const [sessions, { weights, measurements }, profile] = await Promise.all([
+    fetchAllSessions(),
+    fetchBody(),
+    supabase
+      .from("profiles")
+      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+  if (profile.error) throw profile.error;
+
+  const now = new Date();
+  if (recentSessions(sessions, now).length === 0) return null;
+
+  const p = profile.data;
+  return buildClaudeReport({
+    now,
+    language,
+    labels,
+    profile:
+      p && {
+        sex: p.sex,
+        birthYear: p.birth_year,
+        heightCm: p.height_cm,
+        weightKg: p.weight_kg,
+        weeklyGoal: p.weekly_goal,
+        unitSystem: p.unit_system,
+      },
+    sessions,
+    weights,
+    measurements,
+    withPhotos: photos.length > 0,
+  });
+}
+
+// Gera o PDF (instruções, dados e fotos se consentiu) e abre o menu de
+// compartilhar para o usuário escolher o app do Claude. Lança em caso de erro
+export async function shareClaudeReport(
+  language: Language,
+  labels: ReportLabels,
+  includePhotos: boolean,
+): Promise<"shared" | "no_data"> {
+  const photos = includePhotos ? await loadReportPhotos() : [];
+  const markdown = await buildReport(language, labels, photos);
+  if (markdown === null) return "no_data";
+
+  const { uri } = await Print.printToFileAsync({
+    html: buildClaudeReportHtml(markdown, photos, language),
+  });
+  const file = new File(Paths.cache, `gymmaxxing-claude-${localDate(new Date().toISOString())}.pdf`);
+  await new File(uri).move(file, { overwrite: true });
+  await share(file, "application/pdf", "com.adobe.pdf");
+  return "shared";
+}
+
+// Alternativa sem PDF: copia o texto (sem fotos) para colar numa conversa.
+// Clipboard do próprio React Native (descontinuado, mas sem dependência nova)
+export async function copyClaudeReport(
+  language: Language,
+  labels: ReportLabels,
+): Promise<"copied" | "no_data"> {
+  const markdown = await buildReport(language, labels, []);
+  if (markdown === null) return "no_data";
+  Clipboard.setString(markdown);
+  return "copied";
 }

@@ -21,6 +21,7 @@ export type ExportSet = {
 export type ExportSession = {
   id: string;
   startedAt: string;
+  finishedAt?: string;
   workoutName: string;
   exercises: {
     name: string; // em inglês, como está no banco

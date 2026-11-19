@@ -14,9 +14,11 @@ import { useI18n } from "@/i18n";
 import {
   AiReview,
   AiReviewError,
+  copyClaudeReport,
   deleteAiReview,
   fetchAiReviews,
   generateAiReview,
+  shareClaudeReport,
 } from "@/lib/aiReview";
 import { MdSpan, parseMarkdown } from "@/utils/markdown";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
@@ -87,6 +89,11 @@ export default function AiReviewScreen() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<{ kind: AiReviewError; retryAt?: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Caminho grátis (plano do próprio usuário): ocupado e mensagem de resultado
+  const [reporting, setReporting] = useState<"share" | "copy" | null>(null);
+  const [reportMessage, setReportMessage] = useState<{ text: string; ok: boolean } | null>(
+    null,
+  );
 
   const loadReviews = async () => {
     const data = await fetchAiReviews();
@@ -116,6 +123,26 @@ export default function AiReviewScreen() {
     } else {
       setError({ kind: result.error, retryAt: result.retryAt });
     }
+  };
+
+  const runReport = async (kind: "share" | "copy") => {
+    setReportMessage(null);
+    setReporting(kind);
+    try {
+      const result =
+        kind === "share" ?
+          await shareClaudeReport(language, t.aiReview.report, includePhotos)
+        : await copyClaudeReport(language, t.aiReview.report);
+      if (result === "no_data") {
+        setReportMessage({ text: t.aiReview.errors.no_data, ok: false });
+      } else if (result === "copied") {
+        setReportMessage({ text: t.aiReview.copied, ok: true });
+      }
+    } catch (error) {
+      console.log("Erro ao criar relatório para o Claude:", error);
+      setReportMessage({ text: t.aiReview.reportFailed, ok: false });
+    }
+    setReporting(null);
   };
 
   const confirmDelete = (id: string) =>
@@ -157,28 +184,68 @@ export default function AiReviewScreen() {
         <Text className="text-3xl font-bold text-white">{t.aiReview.title}</Text>
         <Text className="mt-2 text-base text-neutral-400">{t.aiReview.subtitle}</Text>
 
-        <View className="mt-6 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
-          <View className="flex-row items-center">
-            <View className="flex-1 pr-4">
-              <Text className="text-base font-semibold text-white">
-                {t.aiReview.photosTitle}
-              </Text>
-              <Text className="mt-1 text-xs leading-5 text-neutral-400">
-                {t.aiReview.photosHint}
-              </Text>
-            </View>
-            <Switch
-              value={includePhotos}
-              disabled={generating}
-              onValueChange={setIncludePhotos}
-              trackColor={{ false: "#404040", true: "#16a34a" }}
-            />
+        {/* Consentimento das fotos: vale para o relatório e para a análise no app */}
+        <View className="mt-6 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <View className="flex-1 pr-4">
+            <Text className="text-base font-semibold text-white">{t.aiReview.photosTitle}</Text>
+            <Text className="mt-1 text-xs leading-5 text-neutral-400">
+              {t.aiReview.photosHint}
+            </Text>
           </View>
+          <Switch
+            value={includePhotos}
+            disabled={generating || reporting !== null}
+            onValueChange={setIncludePhotos}
+            trackColor={{ false: "#404040", true: "#16a34a" }}
+          />
+        </View>
+
+        {/* Padrão e grátis: o usuário manda o relatório ao Claude pelo próprio plano */}
+        <View className="mt-4 rounded-3xl border border-green-600/40 bg-[#151515] p-5">
+          <Text className="text-lg font-bold text-white">{t.aiReview.ownPlanTitle}</Text>
+          <Text className="mt-1 text-sm leading-5 text-neutral-400">
+            {t.aiReview.ownPlanText}
+          </Text>
+          <Pressable
+            onPress={() => runReport("share")}
+            disabled={reporting !== null}
+            className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl ${reporting ? "bg-neutral-800" : "bg-green-600 active:opacity-80"}`}
+          >
+            {reporting === "share" ?
+              <ActivityIndicator size="small" color="#22c55e" />
+            : <Ionicons name="share-outline" size={18} color="white" />}
+            <Text className="text-base font-bold text-white">
+              {reporting === "share" ? t.aiReview.preparing : t.aiReview.shareReport}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => runReport("copy")}
+            disabled={reporting !== null}
+            className="mt-2 h-11 flex-row items-center justify-center gap-2 rounded-2xl active:bg-neutral-800"
+          >
+            {reporting === "copy" ?
+              <ActivityIndicator size="small" color="#a3a3a3" />
+            : <Ionicons name="copy-outline" size={16} color="#a3a3a3" />}
+            <Text className="text-sm font-semibold text-neutral-300">{t.aiReview.copyReport}</Text>
+          </Pressable>
+          {reportMessage && (
+            <View
+              className={`mt-3 rounded-2xl border px-4 py-3 ${reportMessage.ok ? "border-green-600/40 bg-green-600/10" : "border-red-600/40 bg-red-600/10"}`}
+            >
+              <Text className="text-sm text-white">{reportMessage.text}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Análise no app (Edge Function, paga pelo app): opção premium no futuro */}
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <Text className="text-lg font-bold text-white">{t.aiReview.inAppTitle}</Text>
+          <Text className="mt-1 text-sm leading-5 text-neutral-400">{t.aiReview.inAppText}</Text>
 
           <Pressable
             onPress={generate}
             disabled={generating}
-            className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl ${generating ? "bg-neutral-800" : "bg-green-600 active:opacity-80"}`}
+            className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl border border-neutral-700 ${generating ? "bg-neutral-800" : "bg-neutral-900 active:opacity-80"}`}
           >
             {generating ?
               <ActivityIndicator size="small" color="#22c55e" />
