@@ -362,7 +362,7 @@ begin
     perform finalize_challenge(v_ch.id);
   end loop;
 
-  -- ponytail: recalcula o placar de todo desafio ativo a cada hora; ok até alguns milhares
+  -- recalcula o placar de todo desafio ativo a cada hora; ok até alguns milhares
   for v_ch in
     select ch.* from challenges ch
     where ch.ends_at > now()
@@ -407,7 +407,7 @@ begin
     where id = v_ch.id and leader_ids is distinct from v_leaders;
   end loop;
 
-  -- ponytail: só olha os tickets (resposta imediata); recibos da Expo pegariam mais tokens mortos
+  -- só olha os tickets (resposta imediata); recibos da Expo pegariam mais tokens mortos
   for v_n in
     select n.id, n.tokens, r.status_code, r.content
     from notifications n

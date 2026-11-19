@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n";
 // Os braços giram no ombro e no cotovelo; o resto do corpo fica parado.
 // De perfil não existe no desenho: as poses de lado usam o corpo de frente com um
 // selo de giro (estreitar ou girar em 3/4 deixava o corpo torto).
-// ponytail: só o corpo masculino (os pivôs do feminino são outros); a pose é só ilustração
+// só o corpo masculino (os pivôs do feminino são outros); a pose é só ilustração
 const UPPER = ["triceps", "biceps"];
 const LOWER = ["forearm", "hands"];
 const VIEWS = {

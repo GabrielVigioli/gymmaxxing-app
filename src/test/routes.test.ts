@@ -1,3 +1,5 @@
+/// <reference types="node" />
+// tsconfig só carrega os tipos do Jest; este teste lê arquivos com fs e path
 import fs from "fs";
 import path from "path";
 

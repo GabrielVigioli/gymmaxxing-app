@@ -74,7 +74,7 @@ export async function pickBodyPhoto(
     : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) return "denied";
 
-  // ponytail: sem redimensionar (só compressão do picker, ~1-3 MB numa foto de
+  // sem redimensionar (só compressão do picker, ~1-3 MB numa foto de
   // 12 MP); usar expo-image-manipulator se o tamanho virar problema
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ["images"],

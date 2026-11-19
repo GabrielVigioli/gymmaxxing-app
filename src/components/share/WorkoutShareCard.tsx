@@ -1,6 +1,7 @@
 import { View, Text } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-import { UnitSystem, formatVolume, formatWeight } from "@/utils/units";
+import { UnitSystem, formatLoad, formatVolume } from "@/utils/units";
+import { isBodyweight } from "@/data/exercises";
 import { formatTime } from "@/utils/formatTime";
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 import MuscleBody from "@/components/MuscleBody";
@@ -313,7 +314,7 @@ export default function WorkoutShareCard({
                   ...tabular,
                 }}
               >
-                {formatWeight(exercise.best.weight, unitSystem)} ×{" "}
+                {formatLoad(exercise.best.weight, unitSystem, isBodyweight(exercise.name))} ×{" "}
                 {exercise.best.reps}
               </Text>
             )}

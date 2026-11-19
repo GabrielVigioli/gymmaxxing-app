@@ -51,3 +51,7 @@ supabase/.temp/
 # ferramentas locais
 .ua/
 .claude/.headroom_*
+
+# notas de agentes (locais)
+.claude/
+docs/superpowers/

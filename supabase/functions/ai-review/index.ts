@@ -175,7 +175,7 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
 async function bestSets(db: SupabaseClient, userId: string, tzOffset: number) {
   const best: Record<string, { set: string; e1rmKg: number; date: string; maxReps: number }> = {};
   const PAGE = 1000;
-  // ponytail: até 20 mil séries; acima disso os PRs mais antigos ficam de fora
+  // até 20 mil séries; acima disso os PRs mais antigos ficam de fora
   for (let from = 0; from < 20 * PAGE; from += PAGE) {
     const { data, error } = await db
       .from("session_sets")

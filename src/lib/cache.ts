@@ -28,7 +28,7 @@ export async function writeCache(userId: string, name: string, data: unknown) {
   try {
     await AsyncStorage.setItem(cacheKey(userId, name), JSON.stringify(data));
   } catch (error) {
-    // ponytail: o Android limita cada item a ~2 MB; histórico enorme deixa de
+    // o Android limita cada item a ~2 MB; histórico enorme deixa de
     // ser guardado (só perde o offline). Se acontecer, guardar só os recentes
     console.log("Erro ao gravar cache:", error);
   }

@@ -65,7 +65,7 @@ export async function fetchAllSessions(): Promise<ExportSession[]> {
   }
 }
 
-// ponytail: peso e medidas vêm sem paginação (um registro por dia, o limite
+// peso e medidas vêm sem paginação (um registro por dia, o limite
 // de 1000 só chega depois de ~3 anos registrando todo dia)
 export async function fetchBody() {
   const [weights, measurements] = await Promise.all([
