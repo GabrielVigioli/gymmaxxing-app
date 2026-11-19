@@ -49,6 +49,10 @@ export async function logBodyWeight(weightKg: number, date = todayKey()) {
   }
 
   await setProfileWeight(weightKg);
+  // Import tardio: reminders importa este módulo (evita ciclo)
+  import("@/lib/reminders")
+    .then((m) => m.refreshBodyReminders())
+    .catch(() => {});
   return true;
 }
 

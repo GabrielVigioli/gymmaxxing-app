@@ -16,6 +16,7 @@ import { getMyPrivacy, setMyPrivacy } from "@/lib/social";
 import { exportData, type ExportKind } from "@/lib/dataExport";
 import { usePreferences } from "@/lib/preferences";
 import { isBodyweight } from "@/data/exercises";
+import { isReminderOn, setReminder, type ReminderKind } from "@/lib/reminders";
 
 export default function Settings() {
   const { t, language, setLanguage } = useI18n();
@@ -27,6 +28,16 @@ export default function Settings() {
   const { unitSystem } = usePreferences();
   const [exporting, setExporting] = useState<ExportKind | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
+  const [reminders, setReminders] = useState({ weighIn: false, photo: false });
+  const [reminderDenied, setReminderDenied] = useState(false);
+
+  const toggleReminder = async (kind: ReminderKind, value: boolean) => {
+    setReminderDenied(false);
+    setReminders((prev) => ({ ...prev, [kind]: value }));
+    const result = await setReminder(kind, value);
+    setReminders((prev) => ({ ...prev, [kind]: result }));
+    if (value && !result) setReminderDenied(true);
+  };
 
   // Um export por vez; o erro some na próxima tentativa
   const runExport = async (kind: ExportKind) => {
@@ -65,6 +76,11 @@ export default function Settings() {
       setEmail(user.email ?? "");
       setMemberSince(user.created_at);
     });
+    Promise.all([isReminderOn("weighIn"), isReminderOn("photo")]).then(
+      ([weighIn, photo]) => {
+        if (!cancelled) setReminders({ weighIn, photo });
+      },
+    );
     // Sem rede, o switch só fica no padrão
     getMyPrivacy()
       .then((value) => {
@@ -137,6 +153,35 @@ export default function Settings() {
           {privacyError && (
             <Text className="mt-2 text-xs font-semibold text-red-500">
               {t.social.privateSaveFailed}
+            </Text>
+          )}
+        </View>
+
+        <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          {(["weighIn", "photo"] as const).map((kind, index) => (
+            <View
+              key={kind}
+              className={`flex-row items-center ${index > 0 ? "mt-4" : ""}`}
+            >
+              <View className="flex-1 pr-3">
+                <Text className="text-base font-semibold text-white">
+                  {t.profile.reminders[kind]}
+                </Text>
+                <Text className="mt-0.5 text-xs text-neutral-400">
+                  {t.profile.reminders[`${kind}Hint`]}
+                </Text>
+              </View>
+              <Switch
+                value={reminders[kind]}
+                onValueChange={(value) => toggleReminder(kind, value)}
+                trackColor={{ false: "#404040", true: "#16a34a" }}
+                thumbColor="#fff"
+              />
+            </View>
+          ))}
+          {reminderDenied && (
+            <Text className="mt-2 text-xs font-semibold text-red-500">
+              {t.profile.reminders.denied}
             </Text>
           )}
         </View>
