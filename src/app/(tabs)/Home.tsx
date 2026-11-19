@@ -5,7 +5,7 @@ import {
   ActivityIndicator,
   Pressable,
 } from "react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import WorkoutCard from "@/components/WorkoutCard";
 import YourWeek from "@/components/YourWeek";
@@ -39,6 +39,7 @@ import { useI18n } from "@/i18n";
 import { Dictionary } from "@/i18n/en";
 
 import { getCurrentUser } from "@/lib/currentUser";
+import { saveWidgetSnapshot } from "@/widget/snapshot";
 type TodayWorkout = {
   workout: Workout;
   lastDoneAt?: string;
@@ -55,7 +56,7 @@ const getGreeting = (t: Dictionary) => {
 };
 
 export default function HomeScreen() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [name, setName] = useState("");
   const [isReady, setIsReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -238,6 +239,19 @@ export default function HomeScreen() {
       });
     }, []),
   );
+
+  // Espelha o resumo no widget da tela inicial (ele lê com o app fechado)
+  const nextWorkoutName = today?.workout.name ?? null;
+  useEffect(() => {
+    if (!isReady || loadFailed) return;
+    saveWidgetSnapshot({
+      streak: week.streak,
+      workoutsThisWeek: week.workoutsThisWeek,
+      weeklyGoal: goal.perWeek,
+      nextWorkout: nextWorkoutName,
+      language,
+    });
+  }, [isReady, loadFailed, week.streak, week.workoutsThisWeek, goal.perWeek, nextWorkoutName, language]);
 
   if (!isReady) {
     return (
