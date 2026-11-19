@@ -3,6 +3,7 @@ import type { Language } from "@/i18n";
 import { buildRecordBoard } from "@/utils/personalRecords";
 import {
   formatLoad,
+  formatSetList,
   formatVolume,
   formatWeight,
   kgToLbs,
@@ -102,11 +103,15 @@ export const buildSetsCsv = (sessions: ExportSession[], options: ExportOptions) 
   const yesNo = (value: boolean) =>
     value ? t.profile.export.yes : t.profile.export.no;
 
+  // Nome no idioma do usuário; em português, o nome em inglês do banco também
+  // (é o mesmo em qualquer idioma, bom para filtrar e cruzar planilhas)
+  const withOriginal = language !== "en";
+
   const header: Cell[] = [
     c.date,
     c.workout,
     c.exercise,
-    c.exerciseDisplay,
+    ...(withOriginal ? [c.exerciseOriginal] : []),
     c.set,
     c.weightIn("kg"),
     // Coluna na unidade do usuário só quando não é kg (senão repete a anterior)
@@ -129,8 +134,8 @@ export const buildSetsCsv = (sessions: ExportSession[], options: ExportOptions) 
         .map((set): Cell[] => [
           localDate(session.startedAt),
           session.workoutName,
-          exercise.name,
           exerciseName(exercise.name),
+          ...(withOriginal ? [exercise.name] : []),
           set.setNumber,
           round2(set.weight),
           ...(unitSystem === "imperial" ? [inUnit(set.weight, unitSystem)] : []),
@@ -155,7 +160,10 @@ export const buildBodyCsv = (
   const { t, language, unitSystem } = options;
   const c = t.profile.export.columns;
   const labels = t.progress.bodyMeasurements.keys;
-  const keys = Object.keys(labels) as (keyof typeof labels)[];
+  // Só as medidas que o usuário já registrou: coluna sempre vazia só confunde
+  const keys = (Object.keys(labels) as (keyof typeof labels)[]).filter((key) =>
+    measurements.some((entry) => entry.values[key] !== undefined),
+  );
 
   const weightByDate = new Map(weights.map((entry) => [entry.date, entry.weightKg]));
   const valuesByDate = new Map(measurements.map((entry) => [entry.date, entry.values]));
@@ -197,10 +205,19 @@ const volumeOf = (sets: ExportSet[]) =>
 const sessionVolume = (session: ExportSession) =>
   session.exercises.reduce((acc, exercise) => acc + volumeOf(exercise.sets), 0);
 
-const table = (head: string[], rows: string[][]) =>
-  `<table><thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+// Colunas em `numeric` ficam alinhadas à direita (números um embaixo do outro)
+const table = (head: string[], rows: string[][], numeric: number[] = []) => {
+  const cls = (index: number) => (numeric.includes(index) ? ' class="num"' : "");
+  return `<table><thead><tr>${head.map((h, i) => `<th${cls(i)}>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${rows
+    .map(
+      (row) =>
+        `<tr>${row.map((cell, i) => `<td${cls(i)}>${escapeHtml(cell)}</td>`).join("")}</tr>`,
+    )
     .join("")}</tbody></table>`;
+};
+
+const stat = (value: string, label: string) =>
+  `<div class="stat"><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`;
 
 // Relatório para o expo-print: resumo, PRs, últimos treinos e peso corporal.
 // Todo o histórico entra no resumo
@@ -216,43 +233,51 @@ export const buildReportHtml = (
   // AAAA-MM-DD sem hora vira meia-noite UTC; com "T00:00" fica no dia local
   const dayOf = (key: string) => day(new Date(`${key}T00:00`));
   const empty = `<p class="muted">${escapeHtml(r.empty)}</p>`;
+  const count = (n: number) => n.toLocaleString(language);
 
   const sorted = [...sessions].sort(byDate);
+  const workSetCount = (session: ExportSession) =>
+    session.exercises.reduce((acc, exercise) => acc + workSets(exercise.sets).length, 0);
 
   // Resumo
   const setsByMuscle = new Map<string, number>();
   sorted.forEach((session) =>
     session.exercises.forEach((exercise) => {
-      const count = workSets(exercise.sets).length;
-      if (count === 0) return;
-      setsByMuscle.set(
-        exercise.muscleGroup,
-        (setsByMuscle.get(exercise.muscleGroup) ?? 0) + count,
-      );
+      const n = workSets(exercise.sets).length;
+      if (n === 0) return;
+      setsByMuscle.set(exercise.muscleGroup, (setsByMuscle.get(exercise.muscleGroup) ?? 0) + n);
     }),
   );
   const totalVolume = sorted.reduce((acc, session) => acc + sessionVolume(session), 0);
+  const totalSets = sorted.reduce((acc, session) => acc + workSetCount(session), 0);
   const muscles = t.muscles as Record<string, string>;
+  const muscleRows = [...setsByMuscle.entries()].sort((a, b) => b[1] - a[1]);
+  const maxSets = muscleRows[0]?.[1] ?? 1;
 
+  const period =
+    sorted.length === 0 ? "" : (
+      r.period(
+        day(new Date(sorted[0].startedAt)),
+        day(new Date(sorted[sorted.length - 1].startedAt)),
+      )
+    );
+
+  // Barra proporcional ao músculo mais treinado: dá para comparar de relance
   const summary =
     sorted.length === 0 ? empty : (
-      `<p>${escapeHtml(
-        r.period(
-          day(new Date(sorted[0].startedAt)),
-          day(new Date(sorted[sorted.length - 1].startedAt)),
-        ),
-      )}</p>
-      <div class="stats">
-        <div><b>${sorted.length}</b><span>${escapeHtml(r.sessions)}</span></div>
-        <div><b>${escapeHtml(formatVolume(totalVolume, unitSystem))}</b><span>${escapeHtml(r.totalVolume)}</span></div>
+      `<div class="stats">
+        ${stat(count(sorted.length), r.sessions)}
+        ${stat(count(totalSets), r.sets)}
+        ${stat(formatVolume(totalVolume, unitSystem), r.totalVolume)}
       </div>
+      <p class="note">${escapeHtml(t.progress.byWorkout.volumeHint)}</p>
       <h3>${escapeHtml(r.setsPerMuscle)}</h3>
-      ${table(
-        [r.muscle, r.sets],
-        [...setsByMuscle.entries()]
-          .sort((a, b) => b[1] - a[1])
-          .map(([muscle, count]) => [muscles[muscle] ?? muscle, String(count)]),
-      )}`
+      <table class="muscles"><tbody>${muscleRows
+        .map(
+          ([muscle, n]) =>
+            `<tr><td>${escapeHtml(muscles[muscle] ?? muscle)}</td><td class="bar"><i style="width:${Math.round((n / maxSets) * 100)}%"></i></td><td class="num">${n}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
     );
 
   // PRs (só séries válidas, como na tela de recordes)
@@ -275,32 +300,44 @@ export const buildReportHtml = (
           marks.weight ? formatLoad(marks.weight.value, unitSystem, isBodyweight(name))
           : isBodyweight(name) ? "BW"
           : "—",
-          marks.oneRepMax ? formatWeight(marks.oneRepMax.value, unitSystem) : "—",
+          // Com peso do corpo o 1RM sairia só da carga extra (ex.: "14 kg" na paralela): engana
+          marks.oneRepMax && !isBodyweight(name) ?
+            formatWeight(marks.oneRepMax.value, unitSystem)
+          : "—",
           day(new Date(lastRecordAt)),
         ]),
+        [1, 2, 3],
       )
     );
 
-  // Últimos 10 treinos
+  // Últimos 10 treinos, cada um com os exercícios e as séries de trabalho
   const recent =
     sorted.length === 0 ? empty : (
-      table(
-        [r.date, r.workout, r.sets, r.volume],
-        sorted
-          .slice(-10)
-          .reverse()
-          .map((session) => [
-            day(new Date(session.startedAt)),
-            session.workoutName,
-            String(
-              session.exercises.reduce(
-                (acc, exercise) => acc + workSets(exercise.sets).length,
-                0,
+      sorted
+        .slice(-10)
+        .reverse()
+        .map((session) => {
+          const rows = session.exercises
+            .filter((exercise) => workSets(exercise.sets).length > 0)
+            .map((exercise) => [
+              exerciseName(exercise.name),
+              formatSetList(
+                [...workSets(exercise.sets)].sort((a, b) => a.setNumber - b.setNumber),
+                unitSystem,
+                isBodyweight(exercise.name),
               ),
-            ),
-            formatVolume(sessionVolume(session), unitSystem),
-          ]),
-      )
+            ]);
+          return `<div class="workout">
+            <div class="workout-head"><b>${escapeHtml(session.workoutName)}</b><span>${escapeHtml(
+              `${day(new Date(session.startedAt))} · ${r.workoutTotals(
+                workSetCount(session),
+                formatVolume(sessionVolume(session), unitSystem),
+              )}`,
+            )}</span></div>
+            ${rows.length === 0 ? empty : table([r.exercise, r.sets], rows)}
+          </div>`;
+        })
+        .join("")
     );
 
   // Peso corporal: primeiro, último, variação e os 10 registros mais recentes
@@ -326,41 +363,64 @@ export const buildReportHtml = (
         .slice(-10)
         .reverse()
         .map((entry) => [dayOf(entry.date), formatWeight(entry.weightKg, unitSystem)]),
+      [1],
     )}`;
   }
 
+  // Fundo branco e texto escuro (sai bem impresso); print-color-adjust mantém as barras
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
-  @page { margin: 32px; }
-  body { font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: #111; background: #fff; font-size: 12px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 16px; margin: 24px 0 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-  h3 { font-size: 13px; margin: 16px 0 6px; }
-  .muted { color: #666; }
-  .stats { display: flex; gap: 24px; margin: 8px 0; }
-  .stats b { display: block; font-size: 18px; }
-  .stats span { color: #666; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; }
-  th { color: #444; font-weight: 600; border-bottom: 1px solid #ccc; }
-  tr { page-break-inside: avoid; }
+  @page { margin: 36px 40px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: #111827; background: #fff; font-size: 12px; line-height: 1.4; margin: 0; }
+  header { border-bottom: 3px solid #22c55e; padding-bottom: 12px; margin-bottom: 8px; }
+  .brand { color: #15803d; font-weight: 700; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+  h1 { font-size: 24px; margin: 2px 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; break-after: avoid; page-break-after: avoid; }
+  h3 { font-size: 13px; margin: 18px 0 6px; break-after: avoid; page-break-after: avoid; }
+  .muted { color: #6b7280; }
+  .note { color: #6b7280; font-size: 10px; margin: 6px 0 0; }
+  .stats { display: flex; gap: 10px; }
+  .stat { flex: 1; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; background: #f9fafb; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: #6b7280; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  th { color: #6b7280; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #d1d5db; }
+  tbody tr:nth-child(even) td { background: #f9fafb; }
+  .num { text-align: right; white-space: nowrap; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  .muscles td:first-child { width: 30%; }
+  .muscles .bar { width: 60%; vertical-align: middle; }
+  .muscles .bar i { display: block; height: 8px; border-radius: 4px; background: #22c55e; }
+  .workout { break-inside: avoid; page-break-inside: avoid; margin-bottom: 14px; }
+  .workout-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 8px; background: #f0fdf4; border-left: 3px solid #22c55e; }
+  .workout-head span { color: #4b5563; white-space: nowrap; }
+  .workout td:first-child { width: 38%; }
+  .workout thead { display: none; }
+  .keep { break-inside: avoid; page-break-inside: avoid; }
 </style>
 </head>
 <body>
-<h1>${escapeHtml(r.title)}</h1>
-<p class="muted">${escapeHtml(r.generated(day(now)))}</p>
+<header>
+  <div class="brand">Gymmaxxing</div>
+  <h1>${escapeHtml(r.title)}</h1>
+  <div class="muted">${escapeHtml([period, r.generated(day(now))].filter(Boolean).join(" · "))}</div>
+</header>
 <h2>${escapeHtml(r.summary)}</h2>
 ${summary}
 <h2>${escapeHtml(r.prs)}</h2>
 ${prs}
 <h2>${escapeHtml(r.lastWorkouts)}</h2>
 ${recent}
+<div class="keep">
 <h2>${escapeHtml(r.bodyWeight)}</h2>
 ${bodyWeight}
+</div>
 </body>
 </html>`;
 };

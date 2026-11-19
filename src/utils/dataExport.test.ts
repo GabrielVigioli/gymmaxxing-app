@@ -83,15 +83,15 @@ describe("buildSetsCsv", () => {
   test("sem treinos: só o cabeçalho", () => {
     const rows = lines(buildSetsCsv([], enOptions));
     expect(rows).toEqual([
-      "Date,Workout,Exercise,Exercise (display name),Set,Weight (kg),Reps,RPE,Warm-up,Bodyweight exercise,Notes",
+      "Date,Workout,Exercise,Set,Weight (kg),Reps,RPE,Warm-up,Bodyweight exercise,Notes",
     ]);
   });
 
   test("uma linha por série, ordenadas pelo número da série", () => {
     const rows = lines(buildSetsCsv([session()], enOptions));
     expect(rows.slice(1)).toEqual([
-      "2025-10-15,Push,Bench Press,Bench Press,1,40,10,,yes,no,",
-      "2025-10-15,Push,Bench Press,Bench Press,2,80,8,8.5,no,no,",
+      "2025-10-15,Push,Bench Press,1,40,10,,yes,no,",
+      "2025-10-15,Push,Bench Press,2,80,8,8.5,no,no,",
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("buildSetsCsv", () => {
         enOptions,
       ),
     );
-    expect(rows.slice(1).map((row) => row.split(",").slice(4, 6).join("/"))).toEqual([
+    expect(rows.slice(1).map((row) => row.split(",").slice(3, 5).join("/"))).toEqual([
       "1/40",
       "2/60",
       "1/80",
@@ -122,7 +122,13 @@ describe("buildSetsCsv", () => {
     expect(rows[2]).toContain(",80,176.4,");
   });
 
-  test("português: nome exibido traduzido, notas com quebra e aspas escapadas", () => {
+  test("português: nome traduzido primeiro e o nome em inglês ao lado", () => {
+    expect(lines(buildSetsCsv([], ptOptions))[0]).toBe(
+      "Data;Treino;Exercício;Exercício (nome em inglês);Série;Carga (kg);Reps;RPE;Aquecimento;Exercício com peso do corpo;Notas",
+    );
+  });
+
+  test("português: notas com quebra e aspas escapadas", () => {
     const csv = buildSetsCsv(
       [
         session({
@@ -141,7 +147,7 @@ describe("buildSetsCsv", () => {
     );
     expect(csv.startsWith(BOM)).toBe(true);
     expect(csv).toContain(
-      '2025-10-15;"Peito; ombro";Bench Press;Supino reto;1;82,5;5;9;não;não;"pegada ""fechada""\ncotovelo dói"\r\n',
+      '2025-10-15;"Peito; ombro";Supino reto;Bench Press;1;82,5;5;9;não;não;"pegada ""fechada""\ncotovelo dói"\r\n',
     );
   });
 
@@ -161,15 +167,13 @@ describe("buildSetsCsv", () => {
       ],
       enOptions,
     );
-    expect(lines(csv)[1]).toBe("2025-10-15,Push,Pull-up,Pull-up,1,0,10,,no,yes,");
+    expect(lines(csv)[1]).toBe("2025-10-15,Push,Pull-up,1,0,10,,no,yes,");
   });
 });
 
 describe("buildBodyCsv", () => {
-  test("sem dados: só o cabeçalho", () => {
-    expect(lines(buildBodyCsv([], [], enOptions))).toEqual([
-      "Date,Body weight (kg),Waist (cm),Chest (cm),Hips (cm),Neck (cm),Arm (cm),Thigh (cm),Calf (cm)",
-    ]);
+  test("sem dados: só o cabeçalho, sem colunas de medidas nunca registradas", () => {
+    expect(lines(buildBodyCsv([], [], enOptions))).toEqual(["Date,Body weight (kg)"]);
   });
 
   test("junta peso e medidas por dia, em ordem de data", () => {
@@ -183,10 +187,10 @@ describe("buildBodyCsv", () => {
         { ...enOptions, unitSystem: "imperial" },
       ),
     );
-    expect(rows[0]).toContain("Body weight (kg),Body weight (lbs)");
+    expect(rows[0]).toBe("Date,Body weight (kg),Body weight (lbs),Waist (cm),Arm (cm)");
     expect(rows.slice(1)).toEqual([
-      "2025-10-01,81,178.6,,,,,,,",
-      "2025-10-02,80.25,176.9,85.5,,,,38,,",
+      "2025-10-01,81,178.6,,",
+      "2025-10-02,80.25,176.9,85.5,38",
     ]);
   });
 
@@ -194,8 +198,8 @@ describe("buildBodyCsv", () => {
     const rows = lines(
       buildBodyCsv([], [{ date: "2025-10-03", values: { calf: 40 } }], ptOptions),
     );
-    expect(rows[0]).toContain("Cintura (cm)");
-    expect(rows[1]).toBe("2025-10-03;;;;;;;;40");
+    expect(rows[0]).toBe("Data;Peso corporal (kg);Panturrilha (cm)");
+    expect(rows[1]).toBe("2025-10-03;;40");
   });
 });
 
@@ -243,11 +247,37 @@ describe("buildReportHtml", () => {
     expect(html).toContain(`<b>2</b>`);
     expect(html).toContain((1200).toLocaleString());
     // Séries por músculo (2 válidas de peito)
-    expect(html).toContain("<td>Chest</td><td>2</td>");
+    expect(html).toMatch(/<td>Chest<\/td><td class="bar">.*?<\/td><td class="num">2<\/td>/);
     // PR: carga mais pesada 80 kg
-    expect(html).toContain("<td>Bench Press</td><td>80 kg</td>");
+    expect(html).toContain('<td>Bench Press</td><td class="num">80 kg</td>');
+    // Treino detalhado: só séries de trabalho, total no cabeçalho
+    expect(html).toContain("<td>80 kg × 8</td>");
+    expect(html).toContain("1 set · 640 kg");
+    expect(html).not.toContain("40 kg × 10");
     // Variação de peso
     expect(html).toContain("(−1.5 kg)");
+  });
+
+  test("exercício com peso do corpo: sem 1RM (sairia só da carga extra)", () => {
+    const html = buildReportHtml(
+      [
+        session({
+          exercises: [
+            {
+              name: "Pull-up",
+              muscleGroup: "Lats",
+              notes: null,
+              sets: [{ setNumber: 1, weight: 10, reps: 8, rpe: null, isWarmup: false }],
+            },
+          ],
+        }),
+      ],
+      [],
+      enOptions,
+      now,
+    );
+    expect(html).toContain('<td>Pull-up</td><td class="num">BW + 10 kg</td><td class="num">—</td>');
+    expect(html).toContain("<td>BW + 10 kg × 8</td>");
   });
 
   test("português e nomes escapados", () => {
