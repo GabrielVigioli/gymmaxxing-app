@@ -67,7 +67,7 @@ let flushing = false;
 
 // Envia os pendentes da conta atual, do mais antigo ao mais novo. Para no
 // primeiro erro (provavelmente ainda sem rede). Devolve quantos foram enviados
-// ponytail: tenta para sempre; se um treino for recusado pelo servidor ele
+// tenta para sempre; se um treino for recusado pelo servidor ele
 // fica na fila. Se isso acontecer, limite as tentativas por item.
 export async function flushPendingSaves(): Promise<number> {
   if (flushing) return 0;

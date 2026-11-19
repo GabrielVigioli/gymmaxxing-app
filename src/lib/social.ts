@@ -423,7 +423,7 @@ export async function nudgeFriend(friendId: string): Promise<"sent" | "already" 
   return data ? "sent" : "already";
 }
 
-// ponytail: domínio provisório; trocar quando o site de convite existir
+// domínio provisório; trocar quando o site de convite existir
 export const INVITE_BASE_URL = "https://gymmaxxing.vercel.app/i/";
 const PENDING_INVITE_KEY = "pending_invite";
 

@@ -90,7 +90,7 @@ begin
               join session_sets ss on ss.session_exercise_id = se.id and not ss.is_warmup
               where se.session_id = ws.id
             ),
-            -- ponytail: só PR de carga (sem 1RM/volume) e subconsulta por exercício; ok para 20 itens
+            -- só PR de carga (sem 1RM/volume) e subconsulta por exercício; ok para 20 itens
             'prs', (
               select coalesce(jsonb_agg(jsonb_build_object('name', c.name, 'weight', c.w) order by c.w desc), '[]'::jsonb)
               from (

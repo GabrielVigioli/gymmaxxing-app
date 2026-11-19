@@ -89,7 +89,7 @@ export async function loadExerciseHistory(
   return result;
 }
 
-// ponytail: ler-juntar-gravar sem trava; duas buscas ao mesmo tempo podem
+// ler-juntar-gravar sem trava; duas buscas ao mesmo tempo podem
 // perder a junção de uma delas (volta a valer na próxima busca com rede)
 async function saveToCache(fresh: ExerciseHistory, names: string[]) {
   const user = await getCurrentUser();
