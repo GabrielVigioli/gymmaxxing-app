@@ -29,6 +29,7 @@ import WorkoutShareCard, {
   toShareMuscles,
 } from "@/components/share/WorkoutShareCard";
 import { formatVolume, formatWeight } from "@/utils/units";
+import { isBodyweight } from "@/data/exercises";
 import {
   RECORD_KINDS,
   RecordKind,
@@ -136,12 +137,12 @@ export default function FriendProfile() {
       .filter((s) => s.startedAt < session.startedAt)
       .flatMap((s) => s.exercises.filter((e) => e.name === exercise.name))
       .filter((e) => e.sets.length > 0)
-      .map((e) => bestsOf(e.sets))
+      .map((e) => bestsOf(e.sets, isBodyweight(exercise.name)))
       .reduce<ReturnType<typeof bestsOf> | undefined>(
         (acc, bests) => (acc ? mergeBests(acc, bests) : bests),
         undefined,
       );
-    return beatenRecords(exercise.sets, previous).length > 0;
+    return beatenRecords(exercise.sets, previous, isBodyweight(exercise.name)).length > 0;
   };
 
   const message =

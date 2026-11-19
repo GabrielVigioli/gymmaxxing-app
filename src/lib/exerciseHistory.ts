@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { ExerciseBests, bestsOf, mergeBests } from "@/utils/personalRecords";
+import { isBodyweight } from "@/data/exercises";
 import { readCache, writeCache } from "@/lib/cache";
 import { getCurrentUser } from "@/lib/currentUser";
 import { mergeHistory, pickHistory } from "@/utils/historyCache";
@@ -78,8 +79,8 @@ export async function loadExerciseHistory(
       }
 
       const previous = best[exercise.name];
-      best[exercise.name] =
-        previous ? mergeBests(previous, bestsOf(sets)) : bestsOf(sets);
+      const bests = bestsOf(sets, isBodyweight(exercise.name));
+      best[exercise.name] = previous ? mergeBests(previous, bests) : bests;
     });
   });
 

@@ -39,6 +39,10 @@ describe("bestsOf", () => {
   test("peso do corpo (carga 0): tudo zero", () => {
     expect(bestsOf([set(0, 15), set(0, 12)])).toEqual(emptyBests);
   });
+
+  test("peso do corpo com carga extra: sem 1RM, mas carga e volume contam", () => {
+    expect(bestsOf([set(10, 5)], true)).toEqual({ weight: 10, oneRepMax: 0, volume: 50 });
+  });
 });
 
 describe("mergeBests", () => {
@@ -148,6 +152,15 @@ describe("countRecordsBySession", () => {
     expect(counts).toEqual({ a: 0, b: 0 });
   });
 
+  test("peso do corpo não conta 1RM: só carga e volume batem", () => {
+    const counts = countRecordsBySession([
+      session("a", "2025-10-01T10:00:00Z", [{ name: "Pull Up", sets: [set(10, 5)] }]),
+      session("b", "2025-10-08T10:00:00Z", [{ name: "Pull Up", sets: [set(10, 12)] }]),
+    ]);
+    // Carga empata e o 1RM não existe; só o volume bate
+    expect(counts).toEqual({ a: 0, b: 1 });
+  });
+
   test("exercícios diferentes têm históricos separados", () => {
     const counts = countRecordsBySession([
       session("a", "2025-10-01T10:00:00Z", [{ name: "Squat", sets: [set(100, 5)] }]),
@@ -193,6 +206,25 @@ describe("buildRecordBoard", () => {
       session("a", "2025-10-01T10:00:00Z", [{ name: "Pull Up", sets: [set(0, 10)] }]),
     ]);
     expect(exercises[0].marks).toEqual({});
+  });
+
+  test("peso do corpo não tem marca nem evento de 1RM; exercício com carga tem", () => {
+    const { exercises, events } = buildRecordBoard([
+      session("a", "2025-10-01T10:00:00Z", [
+        { name: "Chest Dip", sets: [set(10, 5)] },
+        { name: "Bench Press", sets: [set(100, 5)] },
+      ]),
+      session("b", "2025-10-08T10:00:00Z", [
+        { name: "Chest Dip", sets: [set(10, 12)] },
+        { name: "Bench Press", sets: [set(100, 5)] },
+      ]),
+    ]);
+    const dip = exercises.find((exercise) => exercise.name === "Chest Dip");
+    const bench = exercises.find((exercise) => exercise.name === "Bench Press");
+    expect(dip?.marks.oneRepMax).toBeUndefined();
+    expect(dip?.marks.weight?.value).toBe(10);
+    expect(bench?.marks.oneRepMax).toBeDefined();
+    expect(events.filter((event) => event.name === "Chest Dip").map((event) => event.kind)).toEqual(["volume"]);
   });
 
   test("sem recorde batido, a data é a do primeiro treino", () => {

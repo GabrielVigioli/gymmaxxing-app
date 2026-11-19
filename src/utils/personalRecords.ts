@@ -1,3 +1,4 @@
+import { isBodyweight } from "@/data/exercises";
 import { estimateOneRepMax } from "@/utils/strengthLevels";
 import { tr } from "@/i18n";
 
@@ -22,12 +23,14 @@ const EPSILON = 0.01;
 
 export const emptyBests: ExerciseBests = { weight: 0, oneRepMax: 0, volume: 0 };
 
-const setOneRepMax = (set: SetRow) => estimateOneRepMax(set.weight, set.reps);
+// No peso do corpo a carga salva é só a extra: 1RM estimado seria falso (sem 1RM)
+const setOneRepMax = (set: SetRow, bodyweight: boolean) =>
+  bodyweight ? 0 : estimateOneRepMax(set.weight, set.reps);
 
 // Melhores marcas de um exercício em um treino
-export const bestsOf = (sets: SetRow[]): ExerciseBests => ({
+export const bestsOf = (sets: SetRow[], bodyweight = false): ExerciseBests => ({
   weight: Math.max(0, ...sets.map((set) => set.weight)),
-  oneRepMax: Math.max(0, ...sets.map(setOneRepMax)),
+  oneRepMax: Math.max(0, ...sets.map((set) => setOneRepMax(set, bodyweight))),
   volume: sets.reduce((acc, set) => acc + set.weight * set.reps, 0),
 });
 
@@ -48,10 +51,11 @@ const beats = (current: number, previous: number) =>
 export const beatenRecords = (
   sets: SetRow[],
   previous: ExerciseBests | undefined,
+  bodyweight = false,
 ): BeatenRecord[] => {
   if (!previous || sets.length === 0) return [];
 
-  const current = bestsOf(sets);
+  const current = bestsOf(sets, bodyweight);
   return RECORD_KINDS
     .filter((kind) => beats(current[kind], previous[kind]))
     .map((kind) => ({ kind, previous: previous[kind], current: current[kind] }));
@@ -62,6 +66,7 @@ export const beatenRecords = (
 export const recordSetIndexes = (
   sets: SetRow[],
   previous: ExerciseBests | undefined,
+  bodyweight = false,
 ): Set<number> => {
   const indexes = new Set<number>();
   if (!previous) return indexes;
@@ -70,11 +75,11 @@ export const recordSetIndexes = (
   sets.forEach((set, index) => {
     if (
       beats(set.weight, best.weight) ||
-      beats(setOneRepMax(set), best.oneRepMax)
+      beats(setOneRepMax(set, bodyweight), best.oneRepMax)
     ) {
       indexes.add(index);
     }
-    best = mergeBests(best, bestsOf([set]));
+    best = mergeBests(best, bestsOf([set], bodyweight));
   });
 
   return indexes;
@@ -104,12 +109,11 @@ export const countRecordsBySession = (
       session.exercises.forEach(({ name, sets }) => {
         if (sets.length === 0) return;
 
+        const bodyweight = isBodyweight(name);
         const previous = bestByName.get(name);
-        counts[session.id] += beatenRecords(sets, previous).length;
-        bestByName.set(
-          name,
-          previous ? mergeBests(previous, bestsOf(sets)) : bestsOf(sets),
-        );
+        counts[session.id] += beatenRecords(sets, previous, bodyweight).length;
+        const current = bestsOf(sets, bodyweight);
+        bestByName.set(name, previous ? mergeBests(previous, current) : current);
       });
     });
 
@@ -149,8 +153,9 @@ export const buildRecordBoard = (
       session.exercises.forEach(({ name, sets }) => {
         if (sets.length === 0) return;
 
+        const bodyweight = isBodyweight(name);
         const previous = bestByName.get(name);
-        const current = bestsOf(sets);
+        const current = bestsOf(sets, bodyweight);
         const entry = byName.get(name) ?? {
           name,
           marks: {},
@@ -168,7 +173,7 @@ export const buildRecordBoard = (
           }
         });
 
-        const beaten = beatenRecords(sets, previous);
+        const beaten = beatenRecords(sets, previous, bodyweight);
         if (beaten.length > 0) entry.lastRecordAt = session.startedAt;
         beaten.forEach((record) =>
           events.push({

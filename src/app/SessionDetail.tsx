@@ -395,8 +395,8 @@ export default function SessionDetailScreen() {
           notes: exercise.notes,
           sets,
           warmups,
-          records: beatenRecords(sets, previous),
-          recordSets: recordSetIndexes(sets, previous),
+          records: beatenRecords(sets, previous, isBodyweight(exercise.name)),
+          recordSets: recordSetIndexes(sets, previous, isBodyweight(exercise.name)),
         };
       });
 
