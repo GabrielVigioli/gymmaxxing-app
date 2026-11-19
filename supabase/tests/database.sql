@@ -38,6 +38,8 @@ begin
   if (select count(*) from public.session_sets) <> 2 then
     raise exception 'retry duplicated the sets';
   end if;
+  -- Guarda o id do exercício de A para o teste de B (B não enxerga essa linha)
+  perform set_config('test.a_exercise', (select id::text from public.session_exercises), true);
 end $$;
 
 -- Payload inválido não deixa sessão pela metade (transação única)
@@ -83,6 +85,20 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  -- RLS: B não planta exercício nem série na sessão de A (o id vaza por friend_sessions)
+  begin
+    insert into public.session_exercises (session_id, position, name, muscle_group, target_sets, target_reps)
+    values ('cccccccc-0000-0000-0000-000000000003', 9, 'Planted', 'chest', 1, 1);
+    raise exception 'B planted an exercise in the session of A';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.session_sets (session_exercise_id, set_number, weight, reps, completed_at)
+    values (current_setting('test.a_exercise')::uuid, 9, 500, 1, now());
+    raise exception 'B planted a set in the exercise of A';
+  exception when insufficient_privilege then null;
+  end;
+
   -- Reusar o id da sessão de A não "confirma" o save de B nem mexe na sessão de A
   begin
     perform public.save_workout_session(
@@ -114,6 +130,9 @@ begin
   end if;
   if (select workout_name from public.workout_sessions) <> 'Push' then
     raise exception 'B changed the session of A';
+  end if;
+  if (select count(*) from public.session_exercises) <> 1 or (select count(*) from public.session_sets) <> 2 then
+    raise exception 'B added rows to the session of A';
   end if;
 end $$;
 
