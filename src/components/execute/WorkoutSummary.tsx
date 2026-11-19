@@ -39,7 +39,7 @@ import WorkoutShareCard, {
 } from "@/components/share/WorkoutShareCard";
 import PrShareCard, { PrShareItem } from "@/components/share/PrShareCard";
 import { formatCardDate } from "@/utils/formatSessionDate";
-import { exerciseLabel, muscleLabel, tr, useI18n } from "@/i18n";
+import { exerciseLabel, getLanguage, muscleLabel, tr, useI18n } from "@/i18n";
 
 type WorkoutSummaryProps = {
   workoutName: string;
@@ -300,7 +300,7 @@ export default function WorkoutSummary({
             className="text-6xl font-bold text-green-500"
             style={{ fontVariant: ["tabular-nums"] }}
           >
-            {displayedVolume.toLocaleString()}
+            {displayedVolume.toLocaleString(getLanguage())}
           </Text>
           <Text className="mt-1 text-lg font-semibold text-white">
             {t.execute.summary.lifted(weightUnit(unitSystem))}

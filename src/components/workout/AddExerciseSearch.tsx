@@ -5,13 +5,13 @@ import { exercises } from "@/data/exercises";
 import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 import { filterExercises } from "@/utils/workoutBuilder";
 
-// Busca no catálogo e nos personalizados do usuário (eles vêm primeiro)
+// Busca no catálogo e nos personalizados do usuário (eles vêm primeiro).
+// Sem texto mostra tudo, para dar para rolar sem saber o nome
 export const searchCatalog = (
   search: string,
   exclude: (exercise: ExerciseAdd) => boolean,
   custom: ExerciseAdd[] = [],
 ) => {
-  if (search.trim() === "") return [];
   return filterExercises([...custom, ...exercises], {
     query: search,
     muscles: [],

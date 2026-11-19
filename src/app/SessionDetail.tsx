@@ -5,6 +5,8 @@ import {
   ScrollView,
   ActivityIndicator,
   TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -458,7 +460,11 @@ export default function SessionDetailScreen() {
     .reduce((acc, set) => acc + set.weight * set.reps, 0);
 
   return (
-    <View className="flex-1 bg-[#0A0A0A] pt-16">
+    // Android edge-to-edge não redimensiona a janela; no iOS a ScrollView já ajusta
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "android" ? "padding" : undefined}
+      className="flex-1 bg-[#0A0A0A] pt-16"
+    >
       <ScrollView
         className="flex-1"
         contentContainerClassName="px-5 pb-10"
@@ -746,6 +752,6 @@ export default function SessionDetailScreen() {
           setDeleteDialogVisible(false);
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

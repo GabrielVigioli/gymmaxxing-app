@@ -41,7 +41,7 @@ import {
   sumMuscleSets,
   toIntensityLevels,
 } from "@/utils/muscleWork";
-import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
+import { exerciseLabel, getLanguage, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
 import { clearCache } from "@/lib/cache";
@@ -382,7 +382,7 @@ export default function ProfileScreen() {
             label={t.profile.lifted(weightUnit(unitSystem))}
             value={Math.round(
               unitSystem === "imperial" ? kgToLbs(totalVolume) : totalVolume,
-            ).toLocaleString()}
+            ).toLocaleString(getLanguage())}
           />
         </View>
 

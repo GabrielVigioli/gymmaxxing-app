@@ -1,3 +1,4 @@
+import { getLanguage } from "@/i18n";
 export type UnitSystem = "metric" | "imperial";
 
 export const KG_PER_LB = 0.45359237;
@@ -20,8 +21,12 @@ export const toDisplayWeight = (kg: number, system: UnitSystem) =>
 export const fromDisplayWeight = (value: number, system: UnitSystem) =>
   system === "imperial" ? lbsToKg(value) : value;
 
+// Número no formato do idioma do app: "22,5" em português
+const displayNumber = (kg: number, system: UnitSystem) =>
+  toDisplayWeight(kg, system).toLocaleString(getLanguage());
+
 export const formatWeight = (kg: number, system: UnitSystem) =>
-  `${toDisplayWeight(kg, system)} ${weightUnit(system)}`;
+  `${displayNumber(kg, system)} ${weightUnit(system)}`;
 
 // Carga de uma série: "80 kg"; em exercício com o peso do corpo, "BW" ou
 // "BW + 10 kg" (o peso salvo é só a carga extra). Sem unidade: "80", "BW + 10"
@@ -32,7 +37,7 @@ export const formatLoad = (
   withUnit = true,
 ) => {
   const load =
-    withUnit ? formatWeight(kg, system) : String(toDisplayWeight(kg, system));
+    withUnit ? formatWeight(kg, system) : displayNumber(kg, system);
   if (!bodyweight) return load;
   return kg > 0 ? `BW + ${load}` : "BW";
 };
@@ -52,7 +57,7 @@ export const formatSetList = (
 
 export const formatVolume =(kg: number, system: UnitSystem) => {
   const value = system === "imperial" ? kgToLbs(kg) : kg;
-  return `${Math.round(value).toLocaleString()} ${weightUnit(system)}`;
+  return `${Math.round(value).toLocaleString(getLanguage())} ${weightUnit(system)}`;
 };
 
 export const cmToFeetInches = (cm: number) => {

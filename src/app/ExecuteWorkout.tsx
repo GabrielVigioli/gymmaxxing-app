@@ -5,6 +5,8 @@ import {
   ScrollView,
   ActivityIndicator,
   TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { useEffect, useRef, useState } from "react";
 import { Vibration } from "react-native";
@@ -846,7 +848,12 @@ export default function ExecuteWorkoutScreen() {
   }
 
   return (
-    <View className="flex-1 bg-[#0A0A0A] pt-16">
+    // Android edge-to-edge não redimensiona a janela: sem isto o teclado cobre a nota.
+    // No iOS a ScrollView já ajusta (automaticallyAdjustKeyboardInsets)
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "android" ? "padding" : undefined}
+      className="flex-1 bg-[#0A0A0A] pt-16"
+    >
       <View className="flex-row items-center justify-between px-5">
         <Pressable
           onPress={() => setDiscardDialogVisible(true)}
@@ -1439,6 +1446,6 @@ export default function ExecuteWorkoutScreen() {
         }}
         onCancel={() => setDiscardDialogVisible(false)}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

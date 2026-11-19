@@ -160,7 +160,7 @@ export default function AddExerciseModal({
               horizontal
               showsHorizontalScrollIndicator={false}
               accessibilityLabel={t.workout.builder.filterMuscle}
-              className="mt-3 flex-grow-0"
+              className="mt-3 flex-grow-0 flex-shrink-0"
               contentContainerClassName="gap-2 px-5 py-1"
               keyboardShouldPersistTaps="handled"
             >
@@ -178,7 +178,7 @@ export default function AddExerciseModal({
               horizontal
               showsHorizontalScrollIndicator={false}
               accessibilityLabel={t.workout.builder.filterEquipment}
-              className="mt-1 flex-grow-0"
+              className="mt-1 flex-grow-0 flex-shrink-0"
               contentContainerClassName="gap-2 px-5 py-1"
               keyboardShouldPersistTaps="handled"
             >

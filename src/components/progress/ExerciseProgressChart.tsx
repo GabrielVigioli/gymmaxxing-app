@@ -2,7 +2,7 @@ import { View, Text, Pressable } from "react-native";
 import { useState } from "react";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { formatSessionDate } from "@/utils/formatSessionDate";
-import { useI18n } from "@/i18n";
+import { getLanguage, useI18n } from "@/i18n";
 
 export type ChartPoint = {
   sessionId: string;
@@ -37,11 +37,11 @@ const SURFACE_COLOR = "#151515";
 const formatValue = (value: number, unit: string) => {
   const rounded = Math.round(value * 10) / 10;
   const text =
-    Number.isInteger(rounded) ? rounded.toLocaleString() : rounded.toFixed(1);
+    Number.isInteger(rounded) ? rounded.toLocaleString(getLanguage()) : rounded.toFixed(1);
   return `${text} ${unit}`;
 };
 
-const formatAxisValue = (value: number) => Math.round(value).toLocaleString();
+const formatAxisValue = (value: number) => Math.round(value).toLocaleString(getLanguage());
 
 export default function ExerciseProgressChart({
   points,

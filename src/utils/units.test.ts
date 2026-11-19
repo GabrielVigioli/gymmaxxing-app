@@ -4,6 +4,7 @@ import {
   distanceUnit,
   feetInchesToCm,
   formatHeight,
+  formatLoad,
   formatVolume,
   formatWeight,
   fromDisplayWeight,
@@ -126,5 +127,16 @@ describe("distância", () => {
   test("unidade de distância", () => {
     expect(distanceUnit("metric")).toBe("km");
     expect(distanceUnit("imperial")).toBe("mi");
+  });
+});
+
+describe("formato do idioma", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test("português: vírgula decimal e ponto de milhar", () => {
+    jest.spyOn(require("@/i18n"), "getLanguage").mockReturnValue("pt-BR");
+    expect(formatWeight(22.5, "metric")).toBe("22,5 kg");
+    expect(formatLoad(10, "metric", true)).toBe("BW + 10 kg");
+    expect(formatVolume(1400, "metric")).toBe("1.400 kg");
   });
 });

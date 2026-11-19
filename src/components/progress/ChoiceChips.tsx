@@ -18,7 +18,7 @@ export default function ChoiceChips({
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerClassName="gap-2"
-      className="mb-4"
+      className="mb-4 flex-grow-0 flex-shrink-0"
     >
       {items.map(({ key, label, count }) => {
         const active = key === selected;
