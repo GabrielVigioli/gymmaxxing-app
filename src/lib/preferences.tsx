@@ -26,7 +26,7 @@ export type Profile = {
   birthYear: number | null;
   heightCm: number | null;
   weightKg: number | null;
-  trainingGoal: TrainingGoal | null;
+  trainingGoals: TrainingGoal[];
   experience: Experience | null;
   equipment: EquipmentKind | null;
   injuries: string;
@@ -71,7 +71,7 @@ const carregarPerfil = async (): Promise<Profile | null | undefined> => {
     birthYear: data?.birth_year ?? null,
     heightCm: data?.height_cm ?? null,
     weightKg: data?.weight_kg ?? null,
-    trainingGoal: oneOf(TRAINING_GOALS, data?.training_goal),
+    trainingGoals: (data?.training_goals ?? []).filter((g): g is TrainingGoal => (TRAINING_GOALS as readonly string[]).includes(g)),
     experience: oneOf(EXPERIENCES, data?.experience),
     equipment: oneOf(EQUIPMENTS, data?.equipment),
     injuries: data?.injuries ?? "",

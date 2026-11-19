@@ -471,7 +471,7 @@ export type Database = {
           injuries: string | null
           is_private: boolean
           sex: string | null
-          training_goal: string | null
+          training_goals: string[] | null
           unit_system: string
           updated_at: string
           user_id: string
@@ -488,7 +488,7 @@ export type Database = {
           injuries?: string | null
           is_private?: boolean
           sex?: string | null
-          training_goal?: string | null
+          training_goals?: string[] | null
           unit_system?: string
           updated_at?: string
           user_id?: string
@@ -505,7 +505,7 @@ export type Database = {
           injuries?: string | null
           is_private?: boolean
           sex?: string | null
-          training_goal?: string | null
+          training_goals?: string[] | null
           unit_system?: string
           updated_at?: string
           user_id?: string

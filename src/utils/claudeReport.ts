@@ -28,7 +28,7 @@ export type ReportProfile = {
   weightKg: number | null;
   weeklyGoal: number | null;
   unitSystem: string | null;
-  trainingGoal?: string | null;
+  trainingGoals?: string[] | null;
   experience?: string | null;
   equipment?: string | null;
   injuries?: string | null;
@@ -117,7 +117,7 @@ export const buildClaudeReport = (input: ClaudeReportInput) => {
         ["weightKg", p.weightKg],
         ["weeklyWorkoutGoal", p.weeklyGoal || null],
         ["preferredUnits", p.unitSystem],
-        ["trainingGoal", p.trainingGoal],
+        ["trainingGoals", p.trainingGoals?.length ? p.trainingGoals.join(", ") : null],
         ["experience", p.experience],
         ["equipment", p.equipment],
         ["injuries", p.injuries?.trim() || null],

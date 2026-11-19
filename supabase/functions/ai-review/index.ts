@@ -94,7 +94,7 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
   const [profile, sessions, weights, measurements, cardio, records] = await Promise.all([
     db
       .from("profiles")
-      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goal, experience, equipment, injuries")
+      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goals, experience, equipment, injuries")
       .eq("user_id", userId)
       .maybeSingle(),
     db
@@ -180,7 +180,7 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
           weightKg: p.weight_kg,
           weeklyWorkoutGoal: p.weekly_goal || null,
           preferredUnits: p.unit_system,
-          trainingGoal: p.training_goal,
+          trainingGoals: p.training_goals,
           experience: p.experience,
           equipment: p.equipment,
           injuries: p.injuries?.trim() || null,

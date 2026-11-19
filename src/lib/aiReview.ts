@@ -259,7 +259,7 @@ async function buildReport(
     fetchBody(),
     supabase
       .from("profiles")
-      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goal, experience, equipment, injuries")
+      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goals, experience, equipment, injuries")
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
@@ -281,7 +281,7 @@ async function buildReport(
         weightKg: p.weight_kg,
         weeklyGoal: p.weekly_goal,
         unitSystem: p.unit_system,
-        trainingGoal: p.training_goal,
+        trainingGoals: p.training_goals,
         experience: p.experience,
         equipment: p.equipment,
         injuries: p.injuries,

@@ -114,7 +114,7 @@ export default function OnboardingScreen() {
     Partial<Record<MeasurementKey, string>>
   >({});
   const [training, setTraining] = useState<TrainingProfile>({
-    goal: null,
+    goals: [],
     experience: null,
     equipment: null,
     injuries: "",
@@ -123,7 +123,7 @@ export default function OnboardingScreen() {
   // Edição: preenche uma vez quando o perfil chega (ajuste de estado durante o render, sem efeito)
   if (isEdit && profile && !prefilled) {
     setTraining({
-      goal: profile.trainingGoal,
+      goals: profile.trainingGoals,
       experience: profile.experience,
       equipment: profile.equipment,
       injuries: profile.injuries,
@@ -198,7 +198,7 @@ export default function OnboardingScreen() {
       birth_year: skip ? null : new Date().getFullYear() - age,
       height_cm: skip ? null : heightCm,
       weight_kg: skip ? null : weightKg,
-      training_goal: skip ? null : training.goal,
+      training_goals: skip || training.goals.length === 0 ? null : training.goals,
       experience: skip ? null : training.experience,
       equipment: skip ? null : training.equipment,
       injuries: skip ? null : training.injuries.trim() || null,

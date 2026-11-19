@@ -21,9 +21,11 @@ function ChipGroup<T extends string>({
   label: string;
   options: readonly T[];
   names: Record<T, string>;
-  value: T | null;
-  onChange: (value: T | null) => void;
+  value: T | null | T[];
+  onChange: (value: T | null | T[]) => void;
 }) {
+  // Lista = múltipla escolha; valor único = escolha opcional
+  const multi = Array.isArray(value);
   return (
     <View className="mb-6">
       <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
@@ -31,14 +33,21 @@ function ChipGroup<T extends string>({
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {options.map((option) => {
-          const on = option === value;
+          const on = multi ? value.includes(option) : option === value;
           return (
             <Pressable
               key={option}
-              // Opcional: tocar de novo limpa a escolha
-              onPress={() => onChange(on ? null : option)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              // Tocar de novo tira a escolha
+              onPress={() =>
+                onChange(
+                  multi ?
+                    on ? value.filter((v) => v !== option) : [...value, option]
+                  : on ? null
+                  : option,
+                )
+              }
+              accessibilityRole={multi ? "checkbox" : "radio"}
+              accessibilityState={multi ? { checked: on } : { selected: on }}
               className={`min-h-11 justify-center rounded-2xl border px-4 active:opacity-70 ${on ? "border-green-500 bg-green-500/10" : "border-neutral-800 bg-[#151515]"}`}
             >
               <Text
@@ -55,7 +64,7 @@ function ChipGroup<T extends string>({
 }
 
 export type TrainingProfile = {
-  goal: TrainingGoal | null;
+  goals: TrainingGoal[];
   experience: Experience | null;
   equipment: EquipmentKind | null;
   injuries: string;
@@ -78,22 +87,22 @@ export default function TrainingProfileFields({
         label={copy.goalLabel}
         options={TRAINING_GOALS}
         names={copy.goals}
-        value={value.goal}
-        onChange={(goal) => onChange({ ...value, goal })}
+        value={value.goals}
+        onChange={(goals) => onChange({ ...value, goals: goals as TrainingGoal[] })}
       />
       <ChipGroup
         label={copy.experienceLabel}
         options={EXPERIENCES}
         names={copy.experiences}
         value={value.experience}
-        onChange={(experience) => onChange({ ...value, experience })}
+        onChange={(experience) => onChange({ ...value, experience: experience as Experience | null })}
       />
       <ChipGroup
         label={copy.equipmentLabel}
         options={EQUIPMENTS}
         names={copy.equipments}
         value={value.equipment}
-        onChange={(equipment) => onChange({ ...value, equipment })}
+        onChange={(equipment) => onChange({ ...value, equipment: equipment as EquipmentKind | null })}
       />
       <Text className="mb-3 text-sm font-bold uppercase tracking-wider text-neutral-400">
         {copy.injuriesLabel}

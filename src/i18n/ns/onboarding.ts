@@ -65,7 +65,7 @@ const en = {
   continue: "Continue",
   skipForNow: "Skip for now",
   training: {
-    goalLabel: "Goal",
+    goalLabel: "Goals (pick any)",
     goals: {
       strength: "Strength",
       hypertrophy: "Muscle size",
@@ -156,7 +156,7 @@ const pt: typeof en = {
   continue: "Continuar",
   skipForNow: "Pular por agora",
   training: {
-    goalLabel: "Objetivo",
+    goalLabel: "Objetivos (escolha quantos quiser)",
     goals: {
       strength: "Força",
       hypertrophy: "Ganho de massa",

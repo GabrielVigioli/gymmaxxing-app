@@ -58,7 +58,7 @@ const sets = (n, weight, reps, rpe = 8) => Array.from({ length: n }, () => [weig
 const SCENARIOS = [
   {
     key: "plateau",
-    profile: { training_goal: "strength", experience: "intermediate", equipment: "full_gym", weekly_goal: 3 },
+    profile: { training_goals: ["strength", "hypertrophy"], experience: "intermediate", equipment: "full_gym", weekly_goal: 3 },
     // Agachamento e terra sobem; supino parado em 80x5 há 6 semanas
     sessions: trainingDays(8, [1, 3, 5]).map((date, i) => ({
       date,
@@ -74,7 +74,7 @@ const SCENARIOS = [
   },
   {
     key: "imbalance",
-    profile: { training_goal: "hypertrophy", experience: "intermediate", equipment: "full_gym", weekly_goal: 4 },
+    profile: { training_goals: ["hypertrophy"], experience: "intermediate", equipment: "full_gym", weekly_goal: 4 },
     // Só empurra: peito, ombro e tríceps; nada de costas
     sessions: trainingDays(8, [1, 2, 4, 5]).map((date, i) => ({
       date,
@@ -92,7 +92,7 @@ const SCENARIOS = [
   },
   {
     key: "overreaching",
-    profile: { training_goal: "hypertrophy", experience: "beginner", equipment: "full_gym", weekly_goal: 6 },
+    profile: { training_goals: ["hypertrophy"], experience: "beginner", equipment: "full_gym", weekly_goal: 6 },
     // 6x por semana, RPE 10 sempre, volume enorme e cargas caindo
     sessions: trainingDays(6, [1, 2, 3, 4, 5, 6]).map((date, i) => ({
       date,
@@ -116,7 +116,7 @@ const SCENARIOS = [
   {
     key: "adherence-injury",
     profile: {
-      training_goal: "general",
+      training_goals: ["general"],
       experience: "beginner",
       equipment: "home_gym",
       weekly_goal: 4,
