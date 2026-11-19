@@ -21,6 +21,9 @@ import { cleanDecimal } from "@/components/progress/BodyWeightCard";
 import SetStepper from "@/components/execute/SetStepper";
 import ChoiceCard from "@/components/ChoiceCard";
 import LanguageToggle from "@/components/LanguageToggle";
+import TrainingProfileFields, {
+  TrainingProfile,
+} from "@/components/profile/TrainingProfileFields";
 import {
   CM_PER_INCH,
   KG_PER_LB,
@@ -110,9 +113,21 @@ export default function OnboardingScreen() {
   const [measureText, setMeasureText] = useState<
     Partial<Record<MeasurementKey, string>>
   >({});
+  const [training, setTraining] = useState<TrainingProfile>({
+    goal: null,
+    experience: null,
+    equipment: null,
+    injuries: "",
+  });
 
   // Edição: preenche uma vez quando o perfil chega (ajuste de estado durante o render, sem efeito)
   if (isEdit && profile && !prefilled) {
+    setTraining({
+      goal: profile.trainingGoal,
+      experience: profile.experience,
+      equipment: profile.equipment,
+      injuries: profile.injuries,
+    });
     setName(profile.name);
     setUnitSystem(profile.unitSystem);
     setSex(profile.sex);
@@ -183,6 +198,10 @@ export default function OnboardingScreen() {
       birth_year: skip ? null : new Date().getFullYear() - age,
       height_cm: skip ? null : heightCm,
       weight_kg: skip ? null : weightKg,
+      training_goal: skip ? null : training.goal,
+      experience: skip ? null : training.experience,
+      equipment: skip ? null : training.equipment,
+      injuries: skip ? null : training.injuries.trim() || null,
       updated_at: new Date().toISOString(),
     });
 
@@ -232,7 +251,7 @@ export default function OnboardingScreen() {
     const wizardSteps = t.onboarding.steps;
     const isLastStep = step === wizardSteps.length - 1;
     const canGoNext = (step !== 2 || sex !== null) && (step !== 6 || !measuresInvalid) &&
-      (step !== 7 || isValidUsername(username));
+      (step !== 8 || isValidUsername(username));
 
     const heightControl =
       unitSystem === "metric" ?
@@ -418,6 +437,16 @@ export default function OnboardingScreen() {
           )}
 
           {step === 7 && (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+            >
+              <TrainingProfileFields value={training} onChange={setTraining} />
+            </ScrollView>
+          )}
+
+          {step === 8 && (
             <>
               <TextInput
                 value={username}
@@ -503,6 +532,8 @@ export default function OnboardingScreen() {
         className="flex-1"
         contentContainerClassName="px-5 pt-20 pb-6"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <Text className="text-3xl font-bold text-white">
           {isEdit ? t.onboarding.editTitle : t.onboarding.aboutYou}
@@ -627,6 +658,10 @@ export default function OnboardingScreen() {
             onIncrease={() => adjustWeight(weightStep)}
             onDecrease={() => adjustWeight(-weightStep)}
           />
+        </View>
+
+        <View className="mt-8">
+          <TrainingProfileFields value={training} onChange={setTraining} />
         </View>
       </ScrollView>
 

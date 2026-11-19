@@ -5,6 +5,15 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.119.1";
 import { corsHeaders } from "npm:@supabase/supabase-js@2.119.1/cors";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import {
+  languageName,
+  normalizeReview,
+  REVIEW_SCHEMA,
+  reviewMarkdown,
+  reviewTaskPrompt,
+  SYSTEM_PROMPT,
+  trainingStats,
+} from "../_shared/coach.ts";
 
 // Troca de modelo: só aqui
 const MODEL = "claude-opus-5-5";
@@ -28,6 +37,7 @@ const PERIODS = [7, 30, 60, 90, 0];
 const MAX_SESSIONS = 200;
 const DEFAULT_DAYS = 30;
 const UUID = /^[0-9a-f-]{36}$/;
+const MAX_EXERCISE_NAMES = 500;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type PhotoType = (typeof PHOTO_TYPES)[number];
 
@@ -73,14 +83,6 @@ const weekStart = (iso: string, tzOffset: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-// Mesma fórmula do app (Epley, até 12 reps)
-const oneRepMax = (weight: number, reps: number) =>
-  reps <= 0 || reps > 12 ? 0
-  : reps === 1 ? weight
-  : weight * (1 + reps / 30);
-
-const round = (value: number) => Math.round(value * 10) / 10;
-
 const dropNulls = (row: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value != null));
 
@@ -89,10 +91,10 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
   const since = days ? new Date(Date.now() - days * DAY_MS).toISOString() : new Date(0).toISOString();
   const since180 = day(new Date(Date.now() - 180 * DAY_MS).toISOString(), tzOffset);
 
-  const [profile, sessions, weights, measurements] = await Promise.all([
+  const [profile, sessions, weights, measurements, cardio, records] = await Promise.all([
     db
       .from("profiles")
-      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system")
+      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goal, experience, equipment, injuries")
       .eq("user_id", userId)
       .maybeSingle(),
     db
@@ -115,8 +117,17 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
       .select("measured_on, neck_cm, chest_cm, arm_cm, waist_cm, hips_cm, thigh_cm, calf_cm")
       .eq("user_id", userId)
       .order("measured_on"),
+    db
+      .from("cardio_sessions")
+      .select("kind, performed_on, duration_seconds, distance_m")
+      .eq("user_id", userId)
+      .gte("performed_on", day(since, tzOffset))
+      .order("performed_on")
+      .limit(MAX_SESSIONS),
+    // Melhor série por exercício, calculada no banco
+    db.rpc("ai_best_sets", { p_user_id: userId }),
   ]);
-  for (const result of [profile, sessions, weights, measurements]) {
+  for (const result of [profile, sessions, weights, measurements, cardio, records]) {
     if (result.error) throw result.error;
   }
 
@@ -149,6 +160,15 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
     };
   });
 
+  // Mesmos treinos em formato simples para as contas prontas
+  const statSessions = [...(sessions.data ?? [])].reverse().map((session) => ({
+    date: day(session.started_at, tzOffset),
+    exercises: session.session_exercises.map((exercise) => ({
+      name: exercise.name,
+      sets: exercise.session_sets.map((set) => ({ weight: set.weight, reps: set.reps, warmup: set.is_warmup })),
+    })),
+  }));
+
   const p = profile.data;
   return {
     profile:
@@ -160,47 +180,37 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
           weightKg: p.weight_kg,
           weeklyWorkoutGoal: p.weekly_goal || null,
           preferredUnits: p.unit_system,
+          trainingGoal: p.training_goal,
+          experience: p.experience,
+          equipment: p.equipment,
+          injuries: p.injuries?.trim() || null,
         })
       : {},
     periodDays: days || "all",
+    trainingStats: trainingStats(
+      statSessions,
+      p?.weekly_goal ?? null,
+      day(new Date().toISOString(), tzOffset),
+    ),
     sessionsInPeriod: sessionList,
     workingSetsPerMuscleByWeek: weeklySets,
-    personalRecords: await bestSets(db, userId, tzOffset),
+    personalRecords: Object.fromEntries(
+      (records.data ?? []).map((r: { name: string; weight: number; reps: number; e1rm: number; completed_at: string; max_reps: number }) => [
+        r.name,
+        { set: `${r.weight}kg x ${r.reps}`, e1rmKg: Number(r.e1rm), date: day(r.completed_at, tzOffset), maxReps: r.max_reps },
+      ]),
+    ),
+    cardioInPeriod: (cardio.data ?? []).map((row) =>
+      dropNulls({
+        date: row.performed_on,
+        kind: row.kind,
+        minutes: Math.round(row.duration_seconds / 60),
+        km: row.distance_m ? Math.round(row.distance_m / 100) / 10 : null,
+      }),
+    ),
     bodyWeightKgLast180Days: (weights.data ?? []).map((row) => `${row.measured_on}: ${row.weight_kg}`),
     bodyMeasurementsCm: (measurements.data ?? []).map(dropNulls),
   };
-}
-
-// Melhor série de todos os tempos por exercício (maior 1RM estimado) e mais reps
-async function bestSets(db: SupabaseClient, userId: string, tzOffset: number) {
-  const best: Record<string, { set: string; e1rmKg: number; date: string; maxReps: number }> = {};
-  const PAGE = 1000;
-  // até 20 mil séries; acima disso os PRs mais antigos ficam de fora
-  for (let from = 0; from < 20 * PAGE; from += PAGE) {
-    const { data, error } = await db
-      .from("session_sets")
-      .select("weight, reps, completed_at, session_exercises(name)")
-      .eq("user_id", userId)
-      .eq("is_warmup", false)
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) throw error;
-
-    for (const row of data) {
-      const name = (row.session_exercises as unknown as { name: string } | null)?.name;
-      if (!name) continue;
-      const e1rm = oneRepMax(row.weight, row.reps);
-      const current = (best[name] ??= { set: "", e1rmKg: -1, date: "", maxReps: 0 });
-      current.maxReps = Math.max(current.maxReps, row.reps);
-      if (e1rm > current.e1rmKg) {
-        current.e1rmKg = round(e1rm);
-        current.set = `${row.weight}kg x ${row.reps}`;
-        current.date = day(row.completed_at, tzOffset);
-      }
-    }
-    if (data.length < PAGE) break;
-  }
-  return best;
 }
 
 // Fotos escolhidas no app (até MAX_PHOTOS), da mais antiga à mais nova, como
@@ -270,51 +280,6 @@ async function loadPhotos(db: SupabaseClient, userId: string, photoIds: string[]
   return blocks;
 }
 
-const SYSTEM_PROMPT = `You are an experienced strength coach and exercise scientist reviewing one lifter's data from a workout-tracking app.
-
-Be complete, honest and specific. Point to real exercises, numbers and dates from the data, say plainly what is going well and what is not, and skip generic filler. If data is thin or missing for a section, say so in one line and keep conclusions proportional to the evidence.
-
-How to read the data:
-- All loads are in kg. A set is written "80kg x 8 @9": weight x reps, then RPE when logged. "W" marks a warm-up set; warm-ups are excluded from records and weekly set counts.
-- For bodyweight exercises the weight is only the added load (0kg = body weight alone).
-- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (lifter's local time). The current week may be incomplete.
-- personalRecords holds the all-time best set per exercise by estimated 1RM (Epley, up to 12 reps) and the most reps in a set.
-- Exercise notes are the lifter's own words.
-- Write loads in the lifter's preferred units (preferredUnits: "imperial" means lb, 1 kg = 2.2046 lb; otherwise kg).
-
-You are not a doctor. Make no diagnoses or medical claims, and for pain or health concerns recommend a qualified professional.`;
-
-const sectionsFor = (withPhotos: boolean) =>
-  [
-    "Summary",
-    "Strengths",
-    "Weak points",
-    "Muscle balance",
-    "Volume & recovery",
-    "Progression",
-    ...(withPhotos ? ["Body composition"] : []),
-    "Next 4 weeks",
-  ].join(", ");
-
-const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter covering the training in sessionsInPeriod: the last periodDays days, or the whole logged history when periodDays is "all" (at most the 200 most recent workouts).
-
-Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images, code or horizontal rules. Aim for roughly 700 to 1200 words.
-
-Sections, in this order: ${sectionsFor(withPhotos)}.
-- Next 4 weeks: a concrete plan with the weekly split, exercises, sets x reps, load or RPE targets, a progression rule, and what changes compared with what they do now.
-${
-  withPhotos ?
-    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose when they are labeled. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
-  : "- No photos were provided: do not include a body composition section."
-}
-
-Write everything, headings included, in ${languageName(language)}.`;
-
-const languageName = (language: string) =>
-  language === "pt-BR" ?
-    "Brazilian Portuguese (pt-BR), with exercise names in Portuguese"
-  : "English";
-
 const chatPrompt = (language: string) => `${SYSTEM_PROMPT}
 
 You already wrote a training review for this lifter; it is below with their current data. Now answer their follow-up questions about the review, their training and the data. Answer the question asked, directly, and stay consistent with the review unless the data shows it was wrong. Keep answers under about 300 words unless they ask for a full plan.
@@ -322,6 +287,27 @@ You already wrote a training review for this lifter; it is below with their curr
 Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images or code.
 
 Write in ${languageName(language)}.`;
+
+// Última análise do usuário, para o coach ver se a pessoa seguiu as ações.
+// A versão em JSON é menor; análise antiga (só markdown) vai cortada
+async function lastReview(db: SupabaseClient, userId: string) {
+  const { data, error } = await db
+    .from("ai_reviews")
+    .select("created_at, content, structured")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const s = data.structured as { summary?: string; actions?: unknown; plan?: { overview?: string } } | null;
+  return {
+    date: data.created_at.slice(0, 10),
+    ...(s ?
+      { summary: s.summary, actions: s.actions, planOverview: s.plan?.overview }
+    : { review: data.content.slice(0, 6000) }),
+  };
+}
 
 // Erros da Anthropic viram os códigos que o app entende
 function errorResponse(error: unknown) {
@@ -480,6 +466,7 @@ Deno.serve(async (req) => {
     reviewId?: unknown;
     question?: unknown;
     model?: unknown;
+    exerciseNames?: unknown;
   } = {};
   try {
     body = await req.json();
@@ -497,6 +484,13 @@ Deno.serve(async (req) => {
         .filter((id): id is string => typeof id === "string" && UUID.test(id))
         .slice(0, MAX_PHOTOS)
     : null;
+  // Nomes de exercício do app para o plano (catálogo + criados pelo usuário). App antigo não manda
+  const exerciseNames =
+    Array.isArray(body.exerciseNames) ?
+      body.exerciseNames
+        .filter((name): name is string => typeof name === "string" && name.length > 0 && name.length <= 80)
+        .slice(0, MAX_EXERCISE_NAMES)
+    : [];
   // Fusos reais vão de -14 h a +12 h; fora disso (ou app antigo) fica UTC
   const tzOffset =
     typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
@@ -526,7 +520,10 @@ Deno.serve(async (req) => {
     if (retryAt) return json({ error: "rate_limited", retryAt }, 429);
     slotClaimed = true;
 
-    const photos = includePhotos ? await loadPhotos(db, user.id, photoIds) : [];
+    const [photos, previousReview] = await Promise.all([
+      includePhotos ? loadPhotos(db, user.id, photoIds) : Promise.resolve([]),
+      lastReview(db, user.id),
+    ]);
     const withPhotos = photos.length > 0;
 
     const client = new Anthropic({ apiKey, maxRetries: 1 });
@@ -540,7 +537,8 @@ Deno.serve(async (req) => {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         thinking: { type: "adaptive" },
-        output_config: { effort: EFFORT },
+        // Resposta em JSON no formato de REVIEW_SCHEMA (cartões e plano no app)
+        output_config: { effort: EFFORT, format: { type: "json_schema", schema: REVIEW_SCHEMA } },
         system: SYSTEM_PROMPT,
         messages: [
           {
@@ -549,7 +547,7 @@ Deno.serve(async (req) => {
               ...photos,
               {
                 type: "text",
-                text: `Today is ${day(new Date().toISOString(), tzOffset)}. Lifter data (JSON):\n${JSON.stringify(input)}\n\n${taskPrompt(language, withPhotos)}`,
+                text: `Today is ${day(new Date().toISOString(), tzOffset)}. Lifter data (JSON):\n${JSON.stringify(previousReview ? { ...input, previousReview } : input)}\n\n${reviewTaskPrompt(language, withPhotos, !!previousReview, exerciseNames)}`,
               },
             ],
           },
@@ -562,11 +560,20 @@ Deno.serve(async (req) => {
       console.error("Recusa:", message.stop_details);
       return json({ error: "ai_failed" }, 502);
     }
-    const content = message.content
+    const text = message.content
       .flatMap((block) => (block.type === "text" ? [block.text] : []))
       .join("")
       .trim();
-    if (!content) return json({ error: "ai_failed" }, 502);
+    let structured;
+    try {
+      structured = normalizeReview(JSON.parse(text));
+    } catch {
+      // JSON cortado (max_tokens) ou inválido
+      console.error("Resposta fora do formato:", message.stop_reason, text.slice(0, 200));
+      return json({ error: "ai_failed" }, 502);
+    }
+    if (!structured.summary) return json({ error: "ai_failed" }, 502);
+    const content = reviewMarkdown(structured, language, input.profile.preferredUnits === "imperial");
 
     const review = {
       id: crypto.randomUUID(),
@@ -576,6 +583,7 @@ Deno.serve(async (req) => {
       included_photos: withPhotos,
       period_days: days,
       content,
+      structured,
       model: message.model,
     };
     const { error: saveError } = await db.from("ai_reviews").insert(review);

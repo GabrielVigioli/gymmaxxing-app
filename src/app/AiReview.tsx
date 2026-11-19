@@ -12,7 +12,9 @@ import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/i18n";
+import Markdown from "@/components/aiReview/Markdown";
 import PhotoPickerModal from "@/components/aiReview/PhotoPickerModal";
+import StructuredReview from "@/components/aiReview/StructuredReview";
 import {
   AiMessage,
   AiReview,
@@ -28,7 +30,6 @@ import {
   generateAiReview,
   shareClaudeReport,
 } from "@/lib/aiReview";
-import { MdSpan, parseMarkdown } from "@/utils/markdown";
 import { formatCardDate, formatSessionDate } from "@/utils/formatSessionDate";
 
 // Data com hora ("Fri, 2 Oct, 14:05"), para quando a próxima análise libera
@@ -36,57 +37,6 @@ const formatDateTime = (iso: string) => {
   const date = new Date(iso);
   return `${formatCardDate(iso)}, ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 };
-
-function Spans({ spans }: { spans: MdSpan[] }) {
-  return spans.map((span, index) =>
-    span.bold ?
-      <Text key={index} className="font-bold text-white">
-        {span.text}
-      </Text>
-    : span.text,
-  );
-}
-
-// Renderiza o markdown simples que a função pede ao modelo
-function Markdown({ content }: { content: string }) {
-  return (
-    <View>
-      {parseMarkdown(content).map((block, index) => {
-        if (block.type === "heading") {
-          return (
-            <Text
-              key={index}
-              className={`mb-2 mt-5 font-bold text-white ${block.level <= 2 ? "text-xl" : "text-lg"}`}
-            >
-              <Spans spans={block.spans} />
-            </Text>
-          );
-        }
-        if (block.type === "paragraph") {
-          return (
-            <Text key={index} className="mb-3 text-base leading-6 text-neutral-300">
-              <Spans spans={block.spans} />
-            </Text>
-          );
-        }
-        return (
-          <View
-            key={index}
-            className="mb-2 flex-row pr-2"
-            style={{ paddingLeft: block.indent * 16 }}
-          >
-            <Text className="w-6 text-base leading-6 text-green-500">
-              {block.type === "numbered" ? `${block.number}.` : "•"}
-            </Text>
-            <Text className="flex-1 text-base leading-6 text-neutral-300">
-              <Spans spans={block.spans} />
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 const CHAT_MODELS: ChatModel[] = ["opus", "sonnet", "haiku"];
 
@@ -513,7 +463,9 @@ export default function AiReviewScreen() {
                 </Pressable>
                 {open && (
                   <View className="border-t border-neutral-800 px-5 pb-5 pt-1">
-                    <Markdown content={review.content} />
+                    {review.structured ?
+                      <StructuredReview review={review.structured} />
+                    : <Markdown content={review.content} />}
                     <Text className="mt-4 text-xs text-neutral-500">
                       {t.aiReview.disclaimer}
                     </Text>

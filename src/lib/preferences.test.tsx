@@ -39,6 +39,10 @@ test("mapeia o perfil; valores inválidos viram padrão", async () => {
       birthYear: 1990,
       heightCm: null,
       weightKg: 70,
+      trainingGoal: null,
+      experience: null,
+      equipment: null,
+      injuries: "",
     },
     unitSystem: "imperial",
   });
@@ -54,6 +58,10 @@ test("conta sem linha de perfil ainda tem perfil padrão", async () => {
     birthYear: null,
     heightCm: null,
     weightKg: null,
+    trainingGoal: null,
+    experience: null,
+    equipment: null,
+    injuries: "",
   });
 });
 

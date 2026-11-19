@@ -14,6 +14,11 @@ import {
   type ReportPhoto,
 } from "@/utils/claudeReport";
 import { localDate } from "@/utils/dataExport";
+import { exercises as catalog } from "@/data/exercises";
+import { fetchCustomExercises } from "@/lib/customExercises";
+import type { CoachReview } from "../../supabase/functions/_shared/coach";
+
+export type { CoachReview, PlanDay, PlanExercise } from "../../supabase/functions/_shared/coach";
 
 export type AiReview = {
   id: string;
@@ -23,6 +28,8 @@ export type AiReview = {
   periodDays: number;
   content: string;
   model: string | null;
+  // Análise em JSON (cartões e plano); null nas análises antigas, só markdown
+  structured: CoachReview | null;
 };
 
 export type AiReviewError =
@@ -47,6 +54,7 @@ type Row = {
   period_days: number;
   content: string;
   model: string | null;
+  structured?: unknown;
 };
 
 const toAiReview = (row: Row): AiReview => ({
@@ -57,7 +65,14 @@ const toAiReview = (row: Row): AiReview => ({
   periodDays: row.period_days,
   content: row.content,
   model: row.model,
+  structured: (row.structured as CoachReview | null) ?? null,
 });
+
+// Catálogo e exercícios criados pelo usuário, em inglês como no banco
+async function exerciseNames() {
+  const custom = await fetchCustomExercises();
+  return [...catalog, ...custom].map((e) => e.name);
+}
 
 // Pede uma análise nova à Edge Function ai-review (pode levar 30 a 60 s).
 // A função monta os dados no servidor; o app só manda idioma, fotos escolhidas e fuso
@@ -74,6 +89,8 @@ export async function generateAiReview(
       photoIds,
       days,
       tzOffset: new Date().getTimezoneOffset(),
+      // Nomes que o plano pode usar: o botão "Usar este plano" acha cada um no catálogo
+      exerciseNames: await exerciseNames(),
     },
   });
   if (!error) return { review: toAiReview(data.review) };
@@ -180,7 +197,7 @@ export async function askAiReview(
 export async function fetchAiReviews(): Promise<AiReview[] | null> {
   const { data, error } = await supabase
     .from("ai_reviews")
-    .select("id, created_at, language, included_photos, period_days, content, model")
+    .select("id, created_at, language, included_photos, period_days, content, model, structured")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -242,7 +259,7 @@ async function buildReport(
     fetchBody(),
     supabase
       .from("profiles")
-      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system")
+      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goal, experience, equipment, injuries")
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
@@ -264,6 +281,10 @@ async function buildReport(
         weightKg: p.weight_kg,
         weeklyGoal: p.weekly_goal,
         unitSystem: p.unit_system,
+        trainingGoal: p.training_goal,
+        experience: p.experience,
+        equipment: p.equipment,
+        injuries: p.injuries,
       },
     sessions,
     weights,

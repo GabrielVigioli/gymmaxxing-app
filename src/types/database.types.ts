@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -97,6 +97,7 @@ export type Database = {
           language: string | null
           model: string | null
           period_days: number
+          structured: Json | null
           user_id: string
         }
         Insert: {
@@ -107,6 +108,7 @@ export type Database = {
           language?: string | null
           model?: string | null
           period_days?: number
+          structured?: Json | null
           user_id?: string
         }
         Update: {
@@ -117,6 +119,7 @@ export type Database = {
           language?: string | null
           model?: string | null
           period_days?: number
+          structured?: Json | null
           user_id?: string
         }
         Relationships: []
@@ -168,8 +171,8 @@ export type Database = {
           created_at: string
           id: string
           note: string | null
-          pose: string | null
           path: string
+          pose: string | null
           taken_at: string
           user_id: string
         }
@@ -177,8 +180,8 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
-          pose?: string | null
           path: string
+          pose?: string | null
           taken_at: string
           user_id?: string
         }
@@ -186,8 +189,8 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
-          pose?: string | null
           path?: string
+          pose?: string | null
           taken_at?: string
           user_id?: string
         }
@@ -253,6 +256,97 @@ export type Database = {
         }
         Relationships: []
       }
+      challenge_participants: {
+        Row: {
+          challenge_id: string
+          created_at: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          challenge_id: string
+          created_at?: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          challenge_id?: string
+          created_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "challenge_participants_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      challenge_results: {
+        Row: {
+          challenge_id: string
+          place: number
+          user_id: string
+        }
+        Insert: {
+          challenge_id: string
+          place: number
+          user_id: string
+        }
+        Update: {
+          challenge_id?: string
+          place?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "challenge_results_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      challenges: {
+        Row: {
+          created_at: string
+          creator_id: string
+          ends_at: string
+          finalized_at: string | null
+          id: string
+          leader_ids: string[] | null
+          metrics: string[]
+          name: string
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          creator_id: string
+          ends_at: string
+          finalized_at?: string | null
+          id?: string
+          leader_ids?: string[] | null
+          metrics: string[]
+          name: string
+          starts_at?: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          ends_at?: string
+          finalized_at?: string | null
+          id?: string
+          leader_ids?: string[] | null
+          metrics?: string[]
+          name?: string
+          starts_at?: string
+        }
+        Relationships: []
+      }
       custom_exercises: {
         Row: {
           created_at: string
@@ -276,6 +370,33 @@ export type Database = {
           id?: string
           muscle_group?: string
           name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      feed_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          event_id: string
+          event_type: string
+          owner_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          event_id: string
+          event_type: string
+          owner_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          event_id?: string
+          event_type?: string
+          owner_id?: string
           user_id?: string
         }
         Relationships: []
@@ -304,26 +425,70 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          checked: boolean
+          created_at: string
+          data: Json
+          dedupe_key: string
+          id: number
+          kind: string
+          request_id: number | null
+          tokens: string[] | null
+          user_id: string
+        }
+        Insert: {
+          checked?: boolean
+          created_at?: string
+          data?: Json
+          dedupe_key: string
+          id?: never
+          kind: string
+          request_id?: number | null
+          tokens?: string[] | null
+          user_id: string
+        }
+        Update: {
+          checked?: boolean
+          created_at?: string
+          data?: Json
+          dedupe_key?: string
+          id?: never
+          kind?: string
+          request_id?: number | null
+          tokens?: string[] | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_year: number | null
           created_at: string
+          equipment: string | null
+          experience: string | null
           height_cm: number | null
+          injuries: string | null
           is_private: boolean
           sex: string | null
+          training_goal: string | null
           unit_system: string
           updated_at: string
           user_id: string
-          weekly_goal: number
           username: string | null
+          weekly_goal: number
           weight_kg: number | null
         }
         Insert: {
           birth_year?: number | null
           created_at?: string
+          equipment?: string | null
+          experience?: string | null
           height_cm?: number | null
+          injuries?: string | null
           is_private?: boolean
           sex?: string | null
+          training_goal?: string | null
           unit_system?: string
           updated_at?: string
           user_id?: string
@@ -334,15 +499,40 @@ export type Database = {
         Update: {
           birth_year?: number | null
           created_at?: string
+          equipment?: string | null
+          experience?: string | null
           height_cm?: number | null
+          injuries?: string | null
           is_private?: boolean
           sex?: string | null
+          training_goal?: string | null
           unit_system?: string
           updated_at?: string
           user_id?: string
           username?: string | null
           weekly_goal?: number
           weight_kg?: number | null
+        }
+        Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          locale: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          locale?: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          locale?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -570,7 +760,112 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_best_sets: {
+        Args: { p_user_id: string }
+        Returns: {
+          completed_at: string
+          e1rm: number
+          max_reps: number
+          name: string
+          reps: number
+          weight: number
+        }[]
+      }
+      are_friends: { Args: { a: string; b: string }; Returns: boolean }
+      challenge_discoverable: {
+        Args: { p_challenge: string; p_user: string }
+        Returns: boolean
+      }
+      challenge_medals: { Args: { p_user: string }; Returns: Json }
+      challenge_metric_score: {
+        Args: { p_from: string; p_metric: string; p_to: string; p_user: string }
+        Returns: number
+      }
+      challenge_scoreboard: { Args: { p_id: string }; Returns: Json }
+      challenge_standings: {
+        Args: { p_id: string }
+        Returns: {
+          place: number
+          pts: number
+          user_id: string
+        }[]
+      }
+      claim_ai_chat_slot: {
+        Args: { p_limit: number; p_model: string; p_user_id: string }
+        Returns: boolean
+      }
+      claim_ai_review_slot: { Args: { p_user_id: string }; Returns: string }
+      create_challenge: {
+        Args: {
+          p_days: number
+          p_invitees: string[]
+          p_metrics: string[]
+          p_name: string
+        }
+        Returns: string
+      }
       delete_account: { Args: never; Returns: undefined }
+      delete_challenge: { Args: { p_id: string }; Returns: undefined }
+      duel_record: { Args: { p_friend: string }; Returns: Json }
+      finalize_challenge: { Args: { p_id: string }; Returns: undefined }
+      friend_feed: { Args: { p_before?: string }; Returns: Json }
+      friend_sessions: {
+        Args: { p_friend: string; p_limit?: number }
+        Returns: Json
+      }
+      friend_workouts: { Args: { p_friend: string }; Returns: Json }
+      join_challenge: { Args: { p_id: string }; Returns: undefined }
+      leave_challenge: { Args: { p_id: string }; Returns: undefined }
+      list_challenges: { Args: never; Returns: Json }
+      list_friendships: {
+        Args: never
+        Returns: {
+          direction: string
+          friendship_id: string
+          last_workout_at: string
+          status: string
+          user_id: string
+          username: string
+        }[]
+      }
+      notify: {
+        Args: { p_data: Json; p_key: string; p_kind: string; p_user: string }
+        Returns: undefined
+      }
+      nudge_friend: { Args: { p_friend: string }; Returns: boolean }
+      push_text: {
+        Args: { p_data: Json; p_kind: string; p_locale: string }
+        Returns: Json
+      }
+      register_push_token: {
+        Args: { p_locale: string; p_token: string }
+        Returns: undefined
+      }
+      release_ai_chat_slot: {
+        Args: { p_model: string; p_user_id: string }
+        Returns: undefined
+      }
+      remove_friendship: { Args: { p_other: string }; Returns: undefined }
+      respond_challenge_invite: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
+      respond_friend_request: {
+        Args: { p_accept: boolean; p_id: string }
+        Returns: undefined
+      }
+      run_social_jobs: { Args: never; Returns: undefined }
+      save_workout_session: {
+        Args: {
+          p_exercises: Json
+          p_finished_at: string
+          p_session_id: string
+          p_started_at: string
+          p_workout_id: string
+          p_workout_name: string
+        }
+        Returns: string
+      }
       save_workout_template: {
         Args: {
           p_estimated_time?: number | null
@@ -581,88 +876,38 @@ export type Database = {
         }
         Returns: string
       }
+      search_profiles: {
+        Args: { p_query: string }
+        Returns: {
+          user_id: string
+          username: string
+        }[]
+      }
+      send_friend_request: { Args: { p_username: string }; Returns: string }
+      set_username: { Args: { p_username: string }; Returns: undefined }
+      toggle_reaction: {
+        Args: {
+          p_emoji: string
+          p_event: string
+          p_owner: string
+          p_type: string
+        }
+        Returns: boolean
+      }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
+      update_workout_session: {
+        Args: { p_exercises: Json; p_session_id: string }
+        Returns: string
+      }
       weekly_leaderboard: {
         Args: { p_week_start: string }
         Returns: {
           is_me: boolean
           user_id: string
-          username: string | null
+          username: string
           volume: number
           workouts: number
         }[]
-      }
-      challenge_scoreboard: { Args: { p_id: string }; Returns: Json }
-      create_challenge: {
-        Args: {
-          p_days: number
-          p_invitees: string[]
-          p_metrics: string[]
-          p_name: string
-        }
-        Returns: string
-      }
-      join_challenge: { Args: { p_id: string }; Returns: undefined }
-      leave_challenge: { Args: { p_id: string }; Returns: undefined }
-      delete_challenge: { Args: { p_id: string }; Returns: undefined }
-      challenge_medals: { Args: { p_user: string }; Returns: Json }
-      friend_feed: { Args: { p_before?: string }; Returns: Json }
-      toggle_reaction: {
-        Args: { p_emoji: string; p_event: string; p_owner: string; p_type: string }
-        Returns: boolean
-      }
-      register_push_token: {
-        Args: { p_locale: string; p_token: string }
-        Returns: undefined
-      }
-      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
-      nudge_friend: { Args: { p_friend: string }; Returns: boolean }
-      duel_record: { Args: { p_friend: string }; Returns: Json }
-      list_challenges: { Args: never; Returns: Json }
-      respond_challenge_invite: {
-        Args: { p_accept: boolean; p_id: string }
-        Returns: undefined
-      }
-      friend_workouts: { Args: { p_friend: string }; Returns: Json }
-      friend_sessions: {
-        Args: { p_friend: string; p_limit?: number }
-        Returns: Json
-      }
-      list_friendships: {
-        Args: never
-        Returns: {
-          direction: string
-          friendship_id: string
-          last_workout_at: string | null
-          status: string
-          user_id: string
-          username: string
-        }[]
-      }
-      remove_friendship: { Args: { p_other: string }; Returns: undefined }
-      respond_friend_request: {
-        Args: { p_accept: boolean; p_id: string }
-        Returns: undefined
-      }
-      send_friend_request: { Args: { p_username: string }; Returns: string }
-      search_profiles: {
-        Args: { p_query: string }
-        Returns: { user_id: string; username: string }[]
-      }
-      set_username: { Args: { p_username: string }; Returns: undefined }
-      save_workout_session: {
-        Args: {
-          p_exercises: Json
-          p_finished_at: string
-          p_session_id: string
-          p_started_at: string
-          p_workout_id: string | null
-          p_workout_name: string
-        }
-        Returns: string
-      }
-      update_workout_session: {
-        Args: { p_exercises: Json; p_session_id: string }
-        Returns: string
       }
     }
     Enums: {
