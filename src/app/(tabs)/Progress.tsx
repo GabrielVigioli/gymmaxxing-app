@@ -27,6 +27,8 @@ import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import BodyMeasurementsCard from "@/components/progress/BodyMeasurementsCard";
 import CardioCard from "@/components/progress/CardioCard";
 import ChoiceChips from "@/components/progress/ChoiceChips";
+import ExercisePickerModal from "@/components/progress/ExercisePickerModal";
+import { Ionicons } from "@expo/vector-icons";
 import WorkoutProgress from "@/components/progress/WorkoutProgress";
 import MuscleProgress from "@/components/progress/MuscleProgress";
 import { StatSession } from "@/utils/progressBreakdown";
@@ -74,6 +76,7 @@ export default function ProgressScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [offline, setOffline] = useState(false);
   const [exerciseSeries, setExerciseSeries] = useState<ExerciseSeries[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<string | null>(
     null,
   );
@@ -198,6 +201,11 @@ export default function ProgressScreen() {
   const openSession = (sessionId: string) =>
     router.push({ pathname: "/SessionDetail", params: { sessionId } });
 
+  const liftItems = exerciseSeries.map(({ name, points }) => ({
+    key: name,
+    label: exerciseLabel(name),
+    count: points.length,
+  }));
   const selectedSeries = exerciseSeries.find(
     (item) => item.name === selectedExercise,
   );
@@ -384,13 +392,27 @@ export default function ProgressScreen() {
                 </Text>
 
                 <ChoiceChips
-                  items={exerciseSeries.map(({ name, points }) => ({
-                    key: name,
-                    label: exerciseLabel(name),
-                    count: points.length,
-                  }))}
+                  items={liftItems}
                   selected={selectedExercise}
                   onSelect={setSelectedExercise}
+                />
+                {/* Segunda opção: busca pelo nome, para listas longas */}
+                <Pressable
+                  onPress={() => setPickerOpen(true)}
+                  accessibilityRole="button"
+                  className="-mt-1 mb-4 flex-row items-center rounded-2xl border border-neutral-800 bg-[#151515] px-4 py-3 active:opacity-70"
+                >
+                  <Ionicons name="search" size={16} color="#A1A1AA" />
+                  <Text className="ml-2 text-sm text-neutral-400">
+                    {t.progress.searchLift}
+                  </Text>
+                </Pressable>
+                <ExercisePickerModal
+                  visible={pickerOpen}
+                  items={liftItems}
+                  selected={selectedExercise}
+                  onSelect={setSelectedExercise}
+                  onClose={() => setPickerOpen(false)}
                 />
 
                 <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">

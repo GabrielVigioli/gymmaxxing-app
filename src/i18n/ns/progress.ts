@@ -7,6 +7,9 @@ const en = {
   emptyText: "Finish a workout and your progress will show up here.",
   lifts: "Lifts",
   liftsHint: "Most trained first, with how many workouts had each",
+  findLift: "Find a lift",
+  searchLift: "Search lifts...",
+  noLiftMatch: "No lift with that name",
   metrics: {
     oneRepMax: {
       label: "Est. 1RM",
@@ -264,6 +267,9 @@ const pt: typeof en = {
   emptyText: "Termine um treino e seu progresso aparece aqui.",
   lifts: "Exercícios",
   liftsHint: "Os mais treinados primeiro, com quantos treinos tiveram cada um",
+  findLift: "Buscar exercício",
+  searchLift: "Buscar exercícios...",
+  noLiftMatch: "Nenhum exercício com esse nome",
   metrics: {
     oneRepMax: {
       label: "1RM est.",

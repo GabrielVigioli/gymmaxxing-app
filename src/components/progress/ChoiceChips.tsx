@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ScrollView, Pressable, Text } from "react-native";
 
 type ChoiceChipsProps = {
@@ -13,8 +14,18 @@ export default function ChoiceChips({
   selected,
   onSelect,
 }: ChoiceChipsProps) {
+  const scroll = useRef<ScrollView>(null);
+  const offsets = useRef<Record<string, number>>({});
+
+  // Escolhido pela busca pode estar fora da tela: rola até ele
+  useEffect(() => {
+    const x = selected ? offsets.current[selected] : undefined;
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - 16) });
+  }, [selected]);
+
   return (
     <ScrollView
+      ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerClassName="gap-2"
@@ -25,6 +36,9 @@ export default function ChoiceChips({
         return (
           <Pressable
             key={key}
+            onLayout={(event) => {
+              offsets.current[key] = event.nativeEvent.layout.x;
+            }}
             onPress={() => onSelect(key)}
             hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
