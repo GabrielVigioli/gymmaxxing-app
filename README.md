@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/GabrielVigioli/gymmaxxing-app/actions/workflows/ci.yml"><img src="https://github.com/GabrielVigioli/gymmaxxing-app/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo" alt="Expo SDK 57" />
   <img src="https://img.shields.io/badge/React%20Native-0.86-61DAFB?logo=react&logoColor=white" alt="React Native 0.86" />
   <img src="https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
@@ -105,13 +106,51 @@ Private progress photos with a pose guide, so photos stay comparable over time. 
 | 📶 **Offline-safe** | Finished workouts are kept and resent until they are saved |
 | 🌎 **Languages** | English and Brazilian Portuguese, metric and imperial units |
 
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Phone["📱 App (Expo)"]
+    UI["Screens<br/>src/app"] --> Lib["Data layer<br/>src/lib"]
+    UI --> Utils["Pure logic<br/>src/utils"]
+    UI <--> Active[("Workout in progress<br/>AsyncStorage")]
+    Lib <--> Queue[("Unsent workouts<br/>retry queue")]
+  end
+
+  subgraph Supabase["☁️ Supabase"]
+    Auth["Auth<br/>email + Google"]
+    RPC["save_workout_session<br/>one transaction,<br/>idempotent on session id"]
+    DB[("Postgres<br/>RLS on every table")]
+    Storage[("Private bucket<br/>progress photos")]
+    Fn["Edge Function<br/>ai-review"]
+    Cron["pg_cron job<br/>challenges, friend alerts"]
+  end
+
+  Lib --> Auth
+  Lib -->|finish workout| RPC --> DB
+  Lib -->|queries| DB
+  Lib -->|photos| Storage
+  Lib -->|AI review| Fn
+  Fn --> Claude["Claude API"]
+  Fn --> DB
+  Cron --> DB
+  Cron -->|pg_net| Push["Expo push service"] --> Phone
+```
+
+- **Logging a workout.** Every set is written to AsyncStorage as you go, so the workout survives the app being killed. The rest timer is stored as an end timestamp, with a local notification.
+- **Finishing a workout.** The app sends the session, its exercises and its sets to the `save_workout_session` RPC, which saves them in one transaction. The session id is a UUID made on the phone, so a retry never creates a duplicate.
+- **Offline.** If the save fails, the workout goes to a retry queue and is sent again when the app is back online.
+- **Security.** Row-level security is enabled on every table, and users can only read and change their own rows. Friends' data is read through security-definer functions that check the friendship. Progress photos live in a private storage bucket. The Claude API key only exists inside the Edge Function.
+- **Display.** The database stores names in English. Screens translate them at display time, so the same data works in both languages.
+
 ## Stack
 
 - [Expo](https://expo.dev) SDK 57, React Native 0.86, React 19 with the React Compiler
 - [Expo Router](https://docs.expo.dev/router/introduction/) (file-based routes in `src/app`)
 - [NativeWind](https://www.nativewind.dev) (Tailwind CSS for React Native)
 - [Supabase](https://supabase.com): auth, Postgres with row-level security, storage and an Edge Function
-- Jest for the pure logic in `src/utils`
+- Jest tests for the logic in `src/utils` and the data layer in `src/lib`
+- GitHub Actions runs lint, type check and tests, and applies every migration to a fresh database
 
 ## Getting started
 
