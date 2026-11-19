@@ -53,4 +53,5 @@ jobs:
             \$\$;"
       # RLS entre usuários, idempotência e atomicidade do save_workout_session, funções de amigos
       - name: Database tests
-        run: supabase db query --local -f supabase/tests/database.sql
+        # psql roda o arquivo inteiro (várias instruções numa transação); para no primeiro erro
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -f supabase/tests/database.sql
