@@ -7,9 +7,9 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Vibration,
 } from "react-native";
 import { useEffect, useRef, useState } from "react";
-import { Vibration } from "react-native";
 import { useKeepAwake } from "expo-keep-awake";
 import {
   ActiveWorkout,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/activeWorkout";
 import {
   ExerciseHistory,
+  PastSet,
   emptyHistory,
   loadExerciseHistory,
 } from "@/lib/exerciseHistory";
@@ -67,6 +68,7 @@ import {
   getRestSeconds,
 } from "@/utils/restTime";
 import { suggestProgression } from "@/utils/progression";
+import { suspiciousSession } from "@/utils/suspiciousSession";
 import {
   WorkoutContext,
   emptyWorkoutContext,
@@ -173,7 +175,7 @@ export default function ExecuteWorkoutScreen() {
   // Exercício com o campo de nota aberto (com nota escrita fica sempre aberto)
   const [notesOpenFor, setNotesOpenFor] = useState<string | null>(null);
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(UNKNOWN_REST_SECONDS);
   const [finishDialogVisible, setFinishDialogVisible] = useState(false);
@@ -283,6 +285,7 @@ export default function ExecuteWorkoutScreen() {
 
   useEffect(() => {
     mounted.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- falso positivo: na montagem getWorkout sempre espera o await de loadActiveWorkout antes do primeiro setState
     getWorkout();
     return () => {
       mounted.current = false;
@@ -296,6 +299,23 @@ export default function ExecuteWorkoutScreen() {
 
     return () => clearInterval(interval);
   }, []);
+
+  // Sessão anterior à última do exercício atual (só online), para a sugestão
+  // de descarga. Sem rede fica sem ela e a sugestão normal continua valendo
+  const currentName = session?.exercises[currentExerciseIndex]?.name;
+  const lastDate = currentName ? history.lastTime[currentName]?.date : undefined;
+  const [priorSets, setPriorSets] = useState<Record<string, PastSet[]>>({});
+  useEffect(() => {
+    if (!currentName || !lastDate) return;
+    let active = true;
+    loadExerciseHistory([currentName], lastDate).then((prior) => {
+      const sets = prior.lastTime[currentName]?.sets;
+      if (active && sets) setPriorSets((old) => ({ ...old, [currentName]: sets }));
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentName, lastDate]);
 
   useEffect(() => {
     const restingNow = restEndsAt !== null && now < restEndsAt;
@@ -464,8 +484,8 @@ export default function ExecuteWorkoutScreen() {
     return acc + exerciseVolume;
   }, 0);
 
-  const startRest = (seconds: number) => {
-    const start = Date.now();
+  // `start` vem do handler (Date.now lido no onPress), não daqui de dentro do render
+  const startRest = (seconds: number, start: number) => {
     setNow(start);
     setRestTotal(seconds);
     setRestEndsAt(start + seconds * 1000);
@@ -506,9 +526,9 @@ export default function ExecuteWorkoutScreen() {
   };
 
   // Aquecimento: não conta na meta de séries, só guarda carga e reps. Descanso curto
-  const logWarmup = () => {
+  const logWarmup = (at: number) => {
     const warmup: SetLog = {
-      id: `w${Date.now()}`,
+      id: `w${at}`,
       setNumber: warmupsDone + 1,
       weight,
       reps,
@@ -519,7 +539,7 @@ export default function ExecuteWorkoutScreen() {
       ...item,
       warmups: [...(item.warmups ?? []), warmup],
     }));
-    startRest(WARMUP_REST_SECONDS);
+    startRest(WARMUP_REST_SECONDS, at);
 
     const base = workingValues();
     if (warmupSlots > warmupsDone + 1) {
@@ -701,13 +721,13 @@ export default function ExecuteWorkoutScreen() {
     goToExercise(currentExerciseIndex + 1);
   };
 
-  const handleCompleteSet = () => {
+  const handleCompleteSet = (at: number) => {
     if (warming) {
-      logWarmup();
+      logWarmup(at);
       return;
     }
     const newSet: SetLog = {
-      id: String(Date.now()),
+      id: String(at),
       setNumber: currentSetNumber,
       weight,
       reps,
@@ -718,13 +738,14 @@ export default function ExecuteWorkoutScreen() {
     const isRecordSet = recordSetIndexes(
       [...exercise.sets, newSet],
       history.best[exercise.name],
+      isBodyweight(exercise.name),
     ).has(exercise.sets.length);
     if (isRecordSet) {
       setRecordFlash({
         exerciseName: exercise.name,
         weight,
         reps,
-        until: Date.now() + RECORD_FLASH_MS,
+        until: at + RECORD_FLASH_MS,
       });
     }
 
@@ -743,7 +764,7 @@ export default function ExecuteWorkoutScreen() {
     // Na última série fica no exercício para marcar o esforço; o botão vira
     // "Próximo exercício" e o descanso aparece depois de avançar
     if (!isWorkoutDone) {
-      startRest(getRestSeconds(exercise));
+      startRest(getRestSeconds(exercise), at);
     }
   };
 
@@ -792,12 +813,13 @@ export default function ExecuteWorkoutScreen() {
   const personalRecords = session.exercises
     .map((item) => ({
       name: item.name,
-      records: beatenRecords(item.sets, history.best[item.name]),
+      records: beatenRecords(item.sets, history.best[item.name], isBodyweight(item.name)),
     }))
     .filter((item) => item.records.length > 0);
   const recordSets = recordSetIndexes(
     exercise.sets,
     history.best[exercise.name],
+    isBodyweight(exercise.name),
   );
   const showRecordFlash = recordFlash !== null && now < recordFlash.until;
 
@@ -806,6 +828,7 @@ export default function ExecuteWorkoutScreen() {
     lastTimeForExercise?.sets,
     exercise.targetReps,
     unitSystem,
+    priorSets[exercise.name],
   );
   const usingSuggestion =
     suggestion !== null &&
@@ -1352,12 +1375,11 @@ export default function ExecuteWorkoutScreen() {
             <Pressable
               className="items-center justify-center rounded-2xl bg-green-500 active:opacity-80"
               style={{ height: ACTION_HEIGHT }}
-              onPress={
-                isAllDone ? () => setFinishDialogVisible(true)
-                : isExerciseDone ?
-                  goToNextExercise
-                : handleCompleteSet
-              }
+              onPress={() => {
+                if (isAllDone) setFinishDialogVisible(true);
+                else if (isExerciseDone) goToNextExercise();
+                else handleCompleteSet(Date.now());
+              }}
             >
               <Text className="text-center text-lg font-bold text-white">
                 {isAllDone ?
@@ -1424,7 +1446,18 @@ export default function ExecuteWorkoutScreen() {
         remainingSets={remainingSets}
         saving={saving}
         saveFailed={saveFailed}
+        suspicion={suspiciousSession(
+          elapsedSeconds,
+          session.exercises,
+          history.lastTime,
+          now,
+        )}
         onFinish={finishWorkout}
+        onDiscard={() => {
+          if (saving) return;
+          setFinishDialogVisible(false);
+          setDiscardDialogVisible(true);
+        }}
         onKeepGoing={() => {
           if (saving) return;
           setSaveFailed(false);

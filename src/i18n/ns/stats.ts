@@ -26,7 +26,10 @@ const en = {
       increase: "Go heavier today",
       repeat: "Repeat the weight",
       reps: "Build reps first",
+      deload: "Deload today",
     },
+    deload: (weight: string, lighter: string) =>
+      `Two sessions in a row at ${weight} were maxed out or short on reps. Drop to ${lighter} to recover and come back stronger.`,
     bodyweightMore: (best: number) =>
       `Best set last time was ${best} reps. Go for one more.`,
     bodyweightTarget: (reps: string, target: number) =>
@@ -74,7 +77,10 @@ const pt: typeof en = {
       increase: "Suba a carga hoje",
       repeat: "Repita a carga",
       reps: "Primeiro, mais reps",
+      deload: "Descarga hoje",
     },
+    deload: (weight: string, lighter: string) =>
+      `Duas sessões seguidas com ${weight} no limite ou sem bater as reps. Reduza para ${lighter} para recuperar e voltar mais forte.`,
     bodyweightMore: (best: number) =>
       `Sua melhor série da última vez teve ${best} reps. Tente uma a mais.`,
     bodyweightTarget: (reps: string, target: number) =>

@@ -124,6 +124,12 @@ const en = {
     saveFailed:
       "Couldn't save your workout. Check your connection and try again. Your sets are still here.",
     notYet: "Not yet",
+    suspect: {
+      short: "This workout lasted under a minute. Was it a test?",
+      duplicate: "This looks like the workout you saved a few hours ago.",
+      saveAnyway: "Save anyway",
+      discard: "Discard workout",
+    },
     keepTraining: "Keep training",
   },
   summary: {
@@ -303,6 +309,12 @@ const pt: typeof en = {
     saveFailed:
       "Não foi possível salvar seu treino. Confira sua conexão e tente de novo. Suas séries continuam aqui.",
     notYet: "Ainda não",
+    suspect: {
+      short: "Este treino durou menos de um minuto. Foi um teste?",
+      duplicate: "Parece o treino que você salvou há poucas horas.",
+      saveAnyway: "Salvar mesmo assim",
+      discard: "Descartar treino",
+    },
     keepTraining: "Continuar treinando",
   },
   summary: {

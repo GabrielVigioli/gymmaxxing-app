@@ -50,6 +50,7 @@ describe("FinishWorkoutSheet", () => {
     saveFailed: false,
     onFinish: jest.fn(),
     onKeepGoing: jest.fn(),
+    onDiscard: jest.fn(),
     ...over,
   });
 

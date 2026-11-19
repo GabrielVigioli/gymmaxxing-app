@@ -156,3 +156,46 @@ describe("suggestProgression", () => {
     expect(result!.weight / KG_PER_LB).toBeCloseTo(105, 6);
   });
 });
+
+describe("descarga", () => {
+  const hard = [set(100, 8, 10), set(100, 8, 10, 2)];
+  const missed = [set(100, 6, 9), set(100, 5, 9, 2)];
+
+  test("dois treinos seguidos no RPE máximo sugerem ~10% a menos", () => {
+    const result = suggestProgression(hard, 8, "metric", hard);
+    expect(result?.kind).toBe("deload");
+    expect(result?.weight).toBe(90);
+    expect(result?.reps).toBe(8);
+  });
+
+  test("duas vezes sem bater as reps na mesma carga também", () => {
+    expect(suggestProgression(missed, 8, "metric", missed)?.kind).toBe(
+      "deload",
+    );
+  });
+
+  test("arredonda para um passo de anilha e sempre fica abaixo", () => {
+    const light = [set(22.5, 8, 10)];
+    const result = suggestProgression(light, 8, "metric", light);
+    expect(result?.weight).toBe(20);
+    const mid = [set(5, 8, 10)];
+    expect(suggestProgression(mid, 8, "metric", mid)?.weight).toBe(4);
+  });
+
+  test("imperial desce em passos de 5 lbs", () => {
+    const heavy = [set(100 * KG_PER_LB, 8, 10)];
+    const result = suggestProgression(heavy, 8, "imperial", heavy);
+    expect(result?.weight).toBeCloseTo(90 * KG_PER_LB, 10);
+  });
+
+  test("não dispara com só uma sessão difícil, carga diferente ou sem histórico", () => {
+    const easy = [set(100, 8, 7)];
+    expect(suggestProgression(hard, 8, "metric", easy)?.kind).not.toBe(
+      "deload",
+    );
+    expect(
+      suggestProgression(hard, 8, "metric", [set(95, 8, 10)])?.kind,
+    ).not.toBe("deload");
+    expect(suggestProgression(hard, 8, "metric")?.kind).toBe("repeat");
+  });
+});
