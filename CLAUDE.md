@@ -9,7 +9,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm start` — Expo dev server (`npm run android` / `ios` / `web` to target a platform). Uses `expo-dev-client`, so native features may need a dev build (`eas.json` has `development`, `preview`, `production` profiles).
 - `npm run lint` — `expo lint`.
 - Type check: `npx tsc --noEmit` (strict mode, `@/*` → `src/*`).
-- No test runner is configured.
+- `npm test` — Jest (`jest-expo` preset); tests sit next to the code as `*.test.ts(x)`, shared mocks in `src/test`.
+- Database tests: `supabase/tests/database.sql` (RLS between users, `save_workout_session` retries and rollback). CI runs it on a fresh local Supabase.
+- CI (`.github/workflows/ci.yml`) runs lint, tsc, Jest, applies every migration to a fresh database, checks RLS on every public table and runs the database tests.
 
 Requires `.env` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
