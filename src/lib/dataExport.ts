@@ -83,6 +83,16 @@ export async function share(file: File, mimeType: string, UTI: string) {
   await Sharing.shareAsync(file.uri, { mimeType, UTI, dialogTitle: file.name });
 }
 
+// Gera o PDF e grava com nome legível no cache. Pede em base64 em vez de mover
+// o arquivo do Print: em alguns aparelhos o move é negado (sem permissão READ)
+export async function writePdf(html: string, name: string) {
+  const { base64 } = await Print.printToFileAsync({ html, base64: true });
+  const file = new File(Paths.cache, name);
+  file.create({ overwrite: true });
+  file.write(base64 ?? "", { encoding: "base64" });
+  return file;
+}
+
 function writeCsv(name: string, content: string) {
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
@@ -108,11 +118,9 @@ export async function exportData(kind: ExportKind, options: ExportOptions) {
   }
 
   const [sessions, { weights }] = await Promise.all([fetchAllSessions(), fetchBody()]);
-  const { uri } = await Print.printToFileAsync({
-    html: buildReportHtml(sessions, weights, options),
-  });
-  // O PDF sai com nome aleatório; renomeia para algo legível antes de compartilhar
-  const file = new File(Paths.cache, `gymmaxxing-report-${stamp}.pdf`);
-  await new File(uri).move(file, { overwrite: true });
+  const file = await writePdf(
+    buildReportHtml(sessions, weights, options),
+    `gymmaxxing-report-${stamp}.pdf`,
+  );
   return share(file, "application/pdf", "com.adobe.pdf");
 }

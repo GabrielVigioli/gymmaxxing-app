@@ -1,10 +1,9 @@
 import { Clipboard } from "react-native";
 import { File, Paths } from "expo-file-system";
-import * as Print from "expo-print";
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/currentUser";
-import { fetchAllSessions, fetchBody, share } from "@/lib/dataExport";
+import { fetchAllSessions, fetchBody, share, writePdf } from "@/lib/dataExport";
 import { fetchBodyPhotos } from "@/lib/bodyPhotos";
 import { Language } from "@/i18n";
 import {
@@ -286,11 +285,10 @@ export async function shareClaudeReport(
   const markdown = await buildReport(language, labels, photos, days);
   if (markdown === null) return "no_data";
 
-  const { uri } = await Print.printToFileAsync({
-    html: buildClaudeReportHtml(markdown, photos, language),
-  });
-  const file = new File(Paths.cache, `gymmaxxing-claude-${localDate(new Date().toISOString())}.pdf`);
-  await new File(uri).move(file, { overwrite: true });
+  const file = await writePdf(
+    buildClaudeReportHtml(markdown, photos, language),
+    `gymmaxxing-claude-${localDate(new Date().toISOString())}.pdf`,
+  );
   await share(file, "application/pdf", "com.adobe.pdf");
   return "shared";
 }
