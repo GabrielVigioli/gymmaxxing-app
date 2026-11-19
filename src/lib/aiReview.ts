@@ -40,6 +40,7 @@ export type AiReviewError =
   | "unauthorized"
   | "busy"
   | "chat_limit"
+  | "not_enabled"
   | "failed";
 
 export type GenerateResult =
@@ -97,6 +98,15 @@ export async function generateAiReview(
   return invokeError(error);
 }
 
+// Se a conta pode usar a análise no app (a função libera só os ids em AI_ALLOWED_USERS).
+// Na dúvida (offline, função antiga) esconde: o relatório em PDF continua para todos
+export async function aiReviewEnabled(): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke("ai-review", {
+    body: { action: "status" },
+  });
+  return !error && data?.enabled === true;
+}
+
 // Erro da Edge Function no código que a tela mostra
 async function invokeError(error: unknown): Promise<{ error: AiReviewError; retryAt?: string }> {
   if (error instanceof FunctionsFetchError) return { error: "offline" };
@@ -109,6 +119,7 @@ async function invokeError(error: unknown): Promise<{ error: AiReviewError; retr
       return { error: "rate_limited", retryAt: body.retryAt };
     }
     if (body?.error === "chat_limit") return { error: "chat_limit" };
+    if (body?.error === "ai_not_enabled") return { error: "not_enabled" };
     if (body?.error === "no_data") return { error: "no_data" };
     if (body?.error === "ai_busy") return { error: "busy" };
     if (response.status === 401) return { error: "unauthorized" };

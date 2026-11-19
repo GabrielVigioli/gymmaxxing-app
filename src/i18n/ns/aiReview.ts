@@ -59,6 +59,7 @@ const en = {
     failed: "Couldn't generate the review. Try again in a few minutes.",
     chat_limit:
       "You used all of today's questions for this model. Pick another one or come back tomorrow.",
+    not_enabled: "The in-app review isn't available for your account. Use the report above.",
   },
   history: "Past reviews",
   historyEmpty: "No reviews yet.",
@@ -156,6 +157,7 @@ const pt: typeof en = {
     failed: "Não deu para gerar a análise. Tente de novo em alguns minutos.",
     chat_limit:
       "Você usou todas as perguntas de hoje neste modelo. Escolha outro ou volte amanhã.",
+    not_enabled: "A análise no app não está disponível para a sua conta. Use o relatório acima.",
   },
   history: "Análises anteriores",
   historyEmpty: "Nenhuma análise ainda.",

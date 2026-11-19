@@ -53,6 +53,18 @@ const CHAT_MODELS = {
 type ChatModel = keyof typeof CHAT_MODELS;
 const MAX_QUESTION_CHARS = 2000;
 const CHAT_MAX_TOKENS = 16000;
+// Mensagens anteriores reenviadas no chat (as mais recentes): o custo por pergunta não cresce sem fim
+const CHAT_HISTORY_LIMIT = 20;
+
+// Quem pode usar a IA dentro do app: ids separados por vírgula no secret AI_ALLOWED_USERS.
+// Vazio ou não configurado = todos (padrão para quem clona o projeto). Os outros usuários
+// continuam com o relatório em PDF, que vai para a conta Claude deles.
+const allowedUsers = () =>
+  (Deno.env.get("AI_ALLOWED_USERS") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+const aiEnabledFor = (userId: string) => {
+  const allowed = allowedUsers();
+  return allowed.length === 0 || allowed.includes(userId);
+};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -355,14 +367,16 @@ async function chat(
   if (reviewError) throw reviewError;
   if (!review) return json({ error: "not_found" }, 404);
 
-  const { data: history, error: historyError } = await db
+  const { data: recent, error: historyError } = await db
     .from("ai_messages")
     .select("role, content")
     .eq("review_id", review.id)
-    .order("created_at");
+    .order("created_at", { ascending: false })
+    .limit(CHAT_HISTORY_LIMIT);
   if (historyError) throw historyError;
-  const input = await buildInput(db, userId, tzOffset, review.period_days);
+  const history = (recent ?? []).reverse();
 
+  // Reserva a pergunta antes das consultas pesadas; se algo falhar antes de pagar, devolve
   const { data: claimed, error: claimError } = await db.rpc("claim_ai_chat_slot", {
     p_user_id: userId,
     p_model: key,
@@ -373,6 +387,7 @@ async function chat(
 
   let paid = false;
   try {
+    const input = await buildInput(db, userId, tzOffset, review.period_days);
     const client = new Anthropic({ apiKey, maxRetries: 1 });
     const message = await client.beta.messages
       .stream({
@@ -495,6 +510,10 @@ Deno.serve(async (req) => {
   const tzOffset =
     typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
 
+  // O app pergunta antes de mostrar a análise no app; sem permissão, mostra só o PDF
+  if (body.action === "status") return json({ enabled: aiEnabledFor(user.id) });
+  if (!aiEnabledFor(user.id)) return json({ error: "ai_not_enabled" }, 403);
+
   if (body.action === "chat") {
     try {
       return await chat(db, apiKey, user.id, body, language, tzOffset);
@@ -569,7 +588,8 @@ Deno.serve(async (req) => {
       structured = normalizeReview(JSON.parse(text));
     } catch {
       // JSON cortado (max_tokens) ou inválido
-      console.error("Resposta fora do formato:", message.stop_reason, text.slice(0, 200));
+      // Só metadados: o texto pode ter dados de saúde do usuário
+      console.error("Resposta fora do formato:", message.stop_reason, `${text.length} caracteres`);
       return json({ error: "ai_failed" }, 502);
     }
     if (!structured.summary) return json({ error: "ai_failed" }, 502);
