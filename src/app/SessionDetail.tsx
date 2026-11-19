@@ -94,7 +94,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
 }
 
 const inputClass =
-  "h-10 rounded-lg border border-neutral-700 bg-neutral-900 px-2 text-center text-base font-semibold text-white";
+  "h-10 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-0 text-center text-base font-semibold text-white";
 
 // Um exercício no modo edição: carga, reps e RPE por série, apagar/adicionar
 // série, nota e apagar o exercício

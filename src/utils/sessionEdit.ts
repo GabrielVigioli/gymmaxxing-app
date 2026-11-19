@@ -60,7 +60,8 @@ export const toEditSet = (
   },
   system: UnitSystem,
 ): EditSet => {
-  const weight = String(toDisplayWeight(set.weight, system));
+  // Sem carga fica vazio: o campo mostra o placeholder ("BW" no peso do corpo)
+  const weight = set.weight > 0 ? String(toDisplayWeight(set.weight, system)) : "";
   return {
     key: set.id,
     isWarmup: set.isWarmup,

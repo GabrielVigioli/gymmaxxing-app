@@ -110,3 +110,15 @@ describe("toUpdatePayload", () => {
     expect(payload[0].sets).toEqual([]);
   });
 });
+
+describe("toEditSet", () => {
+  test("carga zero vira campo vazio e volta como 0 ao salvar", () => {
+    const set = saved("p", 0, 12);
+    expect(set.weight).toBe("");
+    const [payload] = toUpdatePayload(
+      [{ ...exercise([set]), name: "Push Up" }],
+      "metric",
+    );
+    expect(payload.sets[0].weight).toBe(0);
+  });
+});
