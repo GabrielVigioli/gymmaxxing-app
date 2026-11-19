@@ -83,7 +83,7 @@ drop policy if exists "Users can insert their own body photos" on public.body_ph
 create policy "Users can insert their own body photos" on public.body_photos
   for insert with check (
     (select auth.uid()) = user_id
-    and path like (select auth.uid())::text || '/%'
+    and path ~ ('^' || (select auth.uid())::text || '/[0-9a-f-]{36}\.jpg$')
   );
 
 drop policy if exists "Users can update their own body photos" on public.body_photos;
@@ -91,7 +91,7 @@ create policy "Users can update their own body photos" on public.body_photos
   for update using ((select auth.uid()) = user_id)
   with check (
     (select auth.uid()) = user_id
-    and path like (select auth.uid())::text || '/%'
+    and path ~ ('^' || (select auth.uid())::text || '/[0-9a-f-]{36}\.jpg$')
   );
 
 drop policy if exists "Users can delete their own body photos" on public.body_photos;

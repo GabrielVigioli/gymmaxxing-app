@@ -1,6 +1,6 @@
 -- Notas por exercício do treino feito (ex.: "banco no furo 4", "dor no ombro").
 alter table public.session_exercises
-  add column if not exists notes text;
+  add column if not exists notes text check (char_length(notes) <= 1000);
 
 -- save_workout_session passa a gravar notes (cada exercício do JSON pode trazer
 -- "notes"; vazio vira nulo). O resto continua igual, idempotente em p_session_id.
@@ -52,7 +52,7 @@ begin
       (v_exercise->>'target_sets')::integer,
       (v_exercise->>'target_reps')::integer,
       (v_exercise->>'target_weight')::numeric,
-      nullif(btrim(v_exercise->>'notes'), '')
+      left(nullif(btrim(v_exercise->>'notes'), ''), 1000)
     )
     returning id into v_session_exercise_id;
 

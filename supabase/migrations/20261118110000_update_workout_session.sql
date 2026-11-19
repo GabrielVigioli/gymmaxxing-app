@@ -19,11 +19,11 @@ declare
   v_position integer := 0;
   v_session_exercise_id uuid;
 begin
-  -- Só o dono edita; o "for update" segura edições simultâneas da mesma sessão
+  -- Só o dono edita. Sem "for update": com RLS ele exige política de UPDATE em
+  -- workout_sessions, que não existe, e a sessão sempre pareceria não encontrada
   select finished_at into v_finished_at
   from workout_sessions
-  where id = p_session_id and user_id = auth.uid()
-  for update;
+  where id = p_session_id and user_id = auth.uid();
 
   if not found then
     raise exception 'Session not found' using errcode = 'P0002';
@@ -56,7 +56,7 @@ begin
       (v_exercise->>'target_sets')::integer,
       (v_exercise->>'target_reps')::integer,
       (v_exercise->>'target_weight')::numeric,
-      nullif(btrim(v_exercise->>'notes'), '')
+      left(nullif(btrim(v_exercise->>'notes'), ''), 1000)
     )
     returning id into v_session_exercise_id;
 

@@ -13,7 +13,6 @@ const MODEL = "claude-opus-5-5";
 const EFFORT = "medium";
 // Inclui o raciocínio; a análise em si fica em ~3 a 5 mil tokens
 const MAX_TOKENS = 32000;
-const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PHOTO_BUCKET = "progress-photos";
 // Limite da API da Anthropic por imagem
@@ -194,7 +193,8 @@ async function loadPhotos(db: SupabaseClient, userId: string) {
   for (const [index, row] of rows.entries()) {
     // O caminho vem de uma linha que o próprio usuário grava: só aceita arquivo da
     // pasta dele, senão a chave de serviço baixaria a foto de outra pessoa
-    if (!row.path.startsWith(`${userId}/`)) continue;
+    // Formato exato {uid}/{uuid}.jpg: bloqueia "uid/../outro/..."
+    if (!new RegExp(`^${userId}/[0-9a-f-]{36}\\.jpg$`).test(row.path)) continue;
     const { data: blob, error } = await db.storage.from(PHOTO_BUCKET).download(row.path);
     if (error || !blob || blob.size > MAX_PHOTO_BYTES) {
       console.error("Foto ignorada:", row.id, error ?? `tamanho ${blob?.size}`);
@@ -288,25 +288,22 @@ Deno.serve(async (req) => {
   const language = body.language === "pt-BR" ? "pt-BR" : "en";
   const includePhotos = body.includePhotos === true;
 
+  // Vaga reservada e ainda não paga: se a chamada falhar antes da resposta, devolve
+  let slotClaimed = false;
+  let paid = false;
   try {
-    // Limite: 1 análise por 24 h
-    // ponytail: duas chamadas simultâneas podem passar juntas; trava por usuário se virar abuso
-    const { data: recent, error: recentError } = await db
-      .from("ai_reviews")
-      .select("created_at")
-      .eq("user_id", user.id)
-      .gte("created_at", new Date(Date.now() - COOLDOWN_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1);
-    if (recentError) throw recentError;
-    if (recent.length > 0) {
-      const retryAt = new Date(Date.parse(recent[0].created_at) + COOLDOWN_MS).toISOString();
-      return json({ error: "rate_limited", retryAt }, 429);
-    }
-
     const input = await buildInput(db, user.id);
-    // Sem treino no período não há o que analisar (e não gasta a chamada)
+    // Sem treino no período não há o que analisar (e não gasta a vaga)
     if (input.sessionsLast30Days.length === 0) return json({ error: "no_data" }, 422);
+
+    // Limite: 1 análise por 24 h, reservado de forma atômica em ai_review_usage
+    // (apagar uma análise do histórico não libera outra)
+    const { data: retryAt, error: claimError } = await db.rpc("claim_ai_review_slot", {
+      p_user_id: user.id,
+    });
+    if (claimError) throw claimError;
+    if (retryAt) return json({ error: "rate_limited", retryAt }, 429);
+    slotClaimed = true;
 
     const photos = includePhotos ? await loadPhotos(db, user.id) : [];
     const withPhotos = photos.length > 0;
@@ -338,6 +335,7 @@ Deno.serve(async (req) => {
         ],
       })
       .finalMessage();
+    paid = true;
 
     if (message.stop_reason === "refusal") {
       console.error("Recusa:", message.stop_details);
@@ -364,6 +362,11 @@ Deno.serve(async (req) => {
 
     return json({ review });
   } catch (error) {
+    // Falhou antes de receber a resposta (nada pago): devolve a vaga
+    if (slotClaimed && !paid) {
+      const { error: releaseError } = await db.from("ai_review_usage").delete().eq("user_id", user.id);
+      if (releaseError) console.error("Erro ao liberar a vaga:", releaseError);
+    }
     if (
       error instanceof Anthropic.RateLimitError ||
       error instanceof Anthropic.InternalServerError ||
