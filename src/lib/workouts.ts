@@ -10,7 +10,7 @@ type WorkoutRow = Tables<"workouts"> & {
   workout_exercises: Tables<"workout_exercises">[];
 };
 
-const toWorkout = (row: WorkoutRow): Workout => {
+export const toWorkout = (row: WorkoutRow): Workout => {
   const exercises: WorkoutExercise[] = row.workout_exercises.map(
     (exercise) => ({
       id: exercise.id,

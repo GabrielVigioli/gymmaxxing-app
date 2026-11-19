@@ -216,6 +216,7 @@ export async function fetchChallengeMedals(
     console.log("Erro ao buscar medalhas:", error);
     return null;
   }
+  if (!data) return null;
   const json = data as { first: number; second: number; third: number };
   return {
     first: Number(json.first),
@@ -233,6 +234,7 @@ export async function fetchDuelRecord(
     console.log("Erro ao buscar duelo:", error);
     return null;
   }
+  if (!data) return null;
   const json = data as { wins: number; losses: number };
   return { wins: Number(json.wins), losses: Number(json.losses) };
 }

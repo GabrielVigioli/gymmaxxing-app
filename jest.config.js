@@ -4,6 +4,7 @@ process.env.TZ = "America/New_York";
 
 module.exports = {
   preset: "jest-expo",
+  setupFiles: ["<rootDir>/jest.setup.js"],
   moduleNameMapper: {
     // Mock oficial: o módulo nativo não existe no Jest
     "^@react-native-async-storage/async-storage$":
