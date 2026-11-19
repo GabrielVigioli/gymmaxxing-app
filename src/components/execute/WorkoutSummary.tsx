@@ -74,10 +74,7 @@ function useCountUp(target: number, animate: boolean) {
   const [value, setValue] = useState(animate ? 0 : target);
 
   useEffect(() => {
-    if (!animate) {
-      setValue(target);
-      return;
-    }
+    if (!animate) return;
 
     let frame: number;
     const start = Date.now();
@@ -96,7 +93,8 @@ function useCountUp(target: number, animate: boolean) {
     return () => cancelAnimationFrame(frame);
   }, [target, animate]);
 
-  return value;
+  // Sem animação mostra o alvo direto (sem precisar sincronizar o estado)
+  return animate ? value : target;
 }
 
 function StatTile({

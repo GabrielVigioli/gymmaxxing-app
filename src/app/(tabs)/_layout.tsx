@@ -10,9 +10,8 @@ import { openFromNotification, registerPush } from "@/lib/pushNotifications";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const tabIcon =
-  (active: IconName, inactive: IconName) =>
-  ({
+const tabIcon = (active: IconName, inactive: IconName) => {
+  function TabIcon({
     focused,
     color,
     size,
@@ -20,9 +19,13 @@ const tabIcon =
     focused: boolean;
     color: ColorValue;
     size: number;
-  }) => (
-    <Ionicons name={focused ? active : inactive} size={size} color={color} />
-  );
+  }) {
+    return (
+      <Ionicons name={focused ? active : inactive} size={size} color={color} />
+    );
+  }
+  return TabIcon;
+};
 
 // Atualiza o badge de pedidos; falha de rede só deixa o número antigo
 const refreshIncoming = () => listFriendships().catch(() => {});

@@ -111,9 +111,8 @@ export default function OnboardingScreen() {
     Partial<Record<MeasurementKey, string>>
   >({});
 
-  useEffect(() => {
-    if (!isEdit || !profile || prefilled) return;
-
+  // Edição: preenche uma vez quando o perfil chega (ajuste de estado durante o render, sem efeito)
+  if (isEdit && profile && !prefilled) {
     setName(profile.name);
     setUnitSystem(profile.unitSystem);
     setSex(profile.sex);
@@ -121,7 +120,7 @@ export default function OnboardingScreen() {
     if (profile.heightCm) setHeightCm(profile.heightCm);
     if (profile.weightKg) setWeightKg(profile.weightKg);
     setPrefilled(true);
-  }, [isEdit, profile, prefilled]);
+  }
 
   const imperialHeight = cmToFeetInches(heightCm);
 
