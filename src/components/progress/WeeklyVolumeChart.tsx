@@ -13,6 +13,9 @@ type WeeklyVolumeChartProps = {
   // A janela toda (ex.: 8 semanas); as vazias antes do primeiro treino somem
   weeks: WeekVolume[];
   unitSystem: UnitSystem;
+  // Por músculo o mesmo gráfico mostra séries; sem isso é volume
+  title?: string;
+  formatValue?: (value: number) => string;
 };
 
 const CHART_HEIGHT = 110;
@@ -34,6 +37,8 @@ const formatWeek = (weekStart: number) => {
 export default function WeeklyVolumeChart({
   weeks: allWeeks,
   unitSystem,
+  title,
+  formatValue = (value) => formatVolume(value, unitSystem),
 }: WeeklyVolumeChartProps) {
   const { t } = useI18n();
   // As barras mantêm a largura da janela toda e crescem da esquerda,
@@ -72,7 +77,7 @@ export default function WeeklyVolumeChart({
   return (
     <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
       <Text className="text-lg font-bold text-white">
-        {t.progress.weeklyVolume.title}
+        {title ?? t.progress.weeklyVolume.title}
       </Text>
 
       <View className="mt-3 flex-row items-end justify-between">
@@ -81,7 +86,7 @@ export default function WeeklyVolumeChart({
             className="text-3xl font-bold text-white"
             style={{ fontVariant: ["tabular-nums"] }}
           >
-            {formatVolume(active.volume, unitSystem)}
+            {formatValue(active.volume)}
           </Text>
           <Text className="mt-1 text-sm text-neutral-500">
             {isCurrentWeek ?
@@ -94,7 +99,7 @@ export default function WeeklyVolumeChart({
         {isCurrentWeek && before ?
           <View className="items-end">
             <Text className="text-sm font-semibold text-neutral-300">
-              {formatVolume(before.volume, unitSystem)}
+              {formatValue(before.volume)}
             </Text>
             <Text className="mt-1 text-xs text-neutral-500">
               {t.progress.weeklyVolume.lastWeek}

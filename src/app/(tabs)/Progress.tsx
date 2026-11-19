@@ -6,7 +6,7 @@ import {
   Pressable,
 } from "react-native";
 import { useCallback, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { Href, router, useFocusEffect } from "expo-router";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/utils/formatTime";
 import { formatSessionDate } from "@/utils/formatSessionDate";
@@ -26,6 +26,10 @@ import WeeklyMuscleSets from "@/components/progress/WeeklyMuscleSets";
 import BodyWeightCard from "@/components/progress/BodyWeightCard";
 import BodyMeasurementsCard from "@/components/progress/BodyMeasurementsCard";
 import CardioCard from "@/components/progress/CardioCard";
+import ChoiceChips from "@/components/progress/ChoiceChips";
+import WorkoutProgress from "@/components/progress/WorkoutProgress";
+import MuscleProgress from "@/components/progress/MuscleProgress";
+import { StatSession } from "@/utils/progressBreakdown";
 import { BodyWeightEntry, fetchBodyWeights } from "@/lib/bodyWeight";
 import { cached, orThrow } from "@/lib/cache";
 import { getCurrentUser } from "@/lib/currentUser";
@@ -36,6 +40,16 @@ import { exerciseLabel, useI18n } from "@/i18n";
 type Metric = "oneRepMax" | "heaviest" | "volume";
 
 const METRICS: Metric[] = ["oneRepMax", "heaviest", "volume"];
+
+type Tab = "overview" | "workouts" | "muscles" | "body";
+const TABS: Tab[] = ["overview", "workouts", "muscles", "body"];
+
+// Telas de fotos e análise por IA; o cast é porque as rotas tipadas só
+// passam a conhecê-las quando os arquivos existem
+const BODY_LINKS = [
+  { href: "/BodyPhotos" as Href, emoji: "📷", key: "photos" },
+  { href: "/AiReview" as Href, emoji: "🧠", key: "aiReview" },
+] as const;
 
 const WEEKS_SHOWN = 8;
 const HISTORY_PAGE_SIZE = 10;
@@ -53,7 +67,9 @@ type HistoryItem = {
 
 export default function ProgressScreen() {
   const { t } = useI18n();
+  const [tab, setTab] = useState<Tab>("overview");
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [sessions, setSessions] = useState<StatSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -152,6 +168,24 @@ export default function ProgressScreen() {
 
     setLoadFailed(false);
     setHistory(items);
+    setSessions(
+      data.map((session) => ({
+        id: session.id,
+        startedAt: session.started_at,
+        finishedAt: session.finished_at,
+        workoutId: session.workout_id,
+        workoutName: session.workout_name,
+        exercises: session.session_exercises.map((exercise) => ({
+          name: exercise.name,
+          muscleGroup: exercise.muscle_group,
+          sets: exercise.session_sets.map((set) => ({
+            weight: set.weight,
+            reps: set.reps,
+            isWarmup: set.is_warmup,
+          })),
+        })),
+      })),
+    );
     setExerciseSeries(series);
     setSelectedExercise((prev) =>
       prev && series.some((item) => item.name === prev) ?
@@ -179,7 +213,7 @@ export default function ProgressScreen() {
 
   const weeklyMuscleSets = computeWeeklyMuscleSets(history);
 
-  const bodyWeightCard = (
+  const bodySection = (
     <View className="gap-8">
       <BodyWeightCard
         entries={bodyWeights}
@@ -191,7 +225,27 @@ export default function ProgressScreen() {
         }}
       />
       <BodyMeasurementsCard />
-      <CardioCard />
+      <View className="gap-4">
+        {BODY_LINKS.map(({ href, emoji, key }) => (
+          <Pressable
+            key={key}
+            onPress={() => router.push(href)}
+            accessibilityRole="button"
+            className="flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-5 active:opacity-80"
+          >
+            <Text className="mr-4 text-3xl">{emoji}</Text>
+            <View className="flex-1">
+              <Text className="text-lg font-bold text-white">
+                {t.progress.bodyLinks[key]}
+              </Text>
+              <Text className="mt-0.5 text-sm text-neutral-400">
+                {t.progress.bodyLinks[`${key}Hint`]}
+              </Text>
+            </View>
+            <Text className="text-2xl text-neutral-500">›</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 
@@ -225,9 +279,42 @@ export default function ProgressScreen() {
           </Text>
         </View>
 
+        <View
+          accessibilityRole="tablist"
+          className="mb-8 flex-row rounded-xl border border-neutral-800 bg-[#151515] p-1"
+        >
+          {TABS.map((value) => (
+            <Pressable
+              key={value}
+              onPress={() => setTab(value)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === value }}
+              className={
+                tab === value ?
+                  "flex-1 rounded-lg bg-neutral-800 py-2.5"
+                : "flex-1 rounded-lg py-2.5"
+              }
+            >
+              <Text
+                numberOfLines={1}
+                className={
+                  tab === value ?
+                    "text-center text-sm font-semibold text-white"
+                  : "text-center text-sm font-semibold text-neutral-500"
+                }
+              >
+                {t.progress.tabs[value]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
         {offline && !loading && <OfflineHint />}
 
-        {loading ?
+        {tab === "body" ?
+          bodySection
+        : loading ?
           <View className="items-center justify-center rounded-3xl border border-neutral-800 bg-[#151515] py-12">
             <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-green-500/10">
               <ActivityIndicator size="small" color="#22c55e" />
@@ -264,8 +351,20 @@ export default function ProgressScreen() {
                 {t.progress.emptyText}
               </Text>
             </View>
-            <View className="mt-8">{bodyWeightCard}</View>
+            {tab === "overview" && (
+              <View className="mt-8">
+                <CardioCard />
+              </View>
+            )}
           </>
+        : tab === "workouts" ?
+          <WorkoutProgress
+            sessions={sessions}
+            unitSystem={unitSystem}
+            onOpenSession={openSession}
+          />
+        : tab === "muscles" ?
+          <MuscleProgress sessions={sessions} unitSystem={unitSystem} />
         : <View>
             <View className="mb-8">
               <WorkoutCalendar sessions={history} onDayPress={openSession} />
@@ -284,37 +383,15 @@ export default function ProgressScreen() {
                   {t.progress.liftsHint}
                 </Text>
 
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerClassName="gap-2"
-                  className="mb-4"
-                >
-                  {exerciseSeries.map(({ name, points }) => (
-                    <Pressable
-                      key={name}
-                      onPress={() => setSelectedExercise(name)}
-                      className={
-                        name === selectedExercise ?
-                          "flex-row items-center rounded-full border border-green-500 bg-green-500/10 px-4 py-2"
-                        : "flex-row items-center rounded-full border border-neutral-800 bg-[#151515] px-4 py-2"
-                      }
-                    >
-                      <Text
-                        className={
-                          name === selectedExercise ?
-                            "font-semibold text-green-500"
-                          : "font-semibold text-neutral-300"
-                        }
-                      >
-                        {exerciseLabel(name)}
-                      </Text>
-                      <Text className="ml-1.5 text-xs text-neutral-500">
-                        {points.length}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+                <ChoiceChips
+                  items={exerciseSeries.map(({ name, points }) => ({
+                    key: name,
+                    label: exerciseLabel(name),
+                    count: points.length,
+                  }))}
+                  selected={selectedExercise}
+                  onSelect={setSelectedExercise}
+                />
 
                 <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-5">
                   <View className="flex-row rounded-xl bg-[#0A0A0A] p-1">
@@ -365,7 +442,9 @@ export default function ProgressScreen() {
               </View>
             )}
 
-            <View className="mb-8">{bodyWeightCard}</View>
+            <View className="mb-8">
+              <CardioCard />
+            </View>
 
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="text-xl font-bold text-white">
