@@ -67,6 +67,21 @@ Heaviest weight, estimated 1RM and volume for each lift, with a shareable card. 
 </details>
 
 <details>
+<summary><b>📤 Share cards</b></summary>
+<br />
+
+Share a finished workout or a new personal record as an image card for stories. Pick a color or put your own photo behind it.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/share-workout.png" width="200" alt="Workout card" /><br /><sub>Workout card</sub></td>
+    <td align="center"><img src="docs/screenshots/share-workout-blue.png" width="200" alt="Workout card, blue" /><br /><sub>Workout card, blue</sub></td>
+    <td align="center"><img src="docs/screenshots/share-pr.png" width="200" alt="PR card, orange" /><br /><sub>PR card, orange</sub></td>
+  </tr>
+</table>
+</details>
+
+<details>
 <summary><b>📸 Progress photos and AI review</b></summary>
 <br />
 
@@ -85,7 +100,7 @@ Private progress photos with a pose guide, so photos stay comparable over time. 
 | --- | --- |
 | 👥 **Friends** | Follow friends, see their workouts and compete in challenges |
 | 🏃 **Cardio** | Runs, walks and rides with GPS |
-| 📤 **Exports** | CSV and PDF exports of your data |
+| 📄 **Exports** | CSV and PDF exports of your data |
 | 🔔 **Reminders** | Workout reminders and an Android home screen widget |
 | 📶 **Offline-safe** | Finished workouts are kept and resent until they are saved |
 | 🌎 **Languages** | English and Brazilian Portuguese, metric and imperial units |
