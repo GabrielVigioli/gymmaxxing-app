@@ -176,3 +176,17 @@ test("HTML: markdown escapado e fotos com legenda da função", () => {
     "(only photo)",
   );
 });
+
+test("datas no fuso do celular: treino às 23h30 de domingo fica no domingo", () => {
+  // Domingo, 22/11, 23h30 locais; em UTC pode já ser segunda
+  const late = new Date(2026, 10, 22, 23, 30);
+  const md = buildClaudeReport(
+    input({
+      now: new Date(2026, 10, 22, 23, 45),
+      sessions: [session({ startedAt: late.toISOString(), finishedAt: late.toISOString() })],
+    }),
+  );
+  expect(md).toContain("Today is 2026-11-22.");
+  expect(md).toContain("#### 2026-11-22 · Push");
+  expect(section(md, "workingSetsPerMuscleByWeek")).toBe("- 2026-11-16: Chest 2");
+});

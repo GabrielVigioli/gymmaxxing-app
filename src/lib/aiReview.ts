@@ -57,13 +57,14 @@ const toAiReview = (row: Row): AiReview => ({
 });
 
 // Pede uma análise nova à Edge Function ai-review (pode levar 30 a 60 s).
-// A função monta os dados no servidor; o app só manda idioma e consentimento
+// A função monta os dados no servidor; o app só manda idioma, consentimento e fuso
 export async function generateAiReview(
   language: Language,
   includePhotos: boolean,
 ): Promise<GenerateResult> {
   const { data, error } = await supabase.functions.invoke("ai-review", {
-    body: { language, includePhotos },
+    // Fuso do celular: os dias do relatório batem com os do app
+    body: { language, includePhotos, tzOffset: new Date().getTimezoneOffset() },
   });
   if (!error) return { review: toAiReview(data.review) };
 

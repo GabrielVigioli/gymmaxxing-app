@@ -45,7 +45,7 @@ Be complete, honest and specific. Point to real exercises, numbers and dates fro
 How to read the data:
 - All loads are in kg. A set is written "80kg x 8 @9": weight x reps, then RPE when logged. "W" marks a warm-up set; warm-ups are excluded from records and weekly set counts.
 - For bodyweight exercises the weight is only the added load (0kg = body weight alone).
-- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (UTC). The current week may be incomplete.
+- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (lifter's local time). The current week may be incomplete.
 - personalRecords holds the all-time best set per exercise by estimated 1RM (Epley, up to 12 reps) and the most reps in a set.
 - Exercise notes are the lifter's own words.
 - Write loads in the lifter's preferred units (preferredUnits: "imperial" means lb, 1 kg = 2.2046 lb; otherwise kg).
@@ -80,14 +80,16 @@ Write everything, headings included, in ${language === "pt-BR" ? "Brazilian Port
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Dia UTC, como a função
-const day = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+// Dia no fuso do celular, como o peso corporal: treino às 23h não vira o dia seguinte
+const localDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const day = (iso: string) => localDay(new Date(iso));
 
-// Segunda-feira (UTC) da semana da data
+// Segunda-feira da semana da data, no fuso do celular
 const weekStart = (iso: string) => {
   const date = new Date(iso);
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return day(date.toISOString());
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return localDay(date);
 };
 
 const round = (value: number) => Math.round(value * 10) / 10;

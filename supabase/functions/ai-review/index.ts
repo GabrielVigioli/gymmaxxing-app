@@ -36,13 +36,17 @@ const serviceKey = () => {
   return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 };
 
-const day = (iso: string) => iso.slice(0, 10);
+// Dia no fuso do celular. tzOffset = getTimezoneOffset() do app, em minutos (UTC - local)
+const localDate = (iso: string, tzOffset: number) =>
+  new Date(Date.parse(iso) - tzOffset * 60_000);
+const day = (iso: string, tzOffset: number) =>
+  localDate(iso, tzOffset).toISOString().slice(0, 10);
 
-// Segunda-feira (UTC) da semana da data
-const weekStart = (iso: string) => {
-  const date = new Date(iso);
+// Segunda-feira da semana da data, no fuso do celular
+const weekStart = (iso: string, tzOffset: number) => {
+  const date = localDate(iso, tzOffset);
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return day(date.toISOString());
+  return date.toISOString().slice(0, 10);
 };
 
 // Mesma fórmula do app (Epley, até 12 reps)
@@ -57,9 +61,9 @@ const dropNulls = (row: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value != null));
 
 // Tudo filtrado por user_id: a chave de serviço ignora RLS
-async function buildInput(db: SupabaseClient, userId: string) {
+async function buildInput(db: SupabaseClient, userId: string, tzOffset: number) {
   const since30 = new Date(Date.now() - 30 * DAY_MS).toISOString();
-  const since180 = day(new Date(Date.now() - 180 * DAY_MS).toISOString());
+  const since180 = day(new Date(Date.now() - 180 * DAY_MS).toISOString(), tzOffset);
 
   const [profile, sessions, weights, measurements] = await Promise.all([
     db
@@ -94,9 +98,9 @@ async function buildInput(db: SupabaseClient, userId: string) {
   // Séries de trabalho (sem aquecimento) por músculo principal, por semana
   const weeklySets: Record<string, Record<string, number>> = {};
   const sessionList = (sessions.data ?? []).map((session) => {
-    const week = (weeklySets[weekStart(session.started_at)] ??= {});
+    const week = (weeklySets[weekStart(session.started_at, tzOffset)] ??= {});
     return {
-      date: day(session.started_at),
+      date: day(session.started_at, tzOffset),
       workout: session.workout_name,
       minutes: Math.round(
         (Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000,
@@ -135,14 +139,14 @@ async function buildInput(db: SupabaseClient, userId: string) {
       : {},
     sessionsLast30Days: sessionList,
     workingSetsPerMuscleByWeek: weeklySets,
-    personalRecords: await bestSets(db, userId),
+    personalRecords: await bestSets(db, userId, tzOffset),
     bodyWeightKgLast180Days: (weights.data ?? []).map((row) => `${row.measured_on}: ${row.weight_kg}`),
     bodyMeasurementsCm: (measurements.data ?? []).map(dropNulls),
   };
 }
 
 // Melhor série de todos os tempos por exercício (maior 1RM estimado) e mais reps
-async function bestSets(db: SupabaseClient, userId: string) {
+async function bestSets(db: SupabaseClient, userId: string, tzOffset: number) {
   const best: Record<string, { set: string; e1rmKg: number; date: string; maxReps: number }> = {};
   const PAGE = 1000;
   // ponytail: até 20 mil séries; acima disso os PRs mais antigos ficam de fora
@@ -165,7 +169,7 @@ async function bestSets(db: SupabaseClient, userId: string) {
       if (e1rm > current.e1rmKg) {
         current.e1rmKg = round(e1rm);
         current.set = `${row.weight}kg x ${row.reps}`;
-        current.date = day(row.completed_at);
+        current.date = day(row.completed_at, tzOffset);
       }
     }
     if (data.length < PAGE) break;
@@ -226,7 +230,7 @@ Be complete, honest and specific. Point to real exercises, numbers and dates fro
 How to read the data:
 - All loads are in kg. A set is written "80kg x 8 @9": weight x reps, then RPE when logged. "W" marks a warm-up set; warm-ups are excluded from records and weekly set counts.
 - For bodyweight exercises the weight is only the added load (0kg = body weight alone).
-- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (UTC). The current week may be incomplete.
+- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (lifter's local time). The current week may be incomplete.
 - personalRecords holds the all-time best set per exercise by estimated 1RM (Epley, up to 12 reps) and the most reps in a set.
 - Exercise notes are the lifter's own words.
 - Write loads in the lifter's preferred units (preferredUnits: "imperial" means lb, 1 kg = 2.2046 lb; otherwise kg).
@@ -279,7 +283,7 @@ Deno.serve(async (req) => {
   const user = auth.user;
   if (!user) return json({ error: "unauthorized" }, 401);
 
-  let body: { language?: unknown; includePhotos?: unknown } = {};
+  let body: { language?: unknown; includePhotos?: unknown; tzOffset?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -287,12 +291,15 @@ Deno.serve(async (req) => {
   }
   const language = body.language === "pt-BR" ? "pt-BR" : "en";
   const includePhotos = body.includePhotos === true;
+  // Fusos reais vão de -14 h a +12 h; fora disso (ou app antigo) fica UTC
+  const tzOffset =
+    typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
 
   // Vaga reservada e ainda não paga: se a chamada falhar antes da resposta, devolve
   let slotClaimed = false;
   let paid = false;
   try {
-    const input = await buildInput(db, user.id);
+    const input = await buildInput(db, user.id, tzOffset);
     // Sem treino no período não há o que analisar (e não gasta a vaga)
     if (input.sessionsLast30Days.length === 0) return json({ error: "no_data" }, 422);
 
@@ -328,7 +335,7 @@ Deno.serve(async (req) => {
               ...photos,
               {
                 type: "text",
-                text: `Today is ${day(new Date().toISOString())}. Lifter data (JSON):\n${JSON.stringify(input)}\n\n${taskPrompt(language, withPhotos)}`,
+                text: `Today is ${day(new Date().toISOString(), tzOffset)}. Lifter data (JSON):\n${JSON.stringify(input)}\n\n${taskPrompt(language, withPhotos)}`,
               },
             ],
           },
