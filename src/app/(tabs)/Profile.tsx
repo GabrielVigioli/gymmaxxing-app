@@ -10,6 +10,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Avatar } from "@/components/social/SocialUi";
 import { supabase } from "@/lib/supabase";
+import { deleteAllBodyPhotos } from "@/lib/bodyPhotos";
 import { unregisterPush } from "@/lib/pushNotifications";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import MuscleMap, { MuscleRow } from "@/components/profile/MuscleMap";
@@ -200,6 +201,13 @@ export default function ProfileScreen() {
 
     setDeletingAccount(true);
     setDeleteFailed(false);
+
+    // Fotos do shape ficam no Storage, que não apaga em cascata com a conta
+    if (!(await deleteAllBodyPhotos())) {
+      setDeletingAccount(false);
+      setDeleteFailed(true);
+      return;
+    }
 
     const { error } = await supabase.rpc("delete_account");
 
