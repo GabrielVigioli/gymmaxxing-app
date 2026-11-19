@@ -32,6 +32,7 @@ export type AiReviewError =
   | "no_data"
   | "unauthorized"
   | "busy"
+  | "chat_limit"
   | "failed";
 
 export type GenerateResult =
@@ -67,7 +68,11 @@ export async function generateAiReview(
     body: { language, includePhotos, tzOffset: new Date().getTimezoneOffset() },
   });
   if (!error) return { review: toAiReview(data.review) };
+  return invokeError(error);
+}
 
+// Erro da Edge Function no código que a tela mostra
+async function invokeError(error: unknown): Promise<{ error: AiReviewError; retryAt?: string }> {
   if (error instanceof FunctionsFetchError) return { error: "offline" };
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
@@ -77,12 +82,89 @@ export async function generateAiReview(
     if (body?.error === "rate_limited") {
       return { error: "rate_limited", retryAt: body.retryAt };
     }
+    if (body?.error === "chat_limit") return { error: "chat_limit" };
     if (body?.error === "no_data") return { error: "no_data" };
     if (body?.error === "ai_busy") return { error: "busy" };
     if (response.status === 401) return { error: "unauthorized" };
   }
-  console.log("Erro ao gerar análise por IA:", error);
+  console.log("Erro na função ai-review:", error);
   return { error: "failed" };
+}
+
+// --- Chat sobre uma análise ---
+
+export type ChatModel = "opus" | "sonnet" | "haiku";
+
+// Perguntas por dia (UTC) em cada modelo. Só para mostrar: quem limita é a
+// função ai-review (CHAT_MODELS), mantenha os dois iguais
+export const CHAT_LIMITS: Record<ChatModel, number> = { opus: 2, sonnet: 5, haiku: 10 };
+
+export type AiMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+};
+
+type MessageRow = { id: string; role: string; content: string; created_at: string };
+
+const toAiMessage = (row: MessageRow): AiMessage => ({
+  id: row.id,
+  role: row.role === "user" ? "user" : "assistant",
+  content: row.content,
+  createdAt: row.created_at,
+});
+
+export async function fetchAiMessages(reviewId: string): Promise<AiMessage[] | null> {
+  const { data, error } = await supabase
+    .from("ai_messages")
+    .select("id, role, content, created_at")
+    .eq("review_id", reviewId)
+    .order("created_at");
+
+  if (error) {
+    console.log("Erro ao buscar conversa da análise:", error);
+    return null;
+  }
+  return data.map(toAiMessage);
+}
+
+// Perguntas já feitas hoje (UTC) em cada modelo
+export async function fetchChatUsage(): Promise<Record<ChatModel, number>> {
+  const used = { opus: 0, sonnet: 0, haiku: 0 };
+  const { data, error } = await supabase
+    .from("ai_chat_usage")
+    .select("model, count")
+    .eq("day", new Date().toISOString().slice(0, 10));
+
+  if (error) console.log("Erro ao buscar uso do chat:", error);
+  for (const row of data ?? []) {
+    if (row.model in used) used[row.model as ChatModel] = row.count;
+  }
+  return used;
+}
+
+export type AskResult = { messages: AiMessage[] } | { error: AiReviewError };
+
+// Pergunta e resposta voltam juntas, já salvas no histórico
+export async function askAiReview(
+  reviewId: string,
+  question: string,
+  model: ChatModel,
+  language: Language,
+): Promise<AskResult> {
+  const { data, error } = await supabase.functions.invoke("ai-review", {
+    body: {
+      action: "chat",
+      reviewId,
+      question,
+      model,
+      language,
+      tzOffset: new Date().getTimezoneOffset(),
+    },
+  });
+  if (!error) return { messages: data.messages.map(toAiMessage) };
+  return invokeError(error);
 }
 
 // Mais recente primeiro

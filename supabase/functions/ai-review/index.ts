@@ -20,6 +20,19 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type PhotoType = (typeof PHOTO_TYPES)[number];
 
+// Chat sobre uma análise: o usuário escolhe o modelo por pergunta. Limite por
+// dia (UTC) de cada modelo; o app mostra os mesmos números (CHAT_LIMITS em
+// src/lib/aiReview.ts)
+const CHAT_MODELS = {
+  opus: { id: "claude-opus-5-5", dailyLimit: 2, fallbacks: true },
+  sonnet: { id: "claude-sonnet-5-5", dailyLimit: 5, fallbacks: true },
+  // Haiku não tem fallback no servidor
+  haiku: { id: "claude-haiku-5-5", dailyLimit: 10, fallbacks: false },
+} as const;
+type ChatModel = keyof typeof CHAT_MODELS;
+const MAX_QUESTION_CHARS = 2000;
+const CHAT_MAX_TOKENS = 16000;
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -261,7 +274,147 @@ ${
   : "- No photos were provided: do not include a body composition section."
 }
 
-Write everything, headings included, in ${language === "pt-BR" ? "Brazilian Portuguese (pt-BR), with exercise names in Portuguese" : "English"}.`;
+Write everything, headings included, in ${languageName(language)}.`;
+
+const languageName = (language: string) =>
+  language === "pt-BR" ?
+    "Brazilian Portuguese (pt-BR), with exercise names in Portuguese"
+  : "English";
+
+const chatPrompt = (language: string) => `${SYSTEM_PROMPT}
+
+You already wrote a training review for this lifter; it is below with their current data. Now answer their follow-up questions about the review, their training and the data. Answer the question asked, directly, and stay consistent with the review unless the data shows it was wrong. Keep answers under about 300 words unless they ask for a full plan.
+
+Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images or code.
+
+Write in ${languageName(language)}.`;
+
+// Erros da Anthropic viram os códigos que o app entende
+function errorResponse(error: unknown) {
+  if (
+    error instanceof Anthropic.RateLimitError ||
+    error instanceof Anthropic.InternalServerError ||
+    error instanceof Anthropic.APIConnectionError
+  ) {
+    console.error("Anthropic indisponível:", error.message);
+    return json({ error: "ai_busy" }, 503);
+  }
+  if (error instanceof Anthropic.APIError) {
+    console.error(`Erro da Anthropic ${error.status}:`, error.message);
+    return json({ error: "ai_failed" }, 502);
+  }
+  console.error("Erro na análise:", error);
+  return json({ error: "server_error" }, 500);
+}
+
+// Uma pergunta sobre uma análise: manda a análise, os dados atuais e a conversa
+// até aqui, e guarda pergunta e resposta em ai_messages
+async function chat(
+  db: SupabaseClient,
+  apiKey: string,
+  userId: string,
+  body: { reviewId?: unknown; question?: unknown; model?: unknown },
+  language: string,
+  tzOffset: number,
+) {
+  const key = body.model as ChatModel;
+  const model = typeof body.model === "string" && Object.hasOwn(CHAT_MODELS, key) ?
+    CHAT_MODELS[key] : null;
+  const question = typeof body.question === "string" ? body.question.trim() : "";
+  if (!model || !question || question.length > MAX_QUESTION_CHARS || typeof body.reviewId !== "string") {
+    return json({ error: "bad_request" }, 400);
+  }
+
+  // A análise tem que ser do usuário (a chave de serviço ignora RLS)
+  const { data: review, error: reviewError } = await db
+    .from("ai_reviews")
+    .select("id, content")
+    .eq("id", body.reviewId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (reviewError) throw reviewError;
+  if (!review) return json({ error: "not_found" }, 404);
+
+  const { data: history, error: historyError } = await db
+    .from("ai_messages")
+    .select("role, content")
+    .eq("review_id", review.id)
+    .order("created_at");
+  if (historyError) throw historyError;
+  const input = await buildInput(db, userId, tzOffset);
+
+  const { data: claimed, error: claimError } = await db.rpc("claim_ai_chat_slot", {
+    p_user_id: userId,
+    p_model: key,
+    p_limit: model.dailyLimit,
+  });
+  if (claimError) throw claimError;
+  if (!claimed) return json({ error: "chat_limit", model: key }, 429);
+
+  let paid = false;
+  try {
+    const client = new Anthropic({ apiKey, maxRetries: 1 });
+    const message = await client.beta.messages
+      .stream({
+        model: model.id,
+        max_tokens: CHAT_MAX_TOKENS,
+        ...(model.fallbacks ?
+          { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+        : {}),
+        thinking: { type: "adaptive" },
+        output_config: { effort: "medium" },
+        // Dados e análise num bloco em cache: as perguntas seguintes leem do cache
+        system: [
+          { type: "text", text: chatPrompt(language) },
+          {
+            type: "text",
+            text: `Today is ${day(new Date().toISOString(), tzOffset)}. Lifter data (JSON):\n${JSON.stringify(input)}\n\nYour review:\n${review.content}`,
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+        messages: [
+          ...history.map((row) => ({
+            role: row.role as "user" | "assistant",
+            content: row.content,
+          })),
+          { role: "user" as const, content: question },
+        ],
+      })
+      .finalMessage();
+    paid = true;
+
+    const content = message.content
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("")
+      .trim();
+    if (message.stop_reason === "refusal" || !content) {
+      console.error("Chat sem resposta:", message.stop_reason, message.stop_details);
+      return json({ error: "ai_failed" }, 502);
+    }
+
+    // +1 ms na resposta mantém a ordem pergunta, resposta
+    const now = Date.now();
+    const messages = [
+      { role: "user", content: question, model: null, created_at: new Date(now).toISOString() },
+      { role: "assistant", content, model: message.model, created_at: new Date(now + 1).toISOString() },
+    ].map((row) => ({ ...row, id: crypto.randomUUID(), review_id: review.id, user_id: userId }));
+    const { error: saveError } = await db.from("ai_messages").insert(messages);
+    // Já foi paga: devolve mesmo se não salvou
+    if (saveError) console.error("Erro ao salvar mensagens:", saveError);
+
+    return json({ messages });
+  } catch (error) {
+    // Falhou antes de receber a resposta (nada pago): devolve a pergunta
+    if (!paid) {
+      const { error: releaseError } = await db.rpc("release_ai_chat_slot", {
+        p_user_id: userId,
+        p_model: key,
+      });
+      if (releaseError) console.error("Erro ao liberar a pergunta:", releaseError);
+    }
+    throw error;
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -283,7 +436,15 @@ Deno.serve(async (req) => {
   const user = auth.user;
   if (!user) return json({ error: "unauthorized" }, 401);
 
-  let body: { language?: unknown; includePhotos?: unknown; tzOffset?: unknown } = {};
+  let body: {
+    action?: unknown;
+    language?: unknown;
+    includePhotos?: unknown;
+    tzOffset?: unknown;
+    reviewId?: unknown;
+    question?: unknown;
+    model?: unknown;
+  } = {};
   try {
     body = await req.json();
   } catch {
@@ -294,6 +455,14 @@ Deno.serve(async (req) => {
   // Fusos reais vão de -14 h a +12 h; fora disso (ou app antigo) fica UTC
   const tzOffset =
     typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
+
+  if (body.action === "chat") {
+    try {
+      return await chat(db, apiKey, user.id, body, language, tzOffset);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
 
   // Vaga reservada e ainda não paga: se a chamada falhar antes da resposta, devolve
   let slotClaimed = false;
@@ -374,19 +543,6 @@ Deno.serve(async (req) => {
       const { error: releaseError } = await db.from("ai_review_usage").delete().eq("user_id", user.id);
       if (releaseError) console.error("Erro ao liberar a vaga:", releaseError);
     }
-    if (
-      error instanceof Anthropic.RateLimitError ||
-      error instanceof Anthropic.InternalServerError ||
-      error instanceof Anthropic.APIConnectionError
-    ) {
-      console.error("Anthropic indisponível:", error.message);
-      return json({ error: "ai_busy" }, 503);
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error(`Erro da Anthropic ${error.status}:`, error.message);
-      return json({ error: "ai_failed" }, 502);
-    }
-    console.error("Erro na análise:", error);
-    return json({ error: "server_error" }, 500);
+    return errorResponse(error);
   }
 });

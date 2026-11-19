@@ -5,18 +5,25 @@ import {
   ScrollView,
   Switch,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/i18n";
 import {
+  AiMessage,
   AiReview,
   AiReviewError,
+  askAiReview,
+  CHAT_LIMITS,
+  ChatModel,
   copyClaudeReport,
   deleteAiReview,
+  fetchAiMessages,
   fetchAiReviews,
+  fetchChatUsage,
   generateAiReview,
   shareClaudeReport,
 } from "@/lib/aiReview";
@@ -76,6 +83,142 @@ function Markdown({ content }: { content: string }) {
           </View>
         );
       })}
+    </View>
+  );
+}
+
+const CHAT_MODELS: ChatModel[] = ["opus", "sonnet", "haiku"];
+
+// Conversa sobre uma análise: perguntas com o modelo escolhido, salvas no histórico
+function ReviewChat({ reviewId }: { reviewId: string }) {
+  const { t, language } = useI18n();
+  // null = carregando; false = falhou
+  const [messages, setMessages] = useState<AiMessage[] | null | false>(null);
+  const [used, setUsed] = useState<Record<ChatModel, number> | null>(null);
+  const [model, setModel] = useState<ChatModel>("sonnet");
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState<string | null>(null);
+  const [error, setError] = useState<AiReviewError | null>(null);
+
+  useEffect(() => {
+    fetchAiMessages(reviewId).then((data) => setMessages(data ?? false));
+    fetchChatUsage().then(setUsed);
+  }, [reviewId]);
+
+  const left = (key: ChatModel) => Math.max(0, CHAT_LIMITS[key] - (used?.[key] ?? 0));
+  const canSend = !!question.trim() && !asking && messages !== null && left(model) > 0;
+
+  const send = async () => {
+    const text = question.trim();
+    setError(null);
+    setAsking(text);
+    setQuestion("");
+    const result = await askAiReview(reviewId, text, model, language);
+    setAsking(null);
+    if ("messages" in result) {
+      setMessages((current) => [...(current || []), ...result.messages]);
+      setUsed((current) => current && { ...current, [model]: current[model] + 1 });
+    } else {
+      // Devolve o texto para tentar de novo
+      setQuestion(text);
+      setError(result.error);
+      if (result.error === "chat_limit") {
+        setUsed((current) => current && { ...current, [model]: CHAT_LIMITS[model] });
+      }
+    }
+  };
+
+  const errorText =
+    error === "rate_limited" ? t.aiReview.errors.failed
+    : error ? t.aiReview.errors[error]
+    : null;
+
+  return (
+    <View className="mt-5 border-t border-neutral-800 pt-4">
+      <Text className="text-base font-bold text-white">{t.aiReview.chat.title}</Text>
+
+      {messages === null ?
+        <ActivityIndicator className="mt-4" size="small" color="#22c55e" />
+      : messages === false ?
+        <Text className="mt-3 text-sm text-red-400">{t.aiReview.chat.loadFailed}</Text>
+      : messages.map((message) =>
+          message.role === "user" ?
+            <View
+              key={message.id}
+              className="mt-4 max-w-[85%] self-end rounded-2xl border border-green-600/40 bg-green-600/15 px-4 py-3"
+            >
+              <Text className="text-base text-white">{message.content}</Text>
+            </View>
+          : <View key={message.id} className="mt-2">
+              <Markdown content={message.content} />
+            </View>,
+        )
+      }
+
+      {asking && (
+        <>
+          <View className="mt-4 max-w-[85%] self-end rounded-2xl border border-green-600/40 bg-green-600/15 px-4 py-3">
+            <Text className="text-base text-white">{asking}</Text>
+          </View>
+          <View className="mt-4 flex-row items-center gap-2">
+            <ActivityIndicator size="small" color="#22c55e" />
+            <Text className="text-sm text-neutral-400">{t.aiReview.chat.thinking}</Text>
+          </View>
+        </>
+      )}
+
+      <View className="mt-5 flex-row gap-2">
+        {CHAT_MODELS.map((key) => {
+          const active = key === model;
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setModel(key)}
+              disabled={!!asking}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              className={`flex-1 items-center rounded-2xl border px-2 py-2.5 active:opacity-70 ${active ? "border-green-500 bg-green-500/10" : "border-neutral-800 bg-neutral-900"}`}
+            >
+              <Text
+                className={`text-sm font-semibold ${active ? "text-green-500" : "text-white"}`}
+              >
+                {t.aiReview.chat.models[key]}
+              </Text>
+              <Text className="mt-0.5 text-[11px] text-neutral-500">
+                {used ? t.aiReview.chat.left(left(key), CHAT_LIMITS[key]) : " "}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View className="mt-3 flex-row items-end gap-2">
+        <TextInput
+          value={question}
+          onChangeText={setQuestion}
+          placeholder={t.aiReview.chat.placeholder}
+          placeholderTextColor="#A1A1AA"
+          multiline
+          maxLength={2000}
+          editable={!asking}
+          className="max-h-32 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-base text-white"
+        />
+        <Pressable
+          onPress={send}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel={t.aiReview.chat.send}
+          className={`h-12 w-12 items-center justify-center rounded-full ${canSend ? "bg-green-600 active:opacity-80" : "bg-neutral-800"}`}
+        >
+          <Ionicons name="arrow-up" size={20} color={canSend ? "white" : "#737373"} />
+        </Pressable>
+      </View>
+
+      {errorText && (
+        <View className="mt-3 rounded-2xl border border-red-600/40 bg-red-600/10 px-4 py-3">
+          <Text className="text-sm text-white">{errorText}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -173,6 +316,7 @@ export default function AiReviewScreen() {
         className="flex-1"
         contentContainerClassName="px-5 pb-10"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Pressable
           onPress={() => router.back()}
@@ -324,6 +468,7 @@ export default function AiReviewScreen() {
                     <Text className="mt-4 text-xs text-neutral-500">
                       {t.aiReview.disclaimer}
                     </Text>
+                    <ReviewChat reviewId={review.id} />
                   </View>
                 )}
               </View>

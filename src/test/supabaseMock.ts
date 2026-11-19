@@ -48,6 +48,7 @@ let currentSession: { user: { id: string; user_metadata: object } } | null = nul
 export const supabase = {
   from: jest.fn(queryBuilder),
   rpc: jest.fn(ok),
+  functions: { invoke: jest.fn(ok) },
   auth: {
     getSession: jest.fn(async () => ({
       data: { session: currentSession },
@@ -76,7 +77,12 @@ export function signIn(id = "user-1", metadata: object = { name: "Ana" }) {
 
 // Implementações padrão, restauradas antes de cada teste (mockResolvedValue de um
 // teste não vaza para o próximo)
-const mocks: jest.Mock[] = [supabase.from, supabase.rpc, ...Object.values(supabase.auth)];
+const mocks: jest.Mock[] = [
+  supabase.from,
+  supabase.rpc,
+  supabase.functions.invoke,
+  ...Object.values(supabase.auth),
+];
 const defaults = mocks.map((fn) => fn.getMockImplementation()!);
 
 // Cada teste começa deslogado, sem respostas pendentes e com os mocks limpos.

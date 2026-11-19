@@ -14,6 +14,80 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_chat_usage: {
+        Row: {
+          count: number
+          day: string
+          model: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          day: string
+          model: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          model?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          model: string | null
+          review_id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          model?: string | null
+          review_id: string
+          role: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          model?: string | null
+          review_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_messages_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "ai_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_review_usage: {
+        Row: {
+          last_at: string
+          user_id: string
+        }
+        Insert: {
+          last_at: string
+          user_id: string
+        }
+        Update: {
+          last_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_reviews: {
         Row: {
           content: string
