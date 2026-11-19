@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  app:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    env:
+      # Valores falsos: os testes não chamam o Supabase de verdade
+      EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test -- --ci
+
+  database:
+    name: Migrations apply on a fresh database
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+      # Sobe um Supabase local e aplica todas as migrations em ordem; falha se alguma quebrar
+      - run: supabase init
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,supavisor,postgres-meta
+      - name: Every public table has RLS enabled
+        run: |
+          supabase db query --local "
+            do \$\$
+            declare missing text;
+            begin
+              select string_agg(c.relname, ', ') into missing
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+              if missing is not null then
+                raise exception 'Tables without RLS: %', missing;
+              end if;
+            end
+            \$\$;"
