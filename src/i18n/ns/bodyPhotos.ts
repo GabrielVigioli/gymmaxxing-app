@@ -13,8 +13,11 @@ const en = {
   saving: "Saving...",
   saveFailed: "Couldn't save the photo. Check your connection and try again.",
   denied: "Allow access in your phone settings to add photos.",
-  tooLarge: "This photo is too large (max 10 MB).",
-  notJpeg: "Only JPEG photos are supported. Take a photo or pick a JPEG.",
+  uploading: (current: number, total: number) => `Sending ${current} of ${total}...`,
+  uploadFailed: (count: number) =>
+    `${count} ${count === 1 ? "photo wasn't" : "photos weren't"} saved. Check your connection and try again.`,
+  skipped: (count: number) =>
+    `${count} ${count === 1 ? "photo was" : "photos were"} skipped: only JPEG up to 10 MB.`,
   changeDate: "Change date",
   deleteTitle: "Delete photo?",
   deleteMessage: "The photo is deleted for good.",
@@ -57,8 +60,11 @@ const pt: typeof en = {
   saving: "Salvando...",
   saveFailed: "Não foi possível salvar a foto. Confira sua conexão e tente de novo.",
   denied: "Libere o acesso nas configurações do celular para adicionar fotos.",
-  tooLarge: "Essa foto é grande demais (máx. 10 MB).",
-  notJpeg: "Só fotos JPEG são aceitas. Tire uma foto ou escolha um JPEG.",
+  uploading: (current: number, total: number) => `Enviando ${current} de ${total}...`,
+  uploadFailed: (count: number) =>
+    `${count} ${count === 1 ? "foto não foi salva" : "fotos não foram salvas"}. Confira sua conexão e tente de novo.`,
+  skipped: (count: number) =>
+    `${count} ${count === 1 ? "foto ficou" : "fotos ficaram"} de fora: só JPEG de até 10 MB.`,
   changeDate: "Mudar data",
   deleteTitle: "Apagar foto?",
   deleteMessage: "A foto é apagada de vez.",
