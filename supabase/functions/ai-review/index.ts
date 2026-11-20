@@ -56,14 +56,15 @@ const CHAT_MAX_TOKENS = 16000;
 // Mensagens anteriores reenviadas no chat (as mais recentes): o custo por pergunta não cresce sem fim
 const CHAT_HISTORY_LIMIT = 20;
 
-// Quem pode usar a IA dentro do app: ids separados por vírgula no secret AI_ALLOWED_USERS.
-// Vazio ou não configurado = todos (padrão para quem clona o projeto). Os outros usuários
-// continuam com o relatório em PDF, que vai para a conta Claude deles.
+// Quem pode usar a IA dentro do app: ids separados por vírgula no secret AI_ALLOWED_USERS,
+// ou "*" para todos. Vazio ou não configurado = ninguém: se o secret faltar no deploy,
+// nenhuma conta gasta a chave da Anthropic. Os outros usuários continuam com o
+// relatório em PDF, que vai para a conta Claude deles.
 const allowedUsers = () =>
   (Deno.env.get("AI_ALLOWED_USERS") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 const aiEnabledFor = (userId: string) => {
   const allowed = allowedUsers();
-  return allowed.length === 0 || allowed.includes(userId);
+  return allowed.includes("*") || allowed.includes(userId);
 };
 
 const json = (body: unknown, status = 200) =>

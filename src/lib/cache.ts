@@ -58,11 +58,18 @@ export function orThrow<T>(value: T | null): T {
   return value;
 }
 
+// Treino e cardio em andamento não guardam de quem são: outra conta no mesmo
+// aparelho poderia retomar e salvar como seu. A fila de envio fica (tem userId
+// e só envia para a conta dona; apagar perderia treinos ainda não enviados)
+const ACCOUNT_STATE = ["active-workout", "active-cardio", "active-cardio-track"];
+
 // Logout e conta apagada: nada de dados da conta fica no aparelho
 export async function clearCache() {
   try {
     const keys = await AsyncStorage.getAllKeys();
-    await AsyncStorage.multiRemove(keys.filter((key) => key.startsWith(PREFIX)));
+    await AsyncStorage.multiRemove(
+      keys.filter((key) => key.startsWith(PREFIX) || ACCOUNT_STATE.includes(key)),
+    );
   } catch (error) {
     console.log("Erro ao limpar cache:", error);
   }
