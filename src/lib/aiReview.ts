@@ -14,6 +14,15 @@ import {
   type ReportPhoto,
 } from "@/utils/claudeReport";
 import { localDate } from "@/utils/dataExport";
+import { exercises as catalog } from "@/data/exercises";
+import { fetchCustomExercises } from "@/lib/customExercises";
+import type { CoachReview } from "../../supabase/functions/_shared/coach";
+
+export type {
+  CoachReview,
+  PlanDay,
+  PlanExercise,
+} from "../../supabase/functions/_shared/coach";
 
 export type AiReview = {
   id: string;
@@ -23,6 +32,8 @@ export type AiReview = {
   periodDays: number;
   content: string;
   model: string | null;
+  // Análise em JSON (cartões e plano); null nas análises antigas, só markdown
+  structured: CoachReview | null;
 };
 
 export type AiReviewError =
@@ -33,11 +44,11 @@ export type AiReviewError =
   | "unauthorized"
   | "busy"
   | "chat_limit"
+  | "not_enabled"
   | "failed";
 
 export type GenerateResult =
-  | { review: AiReview }
-  | { error: AiReviewError; retryAt?: string };
+  { review: AiReview } | { error: AiReviewError; retryAt?: string };
 
 type Row = {
   id: string;
@@ -47,6 +58,7 @@ type Row = {
   period_days: number;
   content: string;
   model: string | null;
+  structured?: unknown;
 };
 
 const toAiReview = (row: Row): AiReview => ({
@@ -57,7 +69,19 @@ const toAiReview = (row: Row): AiReview => ({
   periodDays: row.period_days,
   content: row.content,
   model: row.model,
+  structured: (row.structured as CoachReview | null) ?? null,
 });
+
+// Catálogo e exercícios criados pelo usuário, em inglês como no banco
+async function exerciseNames() {
+  const custom = await fetchCustomExercises();
+  return [...catalog, ...custom].map((e) => e.name);
+}
+
+// Recuperação da análise quando a conexão cai: só depois de 20 s de chamada, até ~90 s
+const RECOVER_AFTER_MS = 20_000;
+const RECOVER_TRIES = 18;
+const RECOVER_WAIT_MS = 5_000;
 
 // Pede uma análise nova à Edge Function ai-review (pode levar 30 a 60 s).
 // A função monta os dados no servidor; o app só manda idioma, fotos escolhidas e fuso
@@ -66,6 +90,8 @@ export async function generateAiReview(
   photoIds: string[],
   days: number,
 ): Promise<GenerateResult> {
+  const startedAt = Date.now();
+  const before = await fetchAiReviews();
   const { data, error } = await supabase.functions.invoke("ai-review", {
     // Fuso do celular: os dias do relatório batem com os do app
     body: {
@@ -74,24 +100,58 @@ export async function generateAiReview(
       photoIds,
       days,
       tzOffset: new Date().getTimezoneOffset(),
+      // Nomes que o plano pode usar: o botão "Usar este plano" acha cada um no catálogo
+      exerciseNames: await exerciseNames(),
     },
   });
   if (!error) return { review: toAiReview(data.review) };
-  return invokeError(error);
+  const result = await invokeError(error);
+  // A análise leva 1 a 2 min e a conexão do celular às vezes cai antes da resposta;
+  // o servidor continua e salva. Se a chamada ficou aberta um tempo, procura a análise
+  // nova no histórico antes de mostrar o erro (a vaga do dia já foi gasta)
+  const longCall = Date.now() - startedAt > RECOVER_AFTER_MS;
+  if (
+    before &&
+    longCall &&
+    (result.error === "offline" || result.error === "failed")
+  ) {
+    const known = new Set(before.map((review) => review.id));
+    for (let i = 0; i < RECOVER_TRIES; i++) {
+      const fresh = (await fetchAiReviews())?.find(
+        (review) => !known.has(review.id),
+      );
+      if (fresh) return { review: fresh };
+      await new Promise((resolve) => setTimeout(resolve, RECOVER_WAIT_MS));
+    }
+  }
+  return result;
+}
+
+// Se a conta pode usar a análise no app (a função libera só os ids em AI_ALLOWED_USERS).
+// Na dúvida (offline, função antiga) esconde: o relatório em PDF continua para todos
+export async function aiReviewEnabled(): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke("ai-review", {
+    body: { action: "status" },
+  });
+  return !error && data?.enabled === true;
 }
 
 // Erro da Edge Function no código que a tela mostra
-async function invokeError(error: unknown): Promise<{ error: AiReviewError; retryAt?: string }> {
+async function invokeError(
+  error: unknown,
+): Promise<{ error: AiReviewError; retryAt?: string }> {
   if (error instanceof FunctionsFetchError) return { error: "offline" };
   if (error instanceof FunctionsHttpError) {
     const response = error.context as Response;
     const body = await response.json().catch(() => null);
     // 404 sem o nosso código de erro = a função não existe no projeto
-    if (response.status === 404 && !body?.error) return { error: "not_deployed" };
+    if (response.status === 404 && !body?.error)
+      return { error: "not_deployed" };
     if (body?.error === "rate_limited") {
       return { error: "rate_limited", retryAt: body.retryAt };
     }
     if (body?.error === "chat_limit") return { error: "chat_limit" };
+    if (body?.error === "ai_not_enabled") return { error: "not_enabled" };
     if (body?.error === "no_data") return { error: "no_data" };
     if (body?.error === "ai_busy") return { error: "busy" };
     if (response.status === 401) return { error: "unauthorized" };
@@ -106,7 +166,11 @@ export type ChatModel = "opus" | "sonnet" | "haiku";
 
 // Perguntas por dia (UTC) em cada modelo. Só para mostrar: quem limita é a
 // função ai-review (CHAT_MODELS), mantenha os dois iguais
-export const CHAT_LIMITS: Record<ChatModel, number> = { opus: 2, sonnet: 5, haiku: 10 };
+export const CHAT_LIMITS: Record<ChatModel, number> = {
+  opus: 2,
+  sonnet: 5,
+  haiku: 10,
+};
 
 export type AiMessage = {
   id: string;
@@ -115,7 +179,12 @@ export type AiMessage = {
   createdAt: string;
 };
 
-type MessageRow = { id: string; role: string; content: string; created_at: string };
+type MessageRow = {
+  id: string;
+  role: string;
+  content: string;
+  created_at: string;
+};
 
 const toAiMessage = (row: MessageRow): AiMessage => ({
   id: row.id,
@@ -124,7 +193,9 @@ const toAiMessage = (row: MessageRow): AiMessage => ({
   createdAt: row.created_at,
 });
 
-export async function fetchAiMessages(reviewId: string): Promise<AiMessage[] | null> {
+export async function fetchAiMessages(
+  reviewId: string,
+): Promise<AiMessage[] | null> {
   const { data, error } = await supabase
     .from("ai_messages")
     .select("id, role, content, created_at")
@@ -180,7 +251,9 @@ export async function askAiReview(
 export async function fetchAiReviews(): Promise<AiReview[] | null> {
   const { data, error } = await supabase
     .from("ai_reviews")
-    .select("id, created_at, language, included_photos, period_days, content, model")
+    .select(
+      "id, created_at, language, included_photos, period_days, content, model, structured",
+    )
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -218,7 +291,11 @@ async function loadReportPhotos(photoIds: string[]): Promise<ReportPhoto[]> {
         new File(Paths.cache, `claude-photo-${index}.jpg`),
         { idempotent: true },
       );
-      result.push({ date: photo.date, pose: photo.pose, base64: await file.base64() });
+      result.push({
+        date: photo.date,
+        pose: photo.pose,
+        base64: await file.base64(),
+      });
       file.delete();
     } catch (error) {
       console.log("Foto ignorada no relatório:", error);
@@ -242,7 +319,9 @@ async function buildReport(
     fetchBody(),
     supabase
       .from("profiles")
-      .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system")
+      .select(
+        "sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goals, experience, equipment, injuries",
+      )
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
@@ -256,15 +335,18 @@ async function buildReport(
     now,
     language,
     labels,
-    profile:
-      p && {
-        sex: p.sex,
-        birthYear: p.birth_year,
-        heightCm: p.height_cm,
-        weightKg: p.weight_kg,
-        weeklyGoal: p.weekly_goal,
-        unitSystem: p.unit_system,
-      },
+    profile: p && {
+      sex: p.sex,
+      birthYear: p.birth_year,
+      heightCm: p.height_cm,
+      weightKg: p.weight_kg,
+      weeklyGoal: p.weekly_goal,
+      unitSystem: p.unit_system,
+      trainingGoals: p.training_goals,
+      experience: p.experience,
+      equipment: p.equipment,
+      injuries: p.injuries,
+    },
     sessions,
     weights,
     measurements,

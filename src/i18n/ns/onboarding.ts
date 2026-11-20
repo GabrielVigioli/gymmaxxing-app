@@ -30,6 +30,11 @@ const en = {
         "Optional. Fill in only what you want, or leave it blank. You can add or update these anytime in the Progress tab.",
     },
     {
+      title: "Your training",
+      helper:
+        "Optional. The AI coach uses it to fit your plan. You can change it anytime in your profile.",
+    },
+    {
       title: "Choose your username",
       helper:
         "Friends find you by it. 3 to 20 characters: letters, numbers and underscore.",
@@ -59,6 +64,29 @@ const en = {
   enterName: "Enter your name to continue.",
   continue: "Continue",
   skipForNow: "Skip for now",
+  training: {
+    goalLabel: "Goals (pick any)",
+    goals: {
+      strength: "Strength",
+      hypertrophy: "Muscle size",
+      fat_loss: "Fat loss",
+      general: "General fitness",
+    },
+    experienceLabel: "Experience",
+    experiences: {
+      beginner: "Beginner",
+      intermediate: "Intermediate",
+      advanced: "Advanced",
+    },
+    equipmentLabel: "Equipment",
+    equipments: {
+      full_gym: "Full gym",
+      home_gym: "Home gym",
+      bodyweight: "Bodyweight",
+    },
+    injuriesLabel: "Injuries or limitations",
+    injuriesPlaceholder: "Optional. E.g. sore left shoulder, avoid heavy squats",
+  },
 };
 
 const pt: typeof en = {
@@ -93,6 +121,11 @@ const pt: typeof en = {
         "Opcional. Preencha só o que quiser, ou deixe em branco. Você pode adicionar ou atualizar quando quiser na aba Progresso.",
     },
     {
+      title: "Seu treino",
+      helper:
+        "Opcional. O coach de IA usa isso para adaptar seu plano. Você pode mudar quando quiser no seu perfil.",
+    },
+    {
       title: "Escolha seu username",
       helper:
         "Seus amigos te encontram por ele. De 3 a 20 caracteres: letras, números e underscore.",
@@ -122,6 +155,29 @@ const pt: typeof en = {
   enterName: "Digite seu nome para continuar.",
   continue: "Continuar",
   skipForNow: "Pular por agora",
+  training: {
+    goalLabel: "Objetivos (escolha quantos quiser)",
+    goals: {
+      strength: "Força",
+      hypertrophy: "Ganho de massa",
+      fat_loss: "Perda de gordura",
+      general: "Condicionamento geral",
+    },
+    experienceLabel: "Experiência",
+    experiences: {
+      beginner: "Iniciante",
+      intermediate: "Intermediário",
+      advanced: "Avançado",
+    },
+    equipmentLabel: "Equipamento",
+    equipments: {
+      full_gym: "Academia completa",
+      home_gym: "Treino em casa",
+      bodyweight: "Peso do corpo",
+    },
+    injuriesLabel: "Lesões ou limitações",
+    injuriesPlaceholder: "Opcional. Ex.: ombro esquerdo dolorido, evitar agachamento pesado",
+  },
 };
 
 export default { en, pt };

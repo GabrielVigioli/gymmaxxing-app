@@ -8,6 +8,13 @@ import {
   type ExportSession,
 } from "@/utils/dataExport";
 import { estimateOneRepMax } from "@/utils/strengthLevels";
+import {
+  reportTaskPrompt,
+  SYSTEM_PROMPT,
+  trainingStats,
+} from "../../supabase/functions/_shared/coach";
+
+export { SYSTEM_PROMPT };
 
 // Relatório para o usuário mandar ao Claude pelo próprio plano (sem custo para o
 // app). Mesmo contexto e mesmas instruções da Edge Function ai-review
@@ -21,6 +28,10 @@ export type ReportProfile = {
   weightKg: number | null;
   weeklyGoal: number | null;
   unitSystem: string | null;
+  trainingGoals?: string[] | null;
+  experience?: string | null;
+  equipment?: string | null;
+  injuries?: string | null;
 };
 
 // Do mais antigo ao mais novo
@@ -38,47 +49,7 @@ export type ClaudeReportInput = {
   withPhotos: boolean;
 };
 
-// ATENÇÃO: SYSTEM_PROMPT, sectionsFor e taskPrompt são cópia literal de
-// supabase/functions/ai-review/index.ts. Mudou lá, muda aqui (e vice-versa)
-export const SYSTEM_PROMPT = `You are an experienced strength coach and exercise scientist reviewing one lifter's data from a workout-tracking app.
-
-Be complete, honest and specific. Point to real exercises, numbers and dates from the data, say plainly what is going well and what is not, and skip generic filler. If data is thin or missing for a section, say so in one line and keep conclusions proportional to the evidence.
-
-How to read the data:
-- All loads are in kg. A set is written "80kg x 8 @9": weight x reps, then RPE when logged. "W" marks a warm-up set; warm-ups are excluded from records and weekly set counts.
-- For bodyweight exercises the weight is only the added load (0kg = body weight alone).
-- workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (lifter's local time). The current week may be incomplete.
-- personalRecords holds the all-time best set per exercise by estimated 1RM (Epley, up to 12 reps) and the most reps in a set.
-- Exercise notes are the lifter's own words.
-- Write loads in the lifter's preferred units (preferredUnits: "imperial" means lb, 1 kg = 2.2046 lb; otherwise kg).
-
-You are not a doctor. Make no diagnoses or medical claims, and for pain or health concerns recommend a qualified professional.`;
-
-const sectionsFor = (withPhotos: boolean) =>
-  [
-    "Summary",
-    "Strengths",
-    "Weak points",
-    "Muscle balance",
-    "Volume & recovery",
-    "Progression",
-    ...(withPhotos ? ["Body composition"] : []),
-    "Next 4 weeks",
-  ].join(", ");
-
-export const taskPrompt = (language: string, withPhotos: boolean) => `Write a training review for this lifter covering the training in sessionsInPeriod: the last periodDays days, or the whole logged history when periodDays is "all" (at most the 200 most recent workouts).
-
-Format: Markdown using only "##" headings, "-" bullets, "1." numbered lists and **bold**. No tables, links, images, code or horizontal rules. Aim for roughly 700 to 1200 words.
-
-Sections, in this order: ${sectionsFor(withPhotos)}.
-- Next 4 weeks: a concrete plan with the weekly split, exercises, sets x reps, load or RPE targets, a progression rule, and what changes compared with what they do now.
-${
-  withPhotos ?
-    "- Body composition: compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose when they are labeled. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness."
-  : "- No photos were provided: do not include a body composition section."
-}
-
-Write everything, headings included, in ${language === "pt-BR" ? "Brazilian Portuguese (pt-BR), with exercise names in Portuguese" : "English"}.`;
+// Prompt e contas vêm de supabase/functions/_shared/coach.ts, os mesmos da função ai-review
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -146,6 +117,10 @@ export const buildClaudeReport = (input: ClaudeReportInput) => {
         ["weightKg", p.weightKg],
         ["weeklyWorkoutGoal", p.weeklyGoal || null],
         ["preferredUnits", p.unitSystem],
+        ["trainingGoals", p.trainingGoals?.length ? p.trainingGoals.join(", ") : null],
+        ["experience", p.experience],
+        ["equipment", p.equipment],
+        ["injuries", p.injuries?.trim() || null],
       ]
         .filter(([, value]) => value != null)
         .map(([key, value]) => `- ${key}: ${value}`)
@@ -174,6 +149,18 @@ export const buildClaudeReport = (input: ClaudeReportInput) => {
       `- ${week}: ${Object.entries(muscles)
         .map(([muscle, count]) => `${muscle} ${count}`)
         .join(", ")}`,
+  );
+
+  const stats = trainingStats(
+    recent.map((session) => ({
+      date: day(session.startedAt),
+      exercises: session.exercises.map((exercise) => ({
+        name: exercise.name,
+        sets: exercise.sets.map((set) => ({ weight: set.weight, reps: set.reps, warmup: set.isWarmup })),
+      })),
+    })),
+    p?.weeklyGoal ?? null,
+    day(now.toISOString()),
   );
 
   const records = Object.entries(bestSets(input.sessions)).map(
@@ -205,7 +192,7 @@ ${l.intro(day(now.toISOString()))}
 
 ${SYSTEM_PROMPT}
 
-${taskPrompt(language, withPhotos)}
+${reportTaskPrompt(language, withPhotos)}
 
 ## ${l.data}
 
@@ -215,6 +202,9 @@ Today is ${day(now.toISOString())}.${withPhotos ? " Progress photos are at the e
 ${list(profile, l.none)}
 
 periodDays: ${input.days || "all"}
+
+### ${l.stats} (trainingStats)
+${JSON.stringify(stats)}
 
 ### ${l.sessions} (sessionsInPeriod)
 ${list(sessions, l.none)}

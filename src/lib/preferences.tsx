@@ -12,6 +12,13 @@ import { UnitSystem } from "@/utils/units";
 import { getCurrentUser } from "@/lib/currentUser";
 export type Sex = "male" | "female";
 
+export const TRAINING_GOALS = ["strength", "hypertrophy", "fat_loss", "general"] as const;
+export const EXPERIENCES = ["beginner", "intermediate", "advanced"] as const;
+export const EQUIPMENTS = ["full_gym", "home_gym", "bodyweight"] as const;
+export type TrainingGoal = (typeof TRAINING_GOALS)[number];
+export type Experience = (typeof EXPERIENCES)[number];
+export type EquipmentKind = (typeof EQUIPMENTS)[number];
+
 export type Profile = {
   name: string;
   unitSystem: UnitSystem;
@@ -19,7 +26,15 @@ export type Profile = {
   birthYear: number | null;
   heightCm: number | null;
   weightKg: number | null;
+  trainingGoals: TrainingGoal[];
+  experience: Experience | null;
+  equipment: EquipmentKind | null;
+  injuries: string;
 };
+
+// Valor desconhecido no banco vira null
+const oneOf = <T extends string>(list: readonly T[], value: unknown) =>
+  list.find((item) => item === value) ?? null;
 
 type PreferencesValue = {
   profile: Profile | null;
@@ -56,6 +71,10 @@ const carregarPerfil = async (): Promise<Profile | null | undefined> => {
     birthYear: data?.birth_year ?? null,
     heightCm: data?.height_cm ?? null,
     weightKg: data?.weight_kg ?? null,
+    trainingGoals: (data?.training_goals ?? []).filter((g): g is TrainingGoal => (TRAINING_GOALS as readonly string[]).includes(g)),
+    experience: oneOf(EXPERIENCES, data?.experience),
+    equipment: oneOf(EQUIPMENTS, data?.equipment),
+    injuries: data?.injuries ?? "",
   };
 };
 
