@@ -29,7 +29,7 @@ export const languageName = (language: string) =>
 
 const PERIOD = `the training in sessionsInPeriod: the last periodDays days, or the whole logged history when periodDays is "all" (at most the 200 most recent workouts)`;
 
-const PHOTOS_RULE = "compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose when they are labeled. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness.";
+const PHOTOS_RULE = "compare the photos cautiously (visible changes in muscle size, definition, posture). Compare photos of the same pose; when a photo has no pose label, identify the pose (front, side, back) from the image. Mention limits such as lighting, pose and angle. No body-fat percentages, no medical claims, no comments on attractiveness.";
 
 const PLAN_RULE = "a concrete plan that fits their goal, experience, equipment, injuries and weeklyWorkoutGoal days: the weekly split, exercises, sets x reps, load or RPE targets, a progression rule, and what changes compared with what they do now. Start from the loads in their data.";
 

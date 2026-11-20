@@ -18,10 +18,9 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import PoseGuide, { Pose } from "@/components/PoseGuide";
 import {
   BodyPhoto,
-  PickedPhoto,
   deleteBodyPhoto,
   fetchBodyPhotos,
-  pickBodyPhoto,
+  pickBodyPhotos,
   updateBodyPhoto,
   uploadBodyPhoto,
 } from "@/lib/bodyPhotos";
@@ -47,14 +46,10 @@ export default function BodyPhotosScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Adicionar: escolher origem → prévia com data → salvar
+  // Adicionar: escolher origem → sobe todas com a data do EXIF
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [picked, setPicked] = useState<PickedPhoto | null>(null);
-  const [pickedDate, setPickedDate] = useState("");
-  const [pickedPose, setPickedPose] = useState<Pose | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  // Envio em andamento: quantas já subiram de quantas
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
 
   // Ver uma foto em tela cheia
   const [viewing, setViewing] = useState<BodyPhoto | null>(null);
@@ -96,27 +91,19 @@ export default function BodyPhotosScreen() {
   const pick = async (source: "camera" | "library") => {
     setSourceOpen(false);
     setNotice(null);
-    const result = await pickBodyPhoto(source);
+    const result = await pickBodyPhotos(source);
     if (result === "denied") return setNotice(text.denied);
-    if (result === "tooLarge") return setNotice(text.tooLarge);
-    if (result === "notJpeg") return setNotice(text.notJpeg);
     if (!result) return;
-    setPicked(result);
-    setPickedDate(result.date);
-    setPickedPose(null);
-    setSaveFailed(false);
-    setCalendarOpen(false);
-  };
-
-  const save = async () => {
-    if (!picked || saving) return;
-    setSaving(true);
-    setSaveFailed(false);
-    const ok = await uploadBodyPhoto(picked, pickedDate, pickedPose);
-    setSaving(false);
-    if (!ok) return setSaveFailed(true);
-    setPicked(null);
-    loadPhotos();
+    // Uma por vez: cada foto tem alguns MB e a rede do celular é lenta
+    let failed = 0;
+    for (const [i, photo] of result.photos.entries()) {
+      setUploading({ done: i, total: result.photos.length });
+      if (!(await uploadBodyPhoto(photo))) failed++;
+    }
+    setUploading(null);
+    if (failed > 0) setNotice(text.uploadFailed(failed));
+    else if (result.skipped > 0) setNotice(text.skipped(result.skipped));
+    if (result.photos.length > 0) loadPhotos();
   };
 
   const changePhoto = async (changes: { date?: string; pose?: Pose | null }) => {
@@ -315,10 +302,15 @@ export default function BodyPhotosScreen() {
         >
           <Pressable
             onPress={() => setSourceOpen(true)}
+            disabled={uploading !== null}
             className="flex-row items-center justify-center rounded-2xl bg-green-500 py-4 active:opacity-80"
           >
-            <Ionicons name="camera" size={20} color="#000" />
-            <Text className="ml-2 text-base font-bold text-black">{text.add}</Text>
+            {uploading ?
+              <ActivityIndicator size="small" color="#000" />
+            : <Ionicons name="camera" size={20} color="#000" />}
+            <Text className="ml-2 text-base font-bold text-black">
+              {uploading ? text.uploading(uploading.done + 1, uploading.total) : text.add}
+            </Text>
           </Pressable>
         </View>
       )}
@@ -362,89 +354,6 @@ export default function BodyPhotosScreen() {
                 <Text className="ml-3 text-base font-bold text-white">{label}</Text>
               </Pressable>
             ))}
-          </View>
-        </View>
-      </Modal>
-
-      {/* Prévia da foto nova, com data editável */}
-      <Modal
-        visible={picked !== null}
-        animationType="fade"
-        transparent
-        onRequestClose={() => !saving && setPicked(null)}
-      >
-        <View className="flex-1 items-center justify-center bg-black/80 p-5">
-          <View
-            className="w-full rounded-3xl bg-[#151515] p-6"
-            style={{ maxHeight: "92%" }}
-          >
-            <Text className="text-2xl font-bold text-white">{text.addTitle}</Text>
-            {calendarOpen ?
-              <View className="mt-4">
-                <CalendarPicker
-                  value={pickedDate}
-                  onSelect={(date) => {
-                    setPickedDate(date);
-                    setCalendarOpen(false);
-                  }}
-                />
-                <Pressable
-                  onPress={() => setCalendarOpen(false)}
-                  className="mt-4 rounded-2xl bg-neutral-800 py-4 active:opacity-80"
-                >
-                  <Text className="text-center text-base font-bold text-white">
-                    {t.common.back}
-                  </Text>
-                </Pressable>
-              </View>
-            : <>
-                {picked && (
-                  <Image
-                    source={{ uri: picked.uri }}
-                    contentFit="contain"
-                    style={{ width: "100%", height: 240, marginTop: 16 }}
-                  />
-                )}
-                <Pressable
-                  onPress={() => setCalendarOpen(true)}
-                  disabled={saving}
-                  className="mt-4 flex-row items-center justify-between rounded-2xl bg-neutral-800 px-4 py-3 active:opacity-80"
-                >
-                  <Text className="text-base text-neutral-300">{text.date}</Text>
-                  <View className="flex-row items-center">
-                    <Text className="mr-2 text-base font-bold text-white">
-                      {pickedDate && formatDate(pickedDate)}
-                    </Text>
-                    <Ionicons name="calendar-outline" size={18} color="#a3a3a3" />
-                  </View>
-                </Pressable>
-                <Text className="mb-2 mt-4 text-sm font-semibold text-neutral-300">{text.pose}</Text>
-                <PoseGuide selected={pickedPose} onSelect={setPickedPose} inset={24} />
-                {saveFailed && (
-                  <Text className="mt-3 text-sm text-red-400">{text.saveFailed}</Text>
-                )}
-                <View className="mt-5 flex-row gap-3">
-                  <Pressable
-                    onPress={() => setPicked(null)}
-                    disabled={saving}
-                    className="flex-1 rounded-xl bg-neutral-800 py-3 active:opacity-80"
-                  >
-                    <Text className="text-center font-bold text-white">
-                      {t.common.cancel}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={save}
-                    disabled={saving}
-                    className="flex-1 rounded-xl bg-green-500 py-3 active:opacity-80"
-                  >
-                    <Text className="text-center font-bold text-black">
-                      {saving ? text.saving : t.common.save}
-                    </Text>
-                  </Pressable>
-                </View>
-              </>
-            }
           </View>
         </View>
       </Modal>

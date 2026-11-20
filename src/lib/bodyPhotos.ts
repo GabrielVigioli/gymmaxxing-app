@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import { File } from "expo-file-system";
 import { supabase } from "@/lib/supabase";
 import { getCurrentUser } from "@/lib/currentUser";
 import { todayKey } from "@/lib/bodyWeight";
@@ -22,8 +23,7 @@ export type BodyPhoto = {
 
 export type PickedPhoto = {
   bytes: Uint8Array;
-  uri: string; // arquivo local, para a prévia
-  date: string; // data do EXIF ou hoje
+  date: string; // data do EXIF (quando foi tirada) ou hoje
 };
 
 // Do mais novo ao mais antigo, com URLs assinadas num pedido só
@@ -63,11 +63,15 @@ export async function fetchBodyPhotos(): Promise<BodyPhoto[] | null> {
   }));
 }
 
-// Abre a câmera ou a galeria. "denied" = sem permissão, null = cancelou,
-// "tooLarge" = passou do limite do bucket, "notJpeg" = outro formato (ex.: PNG)
-export async function pickBodyPhoto(
+// Fotos por vez na galeria (todas ficam na memória até subir)
+const MAX_PICK = 20;
+
+// Abre a câmera (uma foto) ou a galeria (várias). "denied" = sem permissão, null = cancelou.
+// skipped = fotos fora do limite do bucket ou que não são JPEG (PNG da galeria pode vir
+// sem conversão no Android)
+export async function pickBodyPhotos(
   source: "camera" | "library",
-): Promise<PickedPhoto | "denied" | "tooLarge" | "notJpeg" | null> {
+): Promise<{ photos: PickedPhoto[]; skipped: number } | "denied" | null> {
   const permission =
     source === "camera" ?
       await ImagePicker.requestCameraPermissionsAsync()
@@ -80,30 +84,30 @@ export async function pickBodyPhoto(
     mediaTypes: ["images"],
     quality: 0.6,
     exif: true,
-    base64: true,
+    allowsMultipleSelection: source === "library",
+    selectionLimit: MAX_PICK,
   };
   const result =
     source === "camera" ?
       await ImagePicker.launchCameraAsync(options)
     : await ImagePicker.launchImageLibraryAsync(options);
-  const asset = result.canceled ? null : result.assets[0];
-  if (!asset?.base64) return null;
+  if (result.canceled) return null;
 
-  const binary = atob(asset.base64);
-  if (binary.length > MAX_BYTES) return "tooLarge";
-  // O bucket só aceita JPEG; PNG da galeria pode vir sem conversão no Android
-  if (binary.charCodeAt(0) !== 0xff || binary.charCodeAt(1) !== 0xd8) return "notJpeg";
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-  return {
-    bytes,
-    uri: asset.uri,
-    date: exifDate(asset.exif) ?? todayKey(),
-  };
+  const photos: PickedPhoto[] = [];
+  let skipped = 0;
+  for (const asset of result.assets) {
+    const bytes = await new File(asset.uri).bytes();
+    if (bytes.length > MAX_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+      skipped++;
+      continue;
+    }
+    photos.push({ bytes, date: exifDate(asset.exif) ?? todayKey() });
+  }
+  return { photos, skipped };
 }
 
-export async function uploadBodyPhoto(photo: PickedPhoto, date: string, pose: Pose | null) {
+// Sem pose: a análise por IA reconhece a pose pela foto (dá para marcar depois na foto)
+export async function uploadBodyPhoto(photo: PickedPhoto) {
   const user = await getCurrentUser();
   if (!user) return false;
 
@@ -118,7 +122,7 @@ export async function uploadBodyPhoto(photo: PickedPhoto, date: string, pose: Po
 
   const { error } = await supabase
     .from("body_photos")
-    .insert({ user_id: user.id, taken_at: date, path, pose });
+    .insert({ user_id: user.id, taken_at: photo.date, path });
   if (error) {
     console.log("Erro ao salvar foto do shape:", error.message);
     // Sem registro a foto ficaria órfã no bucket
