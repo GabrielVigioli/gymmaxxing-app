@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  dropPendingSaves,
   enqueuePendingSave,
   flushPendingSaves,
   listPendingSaves,
@@ -75,17 +76,16 @@ describe("flushPendingSaves", () => {
     expect(await AsyncStorage.getItem("pending-workout-saves")).toBeNull();
   });
 
-  test("para no primeiro erro e mantém o resto na fila", async () => {
+  test("um treino recusado fica na fila e não trava os seguintes", async () => {
     signIn();
     await enqueuePendingSave(session("s-1"), "Push");
     await enqueuePendingSave(session("s-2"), "Pull");
-    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: "offline" } });
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: "recusado" } });
 
-    expect(await flushPendingSaves()).toBe(0);
-    expect(sentIds()).toEqual(["s-1"]);
+    expect(await flushPendingSaves()).toBe(1);
+    expect(sentIds()).toEqual(["s-1", "s-2"]);
     expect((await listPendingSaves("user-1")).map((p) => p.session.id)).toEqual([
       "s-1",
-      "s-2",
     ]);
   });
 
@@ -105,6 +105,23 @@ describe("flushPendingSaves", () => {
 
     expect(await flushPendingSaves()).toBe(0);
     expect(await listPendingSaves("user-2")).toHaveLength(1);
+  });
+
+  test("treino que entra enquanto a fila é regravada não se perde", async () => {
+    signIn();
+    await enqueuePendingSave(session("s-1"), "Push");
+    let late: Promise<boolean> = Promise.resolve(true);
+    supabase.rpc.mockImplementationOnce(async () => {
+      // Não espera: o enqueue corre junto com a regravação da fila no flush
+      late = enqueuePendingSave(session("s-2"), "Pull");
+      return { data: null, error: null };
+    });
+
+    await flushPendingSaves();
+    await late;
+    expect((await listPendingSaves("user-1")).map((p) => p.session.id)).toEqual([
+      "s-2",
+    ]);
   });
 
   test("treino que entra durante o envio não se perde", async () => {
@@ -129,5 +146,19 @@ describe("flushPendingSaves", () => {
     const [a, b] = await Promise.all([flushPendingSaves(), flushPendingSaves()]);
     expect(a + b).toBe(1);
     expect(sentIds()).toEqual(["s-1"]);
+  });
+});
+
+describe("dropPendingSaves", () => {
+  test("remove só os treinos da conta apagada", async () => {
+    signIn("user-1");
+    await enqueuePendingSave(session("s-1"), "Push");
+    signIn("user-2");
+    await enqueuePendingSave(session("s-2"), "Pull");
+
+    await dropPendingSaves("user-1");
+
+    expect(await listPendingSaves("user-1")).toEqual([]);
+    expect(await listPendingSaves("user-2")).toHaveLength(1);
   });
 });
