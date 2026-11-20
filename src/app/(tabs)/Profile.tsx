@@ -45,6 +45,10 @@ import { exerciseLabel, getLanguage, muscleLabel, useI18n } from "@/i18n";
 
 import { getCurrentUser } from "@/lib/currentUser";
 import { clearCache } from "@/lib/cache";
+import { stopGps } from "@/lib/gpsTracker";
+import { loadActiveWorkout } from "@/lib/activeWorkout";
+import { loadActiveCardio } from "@/lib/activeCardio";
+import { dropPendingSaves } from "@/lib/pendingSaves";
 import { getMyUsername } from "@/lib/social";
 import UsernameEditModal from "@/components/social/UsernameEditModal";
 const MUSCLE_MAP_DAYS = 30;
@@ -83,6 +87,8 @@ export default function ProfileScreen() {
   const [usernameModal, setUsernameModal] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  // Sair apaga o treino ou cardio em andamento: o aviso de sair diz isso
+  const [hasActiveDraft, setHasActiveDraft] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -202,6 +208,9 @@ export default function ProfileScreen() {
     setDeletingAccount(true);
     setDeleteFailed(false);
 
+    // Pega o id antes: depois de apagar a conta ele some da sessão
+    const userId = (await supabase.auth.getSession()).data.session?.user.id;
+
     // Fotos do shape ficam no Storage, que não apaga em cascata com a conta
     if (!(await deleteAllBodyPhotos())) {
       setDeletingAccount(false);
@@ -218,7 +227,9 @@ export default function ProfileScreen() {
       return;
     }
 
+    await stopGps();
     await clearCache();
+    if (userId) await dropPendingSaves(userId);
     await supabase.auth.signOut({ scope: "local" });
     setDeletingAccount(false);
     setDeleteDialogVisible(false);
@@ -231,6 +242,7 @@ export default function ProfileScreen() {
     setLoggingOut(true);
     await unregisterPush();
     // Dados guardados para uso offline não ficam no aparelho depois de sair
+    await stopGps();
     await clearCache();
     const { error } = await supabase.auth.signOut();
     setLoggingOut(false);
@@ -553,7 +565,14 @@ export default function ProfileScreen() {
           <Text className="text-2xl text-neutral-500">›</Text>
         </Pressable>
         <Pressable
-          onPress={() => setLogoutDialogVisible(true)}
+          onPress={async () => {
+            const [workout, cardio] = await Promise.all([
+              loadActiveWorkout(),
+              loadActiveCardio(),
+            ]);
+            setHasActiveDraft(workout !== null || cardio !== null);
+            setLogoutDialogVisible(true);
+          }}
           className="mt-10 rounded-2xl border border-neutral-800 bg-[#151515] py-4 active:opacity-70"
         >
           <Text className="text-center text-base font-bold text-red-500">
@@ -602,7 +621,11 @@ export default function ProfileScreen() {
       <ConfirmDialog
         visible={logoutDialogVisible}
         title={t.profile.logout.title}
-        message={t.profile.logout.message}
+        message={
+          hasActiveDraft
+            ? t.profile.logout.messageActive
+            : t.profile.logout.message
+        }
         confirmLabel={
           loggingOut ? t.profile.logout.loggingOut : t.profile.logout.button
         }

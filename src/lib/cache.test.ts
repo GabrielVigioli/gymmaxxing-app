@@ -32,10 +32,15 @@ test("cache de um usuário não vale para outro", async () => {
   await expect(cached("u2", "workouts", offline)).rejects.toThrow();
 });
 
-test("clearCache apaga só as chaves do cache", async () => {
+test("clearCache apaga cache e treino em andamento, mas não a fila de envio", async () => {
   await cached("u1", "workouts", async () => ["a"]);
   await AsyncStorage.setItem("pending-workout-saves", "[]");
+  await AsyncStorage.setItem("active-workout", "{}");
+  await AsyncStorage.setItem("active-cardio", "{}");
+  await AsyncStorage.setItem("active-cardio-track", "{}");
   await clearCache();
   expect(await readCache("u1", "workouts")).toBeNull();
   expect(await AsyncStorage.getItem("pending-workout-saves")).toBe("[]");
+  expect(await AsyncStorage.multiGet(["active-workout", "active-cardio", "active-cardio-track"]))
+    .toEqual([["active-workout", null], ["active-cardio", null], ["active-cardio-track", null]]);
 });

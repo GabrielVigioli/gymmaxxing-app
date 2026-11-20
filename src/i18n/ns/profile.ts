@@ -133,6 +133,8 @@ const en = {
     button: "Log out",
     title: "Log out?",
     message: "You'll need your email and password to sign back in.",
+    messageActive:
+      "Your workout in progress will be lost. You'll need your email and password to sign back in.",
     loggingOut: "Logging out...",
   },
   deleteAccount: {
@@ -283,6 +285,8 @@ const pt: typeof en = {
     button: "Sair",
     title: "Sair?",
     message: "Você vai precisar do seu email e senha para entrar de novo.",
+    messageActive:
+      "O treino em andamento será perdido. Você vai precisar do seu email e senha para entrar de novo.",
     loggingOut: "Saindo...",
   },
   deleteAccount: {
