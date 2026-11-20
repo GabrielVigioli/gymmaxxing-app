@@ -189,10 +189,11 @@ npx supabase secrets set ANTHROPIC_API_KEY=your-key
 npx supabase functions deploy ai-review
 ```
 
-To limit the in-app review to some accounts (the API cost is yours), list their user ids:
+The in-app review is off for every account until you list who may use it (the API cost is yours). Set the user ids, or `*` to allow every account:
 
 ```bash
 npx supabase secrets set AI_ALLOWED_USERS=user-id-1,user-id-2
+# or: npx supabase secrets set 'AI_ALLOWED_USERS=*'
 ```
 
 Without the key, the rest of the app works, and users can still share the PDF report to their own Claude account.
