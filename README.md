@@ -6,13 +6,14 @@
 
 <p align="center">
   A workout tracker for lifters, built with Expo and Supabase.<br />
-  Plan your routines, log every set at the gym, and see how your lifts, muscles and body change over time.
+  Plan your routines, log every set at the gym, and see how your lifts, muscles and body change over time.<br />
+  An AI coach reviews each workout, gives tips between sets and tells you what to change.
 </p>
 
 <p align="center">
   <a href="https://github.com/GabrielVigioli/gymmaxxing-app/actions/workflows/ci.yml"><img src="https://github.com/GabrielVigioli/gymmaxxing-app/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Expo-SDK%2057-000020?logo=expo" alt="Expo SDK 57" />
-  <img src="https://img.shields.io/badge/React%20Native-0.86-61DAFB?logo=react&logoColor=white" alt="React Native 0.86" />
+  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo" alt="Expo SDK 58" />
+  <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=white" alt="React Native 0.88" />
   <img src="https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
   <img src="https://img.shields.io/badge/license-MIT-22c55e" alt="MIT license" />
 </p>
@@ -25,7 +26,7 @@ Click a section to open it.
 <summary><b>🏋️ Train</b></summary>
 <br />
 
-Build routines from an exercise catalog and let the app pick today's workout by muscle recovery. Log set by set with progression hints from your last session, warm-up sets, notes, exercise swaps and a rest timer that keeps running in the background. Every exercise has a muscle map and form tips.
+Build routines from an exercise catalog and let the app pick today's workout by muscle recovery. Log set by set with progression hints from your last session, warm-up sets, notes, exercise swaps and a rest timer that keeps running in the background. Every exercise has a muscle map and form tips. Home shows the lifts that stopped improving.
 
 <table>
   <tr>
@@ -33,6 +34,22 @@ Build routines from an exercise catalog and let the app pick today's workout by 
     <td align="center"><img src="docs/screenshots/workout.png" width="200" alt="Workout in progress" /><br /><sub>Workout in progress</sub></td>
     <td align="center"><img src="docs/screenshots/guide.png" width="200" alt="Exercise guide" /><br /><sub>Exercise guide</sub></td>
     <td align="center"><img src="docs/screenshots/workouts.png" width="200" alt="Routines" /><br /><sub>Routines</sub></td>
+  </tr>
+</table>
+</details>
+
+<details open>
+<summary><b>🧠 AI coach</b></summary>
+<br />
+
+The coach uses Claude and reads your own training data. After a workout it says what to do next time on each lift. During a set it gives one short tip, and it changes the tip when you rate the set or mark reps as assisted, cheated or partial. For a whole period it gives a score, the 3 changes that matter most and new weights you can apply to your routines with one tap. You can ask follow-up questions, and every answer has a button to report it.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/coach-live.png" width="200" alt="Tip during a set" /><br /><sub>Tip during a set</sub></td>
+    <td align="center"><img src="docs/screenshots/flags.png" width="200" alt="Rate the set and mark reps" /><br /><sub>Rate the set and mark reps</sub></td>
+    <td align="center"><img src="docs/screenshots/coach-session.png" width="200" alt="Review after a workout" /><br /><sub>Review after a workout</sub></td>
+    <td align="center"><img src="docs/screenshots/coach.png" width="200" alt="Review of a period" /><br /><sub>Review of a period</sub></td>
   </tr>
 </table>
 </details>
@@ -83,10 +100,10 @@ Share a finished workout or a new personal record as an image card for stories. 
 </details>
 
 <details>
-<summary><b>📸 Progress photos and AI review</b></summary>
+<summary><b>📸 Progress photos</b></summary>
 <br />
 
-Private progress photos with a pose guide, so photos stay comparable over time. Get a coach-style review of your training from Claude, or share a PDF report to your own Claude account.
+Private progress photos with a pose guide, so photos stay comparable over time. You can send them to the coach, or share a PDF report of your training to your own Claude account.
 
 <table>
   <tr>
@@ -103,6 +120,8 @@ Private progress photos with a pose guide, so photos stay comparable over time. 
 | 🏃 **Cardio** | Runs, walks and rides with GPS |
 | 📄 **Exports** | CSV and PDF exports of your data |
 | 🔔 **Reminders** | Workout reminders and an Android home screen widget |
+| 🏷️ **Honest reps** | Mark the last reps of a set as assisted, cheated or partial, so progression only counts clean reps |
+| ⏱️ **Rest timer** | Vibrates when rest starts, and the notification has +30 s and Skip buttons |
 | 📶 **Offline-safe** | Finished workouts are kept and resent until they are saved |
 | 🌎 **Languages** | English and Brazilian Portuguese, metric and imperial units |
 
@@ -122,7 +141,7 @@ flowchart LR
     RPC["save_workout_session<br/>one transaction,<br/>idempotent on session id"]
     DB[("Postgres<br/>RLS on every table")]
     Storage[("Private bucket<br/>progress photos")]
-    Fn["Edge Function<br/>ai-review"]
+    Fn["Edge Function<br/>ai-review (AI coach)"]
     Cron["pg_cron job<br/>challenges, friend alerts"]
   end
 
@@ -130,7 +149,7 @@ flowchart LR
   Lib -->|finish workout| RPC --> DB
   Lib -->|queries| DB
   Lib -->|photos| Storage
-  Lib -->|AI review| Fn
+  Lib -->|AI coach| Fn
   Fn --> Claude["Claude API"]
   Fn --> DB
   Cron --> DB
@@ -145,7 +164,7 @@ flowchart LR
 
 ## Stack
 
-- [Expo](https://expo.dev) SDK 57, React Native 0.86, React 19 with the React Compiler
+- [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19 with the React Compiler
 - [Expo Router](https://docs.expo.dev/router/introduction/) (file-based routes in `src/app`)
 - [NativeWind](https://www.nativewind.dev) (Tailwind CSS for React Native)
 - [Supabase](https://supabase.com): auth, Postgres with row-level security, storage and an Edge Function
@@ -180,16 +199,16 @@ npm start              # starts Metro for the dev build
 
 You can also build in the cloud with [EAS](https://docs.expo.dev/build/introduction/) using the profiles in `eas.json`.
 
-### Optional: AI review
+### Optional: AI coach
 
-The AI review runs in the `ai-review` Edge Function and calls the Claude API:
+The AI coach runs in the `ai-review` Edge Function and calls the Claude API:
 
 ```bash
 npx supabase secrets set ANTHROPIC_API_KEY=your-key
 npx supabase functions deploy ai-review
 ```
 
-The in-app review is off for every account until you list who may use it (the API cost is yours). Set the user ids, or `*` to allow every account:
+The coach is off for every account until you list who may use it (the API cost is yours). Set the user ids, or `*` to allow every account:
 
 ```bash
 npx supabase secrets set AI_ALLOWED_USERS=user-id-1,user-id-2
@@ -229,3 +248,5 @@ supabase/
 ## License
 
 [MIT](LICENSE) © Gabriel Vigioli
+
+The license covers the code only. The name "Gymmaxxing", its logo and its icon are not part of it. If you publish a build of your own, give it another name and icon, a different package id and your own Supabase project.
