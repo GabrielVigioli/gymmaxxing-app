@@ -1,6 +1,10 @@
 import { tr } from "@/i18n";
 import { PastSet } from "@/lib/exerciseHistory";
-import { suggestProgression, weightIncrement } from "@/utils/progression";
+import {
+  suggestFromHistory,
+  suggestProgression,
+  weightIncrement,
+} from "@/utils/progression";
 import { KG_PER_LB, formatWeight } from "@/utils/units";
 
 const set = (
@@ -9,6 +13,12 @@ const set = (
   rpe: number | null = null,
   setNumber = 1,
 ): PastSet => ({ setNumber, weight, reps, rpe });
+const flagged = (
+  weight: number,
+  reps: number,
+  flag: PastSet["flag"],
+  rpe: number | null = null,
+): PastSet => ({ ...set(weight, reps, rpe), flag });
 // Os textos vêm do idioma atual: compara com o mesmo dicionário
 const text = () => tr().stats.suggestion;
 const kg = (value: number) => formatWeight(value, "metric");
@@ -197,5 +207,114 @@ describe("descarga", () => {
       suggestProgression(hard, 8, "metric", [set(95, 8, 10)])?.kind,
     ).not.toBe("deload");
     expect(suggestProgression(hard, 8, "metric")?.kind).toBe("repeat");
+  });
+});
+
+describe("séries marcadas, RPE fácil e pausa longa", () => {
+  test("bateu as reps mas com ajuda/roubo/meia rep: repete até sair limpo", () => {
+    expect(
+      suggestProgression([set(60, 8, 7), flagged(60, 8, "assisted", 8)], 8, "metric"),
+    ).toEqual({
+      kind: "repeat",
+      weight: 60,
+      reps: 8,
+      reason: text().repeatClean(kg(60)),
+    });
+  });
+
+  test("reps não batidas mostram as marcadas com *", () => {
+    expect(
+      suggestProgression([set(60, 8), flagged(60, 6, "partial")], 8, "metric")?.reason,
+    ).toBe(text().stayUntil("8, 6*", kg(60), 8));
+  });
+
+  test("só as últimas reps marcadas: conta as limpas", () => {
+    const partial = (reps: number, flagReps: number): PastSet => ({
+      ...flagged(60, reps, "assisted"),
+      flagReps,
+    });
+    // 8 limpas + 2 com ajuda, meta 8: chegou na falha na meta, repete
+    expect(
+      suggestProgression([set(60, 8, 7), partial(10, 2)], 8, "metric")?.reason,
+    ).toBe(text().repeatClean(kg(60)));
+    // 10 limpas + 2 com ajuda, meta 8: sobravam 2 reps (RPE 8), sobe
+    expect(
+      suggestProgression([set(60, 8, 7), partial(12, 2)], 8, "metric")?.kind,
+    ).toBe("increase");
+    // 6 limpas + 2 com ajuda: bateu 8 só com ajuda
+    expect(
+      suggestProgression([set(60, 8), partial(8, 2)], 8, "metric")?.reason,
+    ).toBe(text().repeatClean(kg(60)));
+    // 6 limpas + 1 com ajuda nem com ajuda bate 8
+    expect(
+      suggestProgression([set(60, 8), partial(7, 1)], 8, "metric")?.reason,
+    ).toBe(text().stayUntil("8, 6+1", kg(60), 8));
+  });
+
+  test("peso do corpo com série marcada não pede rep a mais", () => {
+    expect(
+      suggestProgression([set(0, 12), flagged(0, 12, "cheat")], 10, "metric")?.reps,
+    ).toBe(10);
+  });
+
+  test("todas as séries com RPE até 6: sobe dois passos", () => {
+    const result = suggestProgression([set(60, 8, 6), set(60, 8, 6)], 8, "metric");
+    expect(result?.kind).toBe("increase");
+    expect(result?.weight).toBe(65);
+    // RPE 7 sobe um passo só
+    expect(suggestProgression([set(60, 8, 7)], 8, "metric")?.weight).toBe(62.5);
+  });
+
+  test("ganhando reps na mesma carga não é descarga, mesmo sem bater a meta", () => {
+    const before = [set(100, 6), set(100, 5, null, 2)];
+    const now = [set(100, 7), set(100, 6, null, 2)];
+    expect(suggestProgression(now, 8, "metric", before)?.kind).toBe("reps");
+  });
+
+  test("sem bater num treino e no limite no outro, sem ganhar reps: descarga", () => {
+    const before = [set(100, 8, 10), set(100, 8, 10, 2)];
+    const now = [set(100, 8, 9), set(100, 7, 9, 2)];
+    expect(suggestProgression(now, 8, "metric", before)?.kind).toBe("deload");
+  });
+
+  test("série que virou ajudada conta como perda de reps limpas", () => {
+    const before = [set(100, 7), set(100, 7, null, 2)];
+    const now = [set(100, 8), flagged(100, 8, "assisted")];
+    expect(suggestProgression(now, 8, "metric", before)?.kind).toBe("deload");
+  });
+
+  test("3+ semanas sem o exercício: volta com a carga de descarga", () => {
+    const result = suggestProgression([set(100, 8, 7)], 8, "metric", undefined, 25);
+    expect(result).toEqual({
+      kind: "deload",
+      weight: 90,
+      reps: 8,
+      reason: text().comeback(3, kg(100), kg(90)),
+    });
+    expect(
+      suggestProgression([set(100, 8, 7)], 8, "metric", undefined, 20)?.kind,
+    ).toBe("increase");
+  });
+
+  test("suggestFromHistory usa a sessão anterior e a data do histórico", () => {
+    const hard = [set(100, 8, 10)];
+    const now = Date.parse("2026-12-01T10:00:00Z");
+    expect(
+      suggestFromHistory(
+        { date: "2026-11-28T10:00:00Z", sets: hard, prior: hard },
+        8,
+        "metric",
+        now,
+      )?.kind,
+    ).toBe("deload");
+    expect(
+      suggestFromHistory(
+        { date: "2026-10-01T10:00:00Z", sets: [set(100, 8, 7)] },
+        8,
+        "metric",
+        now,
+      )?.reason,
+    ).toBe(text().comeback(8, kg(100), kg(90)));
+    expect(suggestFromHistory(undefined, 8, "metric")).toBeNull();
   });
 });

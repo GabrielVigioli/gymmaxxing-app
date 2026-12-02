@@ -1,3 +1,6 @@
+// Série que não foi limpa: com ajuda, com um pouco de roubo ou meias reps
+export type SetFlag = "assisted" | "cheat" | "partial";
+
 export type SetLog = {
   id: string;
   setNumber: number;
@@ -5,6 +8,10 @@ export type SetLog = {
   reps: number;
   rpe: number | null; // nulo = a pessoa pulou a pergunta de esforço
   completedAt: string;
+  // Ausente/nulo = série normal; rascunhos antigos não têm
+  flag?: SetFlag | null;
+  // Quantas das últimas reps tiveram a marca; nulo = a série toda
+  flagReps?: number | null;
 };
 
 export type ExerciseSession = {

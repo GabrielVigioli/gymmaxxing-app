@@ -40,6 +40,8 @@ export async function saveWorkoutSession(
           rpe: set.rpe,
           completed_at: set.completedAt,
           is_warmup: false,
+          flag: set.flag ?? null,
+          flag_reps: set.flag ? (set.flagReps ?? null) : null,
         })),
       ],
     })),
