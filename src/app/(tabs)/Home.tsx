@@ -34,8 +34,9 @@ import {
   recentMuscleWork,
   workoutReadiness,
 } from "@/utils/recovery";
+import { stalledExercises, type StalledExercise } from "@/utils/stagnation";
 import ConfirmDialog from "@/components/execute/ConfirmDialog";
-import { useI18n } from "@/i18n";
+import { exerciseLabel, muscleLabel, useI18n } from "@/i18n";
 import { Dictionary } from "@/i18n/en";
 
 import { getCurrentUser } from "@/lib/currentUser";
@@ -44,6 +45,8 @@ type TodayWorkout = {
   workout: Workout;
   lastDoneAt?: string;
   readiness: number;
+  // Músculos do treino ainda cansados (abaixo de 70%), do mais cansado ao menos
+  tired: { muscle: string; percent: number }[];
 };
 
 const READINESS_MARGIN = 10;
@@ -62,6 +65,7 @@ export default function HomeScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [offline, setOffline] = useState(false);
   const [today, setToday] = useState<TodayWorkout | null>(null);
+  const [stalled, setStalled] = useState<StalledExercise[]>([]);
   // Calculada na renderização: a meta pode chegar depois dos treinos
   const [weekSessions, setWeekSessions] = useState<
     { startedAt: string; volume: number }[]
@@ -111,8 +115,11 @@ export default function HomeScreen() {
       return;
     }
 
-    const [{ data: workouts, fromCache: workoutsCached }, sessionsResult, pending] =
-      loaded;
+    const [
+      { data: workouts, fromCache: workoutsCached },
+      sessionsResult,
+      pending,
+    ] = loaded;
     setLoadFailed(false);
     setOffline(workoutsCached || sessionsResult.fromCache);
     if (!workoutsCached) precacheHistory(workouts);
@@ -120,7 +127,10 @@ export default function HomeScreen() {
     // Treinos terminados que ainda esperam rede entram na lista como se já
     // estivessem no banco (mesmo formato da consulta)
     const pendingRows = pending
-      .filter((item) => !sessionsResult.data.some((row) => row.id === item.session.id))
+      .filter(
+        (item) =>
+          !sessionsResult.data.some((row) => row.id === item.session.id),
+      )
       .map(({ session, workoutName }) => ({
         id: session.id,
         workout_id: session.workoutId,
@@ -167,6 +177,17 @@ export default function HomeScreen() {
     });
 
     setWeekSessions(sessions);
+    setStalled(
+      stalledExercises(
+        rows.map((row) => ({
+          startedAt: row.started_at,
+          exercises: row.session_exercises.map((exercise) => ({
+            name: exercise.name,
+            sets: exercise.session_sets.filter((set) => !set.is_warmup),
+          })),
+        })),
+      ),
+    );
 
     const last = sessions[0];
     setRecent(
@@ -223,6 +244,10 @@ export default function HomeScreen() {
           workout: next.workout,
           readiness: next.readiness,
           lastDoneAt: lastDoneAt(next.workout.id),
+          tired: next.workout.muscleGroups
+            .map((muscle) => ({ muscle, percent: recovery[muscle] ?? 100 }))
+            .filter((item) => item.percent < 70)
+            .sort((a, b) => a.percent - b.percent),
         }
       : null,
     );
@@ -251,7 +276,15 @@ export default function HomeScreen() {
       nextWorkout: nextWorkoutName,
       language,
     });
-  }, [isReady, loadFailed, week.streak, week.workoutsThisWeek, goal.perWeek, nextWorkoutName, language]);
+  }, [
+    isReady,
+    loadFailed,
+    week.streak,
+    week.workoutsThisWeek,
+    goal.perWeek,
+    nextWorkoutName,
+    language,
+  ]);
 
   if (!isReady) {
     return (
@@ -338,9 +371,7 @@ export default function HomeScreen() {
             onPress={getData}
             className="mb-8 rounded-2xl border border-red-600/40 bg-red-600/10 p-4 active:opacity-80"
           >
-            <Text className="font-bold text-white">
-              {t.home.loadFailed}
-            </Text>
+            <Text className="font-bold text-white">{t.home.loadFailed}</Text>
             <Text className="mt-1 text-sm text-neutral-400">
               {t.common.loadFailedTap}
             </Text>
@@ -364,6 +395,18 @@ export default function HomeScreen() {
                 : t.home.today.notDoneYet
               }
               readiness={today.readiness}
+              tiredLabel={
+                today.tired.length > 0 ?
+                  t.home.workoutCard.tired(
+                    today.tired
+                      .map(
+                        (item) =>
+                          `${muscleLabel(item.muscle)} ${item.percent}%`,
+                      )
+                      .join(" · "),
+                  )
+                : undefined
+              }
               onStart={() =>
                 router.push({
                   pathname: "/ExecuteWorkout",
@@ -385,6 +428,34 @@ export default function HomeScreen() {
               </Pressable>
             </View>
           }
+
+          {/* Exercícios sem recorde há semanas: sugestão fixa, sem IA */}
+          {stalled.length > 0 && (
+            <View className="mt-4 rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5">
+              <Text className="text-base font-bold text-white">
+                {t.home.stalled.title}
+              </Text>
+              {stalled.map((item) => (
+                <View
+                  key={item.name}
+                  className="mt-2 flex-row items-baseline justify-between"
+                >
+                  <Text
+                    className="flex-1 pr-3 text-sm text-white"
+                    numberOfLines={1}
+                  >
+                    {exerciseLabel(item.name)}
+                  </Text>
+                  <Text className="text-xs font-semibold text-amber-300">
+                    {t.home.stalled.weeks(item.weeks)}
+                  </Text>
+                </View>
+              ))}
+              <Text className="mt-3 text-xs leading-5 text-neutral-300">
+                {t.home.stalled.tip}
+              </Text>
+            </View>
+          )}
         </View>
 
         <View className="mb-8">

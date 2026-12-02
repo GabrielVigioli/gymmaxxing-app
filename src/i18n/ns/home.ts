@@ -23,6 +23,11 @@ const en = {
     create: "+ Create Workout",
     notDoneYet: "Not done yet",
   },
+  stalled: {
+    title: "Stalled lifts",
+    weeks: (weeks: number) => `${weeks} weeks without a PR`,
+    tip: "Try one week with 10% less weight, or switch the rep range (e.g. 6-8 to 10-12).",
+  },
   week: {
     title: "Your Week",
     subtitle: "Since Monday",
@@ -46,6 +51,7 @@ const en = {
   workoutCard: {
     noMuscles: "No muscle groups selected",
     recovered: (percent: number) => `Muscles ${percent}% recovered`,
+    tired: (list: string) => `Still tired: ${list}`,
     exercises: "EXERCISES",
     lastTime: "LAST TIME",
     start: "Start Workout",
@@ -86,6 +92,11 @@ const pt: typeof en = {
     create: "+ Criar treino",
     notDoneYet: "Ainda não feito",
   },
+  stalled: {
+    title: "Exercícios parados",
+    weeks: (weeks: number) => `${weeks} semanas sem recorde`,
+    tip: "Tente uma semana com 10% menos carga, ou mude a faixa de reps (ex.: 6-8 para 10-12).",
+  },
   week: {
     title: "Sua semana",
     subtitle: "Desde segunda-feira",
@@ -109,6 +120,7 @@ const pt: typeof en = {
   workoutCard: {
     noMuscles: "Nenhum grupo muscular escolhido",
     recovered: (percent: number) => `Músculos ${percent}% recuperados`,
+    tired: (list: string) => `Ainda cansados: ${list}`,
     exercises: "EXERCÍCIOS",
     lastTime: "ÚLTIMA VEZ",
     start: "Começar treino",
