@@ -53,11 +53,15 @@ export const reviewTaskPrompt = (
   exerciseNames: string[],
 ) => `Write a training review for this lifter covering ${PERIOD}. Answer with JSON that matches the schema.
 
-- summary: 2 to 4 sentences on where they stand.
+The lifter reads this on a phone in under a minute: the score, summary and action titles must stand alone.
+- summary: one sentence, at most 140 characters, on where they stand.
+- sessionCoachVerdicts are the short verdicts the in-app coach gave after each workout. Stay consistent with them, or say why not.
 - score: 1 to 10 for how well their training serves their goal in this period (consistency, progression, balance, recovery). Be honest: 5 is average.
-- actions: exactly 3, the changes that would help most, most important first. title is a short imperative line; detail says why, with numbers from the data, and how.
+- actions: exactly 3, the changes that would help most, most important first. title is a short imperative line of at most 60 characters with a number when possible; detail says why, with numbers from the data, and how.
 - sections, in this order, each with a title and a body: ${hasPrevious ? "Since last review, " : ""}Strengths, Weak points, Muscle balance, Volume & recovery, Progression${withPhotos ? ", Body composition" : ""}.${hasPrevious ? "\n  Since last review: did they follow previousReview's actions, and what changed." : ""}${withPhotos ? `\n  Body composition: ${PHOTOS_RULE}` : ""}
   Each body is Markdown using only "-" bullets, "1." numbered lists and **bold**, no headings. Roughly 60 to 180 words each.
+- tweaks: 0 to 5 small edits to the routines they already have (currentRoutines), the quickest wins, most important first. Not a new plan.
+  workout and exercise are copied exactly from currentRoutines. change is sets, reps, load or swap; fill only its field (sets, reps, loadKg, or newExercise from the app's exercise names) and leave the others 0 or "". newExerciseLabel is newExercise in their language. why: at most 70 characters, with a number when possible.
 - plan: the next 4 weeks, ${PLAN_RULE}
   overview: the split and what changes, in 2 to 4 sentences. progressionRule: one or two sentences.
   days: one entry per training day of the week (weeklyWorkoutGoal days, 1 to 7). Each exercise: name, label, muscleGroup (its primary muscle), sets, reps (one target number), loadKg (starting load in kg; 0 when it is set by RPE or is body weight alone), rpe (target RPE 5 to 10, or 0 for none) and note (short cue or empty).
@@ -78,6 +82,20 @@ export const REVIEW_SCHEMA = obj({
   score: { type: "integer" },
   actions: { type: "array", items: obj({ title: text, detail: text }) },
   sections: { type: "array", items: obj({ title: text, body: text }) },
+  tweaks: {
+    type: "array",
+    items: obj({
+      workout: text,
+      exercise: text,
+      change: { type: "string", enum: ["sets", "reps", "load", "swap"] },
+      sets: { type: "integer" },
+      reps: { type: "integer" },
+      loadKg: { type: "number" },
+      newExercise: text,
+      newExerciseLabel: text,
+      why: text,
+    }),
+  },
   plan: obj({
     overview: text,
     progressionRule: text,
@@ -114,13 +132,29 @@ export type PlanExercise = {
   note: string;
 };
 export type PlanDay = { name: string; exercises: PlanExercise[] };
+// Ajuste pequeno numa rotina que já existe (aplicado com um toque no app)
+export type RoutineTweak = {
+  workout: string;
+  exercise: string;
+  change: "sets" | "reps" | "load" | "swap";
+  sets: number;
+  reps: number;
+  loadKg: number;
+  newExercise: string;
+  newExerciseLabel: string;
+  why: string;
+};
 export type CoachReview = {
   summary: string;
   score: number;
   actions: { title: string; detail: string }[];
   sections: { title: string; body: string }[];
+  // Análises antigas não têm
+  tweaks: RoutineTweak[];
   plan: { overview: string; progressionRule: string; days: PlanDay[] };
 };
+
+const TWEAK_CHANGES = ["sets", "reps", "load", "swap"] as const;
 
 const clamp = (value: unknown, min: number, max: number) =>
   Math.min(max, Math.max(min, Number.isFinite(Number(value)) ? Number(value) : min));
@@ -139,6 +173,29 @@ export const normalizeReview = (raw: unknown): CoachReview => {
       .slice(0, 8)
       .map((s) => ({ title: str(s.title), body: str(s.body) }))
       .filter((s) => s.title && s.body),
+    tweaks: arr(r.tweaks)
+      .slice(0, 5)
+      .map((t) => ({
+        workout: str(t.workout),
+        exercise: str(t.exercise),
+        change: TWEAK_CHANGES.find((c) => c === t.change) ?? "sets",
+        sets: Math.round(clamp(t.sets, 0, 10)),
+        reps: Math.round(clamp(t.reps, 0, 50)),
+        loadKg: Math.round(clamp(t.loadKg, 0, 1000) * 10) / 10,
+        newExercise: str(t.newExercise),
+        newExerciseLabel: str(t.newExerciseLabel) || str(t.newExercise),
+        why: str(t.why),
+      }))
+      // Só ajuste completo: o campo da mudança precisa estar preenchido
+      .filter(
+        (t) =>
+          t.workout &&
+          t.exercise &&
+          ((t.change === "sets" && t.sets > 0) ||
+            (t.change === "reps" && t.reps > 0) ||
+            (t.change === "load" && t.loadKg > 0) ||
+            (t.change === "swap" && t.newExercise)),
+      ),
     plan: {
       overview: str(plan.overview),
       progressionRule: str(plan.progressionRule),
@@ -307,5 +364,128 @@ export const trainingStats = (sessions: StatSession[], weeklyGoal: number | null
       currentWeekSoFar: counts[thisWeek] ?? 0,
       byWeek: weeks,
     },
+  };
+};
+
+// Avaliação de um treino só (coach pós-treino): curta, para ler em 10 segundos
+export const SESSION_VERDICTS = ["great", "good", "ok", "off"] as const;
+export const SESSION_CALLS = ["up", "hold", "down", "fix"] as const;
+
+export const SESSION_REVIEW_SCHEMA = obj({
+  verdict: { type: "string", enum: [...SESSION_VERDICTS] },
+  headline: text,
+  exercises: {
+    type: "array",
+    items: obj({
+      name: text,
+      call: { type: "string", enum: [...SESSION_CALLS] },
+      nextKg: { type: "number" },
+      nextReps: { type: "integer" },
+      tip: text,
+    }),
+  },
+  focus: text,
+});
+
+export type SessionReview = {
+  verdict: (typeof SESSION_VERDICTS)[number];
+  headline: string;
+  exercises: {
+    name: string;
+    call: (typeof SESSION_CALLS)[number];
+    nextKg: number;
+    nextReps: number;
+    tip: string;
+  }[];
+  focus: string;
+};
+
+export const sessionReviewPrompt = (language: string) => `Review the workout in "today" for this lifter, against their goals and the recent sessions of the same workout in "before". Answer with JSON that matches the schema.
+
+The lifter reads this in about 10 seconds between sets or right after training. Be short and concrete, no filler, no greetings.
+- verdict: how this session served their goals compared with "before": great, good, ok or off.
+- headline: one sentence, at most 70 characters, the main takeaway with a number when possible.
+- exercises: one entry per exercise in "today", same order, name exactly as written in the data.
+  call: up = add load next time, hold = keep the load, down = reduce it, fix = clean up help, cheating, partials or form before adding load.
+  nextKg and nextReps: the target for every working set next time, in kg (0 = body weight alone). Use the app's double progression: add load only when every working set reached the target reps cleanly at RPE 8 or less. Load steps: 2.5 kg (1 kg under 20 kg); when preferredUnits is "imperial", steps of 5 lb converted to kg.
+  tip: at most 60 characters, or empty when there is nothing useful to add.
+- focus: the single most useful action for the next session, at most 90 characters.
+
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 more with help (assisted), cheating (cheat) or partial range (partial); "x 10 assisted" without "+" means the whole set. "W" marks a warm-up set. target is the planned sets x reps (and load) for the exercise.
+
+Write every text field in ${languageName(language)}. Exercise names stay in English, as written in the data.`;
+
+// Normaliza a resposta: campos ausentes ou fora do formato viram valores seguros
+export const normalizeSessionReview = (raw: unknown): SessionReview => {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  const num = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+  return {
+    verdict:
+      SESSION_VERDICTS.includes(r.verdict as SessionReview["verdict"]) ?
+        (r.verdict as SessionReview["verdict"])
+      : "ok",
+    headline: str(r.headline),
+    exercises: (Array.isArray(r.exercises) ? r.exercises : []).flatMap((item) => {
+      const e = (item ?? {}) as Record<string, unknown>;
+      const name = str(e.name);
+      if (!name) return [];
+      return [
+        {
+          name,
+          call:
+            SESSION_CALLS.includes(e.call as SessionReview["exercises"][number]["call"]) ?
+              (e.call as SessionReview["exercises"][number]["call"])
+            : "hold",
+          nextKg: num(e.nextKg),
+          nextReps: Math.round(num(e.nextReps)),
+          tip: str(e.tip),
+        },
+      ];
+    }),
+    focus: str(r.focus),
+  };
+};
+
+// Coach durante o treino: uma linha para a próxima série
+export const LIVE_TIP_SCHEMA = obj({
+  call: { type: "string", enum: [...SESSION_CALLS] },
+  line: text,
+  nextKg: { type: "number" },
+  nextReps: { type: "integer" },
+});
+
+export type LiveTip = {
+  call: (typeof SESSION_CALLS)[number];
+  line: string;
+  nextKg: number;
+  nextReps: number;
+};
+
+export const liveTipPrompt = (language: string) => `The lifter is in the middle of a workout, on the exercise in "exercise". Coach the next working set. Answer with JSON that matches the schema.
+
+They read this between sets in 3 seconds: one short line, no greetings, no filler.
+- line: at most 80 characters. The one thing that matters for the next set (load change and why, rest, a form cue tied to their data). Use a number when possible.
+- nextKg and nextReps: load (kg, 0 = body weight alone) and reps for the next working set. With no sets done yet, the first working set.
+- call: up = heavier than the last set (or than last time, before the first set), hold = same, down = lighter, fix = same load but clean up help, cheating or partials.
+- appSuggestion is the app's own double-progression pick from last time. Start from it; move away only with a reason from the data, and say it in line.
+- If a set today was near failure (RPE 9-10), short of the target reps, or flagged, adjust the next set instead of pushing on.
+- Load steps: 2.5 kg (1 kg under 20 kg); when preferredUnits is "imperial", steps of 5 lb converted to kg.
+
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 with help (assisted), cheating (cheat) or partial range (partial); without "+" the whole set. history lists the last sessions of this exercise, newest first.
+
+Write line in ${languageName(language)}.`;
+
+export const normalizeLiveTip = (raw: unknown): LiveTip => {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const num = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+  return {
+    call:
+      SESSION_CALLS.includes(r.call as LiveTip["call"]) ? (r.call as LiveTip["call"]) : "hold",
+    line: typeof r.line === "string" ? r.line.trim() : "",
+    nextKg: num(r.nextKg),
+    nextReps: Math.round(num(r.nextReps)),
   };
 };
