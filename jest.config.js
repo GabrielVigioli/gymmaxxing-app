@@ -5,6 +5,9 @@ process.env.TZ = "America/New_York";
 module.exports = {
   preset: "jest-expo",
   setupFiles: ["<rootDir>/jest.setup.js"],
+  // Resolver oficial do Reanimated 4.7+: carrega as versões web dos módulos
+  // que dependem do nativo
+  resolver: "react-native-reanimated/jest/resolver",
   moduleNameMapper: {
     // Mock oficial: o módulo nativo não existe no Jest
     "^@react-native-async-storage/async-storage$":

@@ -15,7 +15,7 @@ export async function shareCardImage(
   try {
     if (!(await Sharing.isAvailableAsync())) return false;
 
-    uri = await captureRef(ref as RefObject<object>, {
+    uri = await captureRef(ref as Parameters<typeof captureRef>[0], {
       format: "png",
       quality: 1,
       result: "tmpfile",

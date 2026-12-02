@@ -5,8 +5,8 @@ import {
   reorderItems,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { GestureDetector, PanGesture } from "react-native-gesture-handler";
-import { useLongPressDrag, useReorderPanGesture } from "@/lib/reorder";
+import { GestureDetector } from "react-native-gesture-handler";
+import { useLongPressDrag, useReorderPanGesture, ReorderPanGesture } from "@/lib/reorder";
 import { isBodyweight } from "@/data/exercises";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -85,7 +85,7 @@ function AddedExerciseRow({
 }: {
   exercise: WorkoutExercise;
   unitSystem: UnitSystem;
-  panGesture: PanGesture;
+  panGesture: ReorderPanGesture;
   onDelete: () => void;
   onChange: (field: ExerciseField, value?: number) => void;
 }) {
