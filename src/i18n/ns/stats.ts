@@ -42,10 +42,17 @@ const en = {
       `You hit ${target}+ reps on every set at ${weight} (RPE ${rpe} or less). Add ${add}.`,
     increaseNoRpe: (target: number, weight: string, add: string) =>
       `You hit ${target}+ reps on every set at ${weight}. Add ${add}.`,
+    repeatClean: (weight: string) =>
+      `You hit the reps at ${weight}, but with help, cheating or partials. Repeat it until every set is clean.`,
+    comeback: (weeks: number, weight: string, lighter: string) =>
+      `${weeks} weeks since you last did this at ${weight}. Come back at ${lighter} and build up again.`,
   },
   notification: {
     channel: "Rest timer",
     restOver: "Rest is over",
+    restUntil: (time: string) => `Resting until ${time}`,
+    add30: "+30s",
+    skip: "Skip",
   },
 };
 
@@ -93,10 +100,17 @@ const pt: typeof en = {
       `Você fez ${target}+ reps em todas as séries com ${weight} (RPE ${rpe} ou menos). Aumente ${add}.`,
     increaseNoRpe: (target: number, weight: string, add: string) =>
       `Você fez ${target}+ reps em todas as séries com ${weight}. Aumente ${add}.`,
+    repeatClean: (weight: string) =>
+      `Você bateu as reps com ${weight}, mas com ajuda, roubo ou meias reps. Repita até todas as séries saírem limpas.`,
+    comeback: (weeks: number, weight: string, lighter: string) =>
+      `${weeks} semanas desde a última vez com ${weight}. Volte com ${lighter} e suba de novo.`,
   },
   notification: {
     channel: "Timer de descanso",
     restOver: "Descanso acabou",
+    restUntil: (time: string) => `Descansando até ${time}`,
+    add30: "+30s",
+    skip: "Pular",
   },
 };
 

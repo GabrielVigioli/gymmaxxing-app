@@ -12,6 +12,7 @@ import { suggestProgression } from "@/utils/progression";
 import { formatTime } from "@/utils/formatTime";
 import { isBodyweight } from "@/data/exercises";
 import { usePreferences } from "@/lib/preferences";
+import SessionCoachCard from "@/components/coach/SessionCoachCard";
 import {
   formatVolume,
   formatLoad,
@@ -20,10 +21,7 @@ import {
   weightUnit,
 } from "@/utils/units";
 import { PreviousWorkout } from "@/lib/workoutContext";
-import {
-  BeatenRecord,
-  recordLabel,
-} from "@/utils/personalRecords";
+import { BeatenRecord, recordLabel } from "@/utils/personalRecords";
 import { Week } from "@/types/week";
 import MuscleBody, { TRAINED_COLORS } from "@/components/MuscleBody";
 import {
@@ -51,6 +49,8 @@ type WorkoutSummaryProps = {
   week: Week;
   goal?: number; // treinos por semana; 0 = sem meta
   syncPending?: boolean;
+  // Id do treino salvo, para o coach
+  sessionId: string;
   onDone: () => void;
 };
 
@@ -144,6 +144,7 @@ export default function WorkoutSummary({
   week,
   goal = 0,
   syncPending = false,
+  sessionId,
   onDone,
 }: WorkoutSummaryProps) {
   const { t } = useI18n();
@@ -210,6 +211,8 @@ export default function WorkoutSummary({
           weight: set.weight,
           reps: set.reps,
           rpe: set.rpe,
+          flag: set.flag,
+          flagReps: set.flagReps,
         })),
         exercise.targetReps,
         unitSystem,
@@ -450,41 +453,51 @@ export default function WorkoutSummary({
           )
         }
 
-        {/* Fecha o ciclo: a carga sugerida para a próxima vez, já com o esforço informado */}
-        {nextTime.length > 0 && (
-          <View className="mt-4 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
-            <Text className="mb-3 text-base font-bold text-white">
-              {t.execute.summary.nextTime}
-            </Text>
-            {nextTime.map(({ name, suggestion }, index) => (
-              <View
-                key={name}
-                className={
-                  index === 0 ?
-                    "flex-row items-center justify-between"
-                  : "mt-3 flex-row items-center justify-between border-t border-neutral-800 pt-3"
-                }
-              >
-                <View className="flex-1 pr-3">
-                  <Text className="text-sm font-semibold text-white" numberOfLines={1}>
-                    {exerciseLabel(name)}
-                  </Text>
-                  <Text className="mt-0.5 text-xs text-green-400">
-                    {t.stats.suggestion.labels[suggestion.kind]}
-                  </Text>
-                </View>
-                <Text
-                  className="text-base font-bold text-white"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {suggestion.weight > 0 || isBodyweight(name) ?
-                    `${formatLoad(suggestion.weight, unitSystem, isBodyweight(name))} × ${suggestion.reps}`
-                  : t.execute.repsChip(suggestion.reps)}
+        {/* Coach (conta liberada) avalia o treino; sem coach, fecha o ciclo com a
+            carga sugerida para a próxima vez, já com o esforço informado */}
+        <SessionCoachCard
+          sessionId={syncPending ? null : sessionId}
+          auto
+          fallback={
+            nextTime.length > 0 && (
+              <View className="mt-4 rounded-2xl border border-neutral-800 bg-[#151515] p-4">
+                <Text className="mb-3 text-base font-bold text-white">
+                  {t.execute.summary.nextTime}
                 </Text>
+                {nextTime.map(({ name, suggestion }, index) => (
+                  <View
+                    key={name}
+                    className={
+                      index === 0 ?
+                        "flex-row items-center justify-between"
+                      : "mt-3 flex-row items-center justify-between border-t border-neutral-800 pt-3"
+                    }
+                  >
+                    <View className="flex-1 pr-3">
+                      <Text
+                        className="text-sm font-semibold text-white"
+                        numberOfLines={1}
+                      >
+                        {exerciseLabel(name)}
+                      </Text>
+                      <Text className="mt-0.5 text-xs text-green-400">
+                        {t.stats.suggestion.labels[suggestion.kind]}
+                      </Text>
+                    </View>
+                    <Text
+                      className="text-base font-bold text-white"
+                      style={{ fontVariant: ["tabular-nums"] }}
+                    >
+                      {suggestion.weight > 0 || isBodyweight(name) ?
+                        `${formatLoad(suggestion.weight, unitSystem, isBodyweight(name))} × ${suggestion.reps}`
+                      : t.execute.repsChip(suggestion.reps)}
+                    </Text>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-        )}
+            )
+          }
+        />
 
         <View className="mt-4 flex-row items-center rounded-2xl border border-orange-500/40 bg-orange-500/10 px-4 py-3">
           <Text className="mr-3 text-2xl">🔥</Text>
@@ -551,9 +564,11 @@ export default function WorkoutSummary({
           const open = expanded.has(exercise.id);
           const top = exercise.sets.reduce<SetLog | null>(
             (best, set) =>
-              !best ||
-              set.weight > best.weight ||
-              (set.weight === best.weight && set.reps > best.reps) ?
+              (
+                !best ||
+                set.weight > best.weight ||
+                (set.weight === best.weight && set.reps > best.reps)
+              ) ?
                 set
               : best,
             null,
@@ -593,13 +608,13 @@ export default function WorkoutSummary({
 
               {open &&
                 [
-                  ...(exercise.warmups ?? []).map((set) => ({ set, warm: true })),
+                  ...(exercise.warmups ?? []).map((set) => ({
+                    set,
+                    warm: true,
+                  })),
                   ...exercise.sets.map((set) => ({ set, warm: false })),
                 ].map(({ set, warm }) => (
-                  <View
-                    key={set.id}
-                    className="mt-2 flex-row items-center"
-                  >
+                  <View key={set.id} className="mt-2 flex-row items-center">
                     <Text
                       className={
                         warm ?
@@ -623,7 +638,12 @@ export default function WorkoutSummary({
                       × {set.reps}
                     </Text>
                     <Text className="flex-1 text-right text-sm text-neutral-500">
-                      {set.rpe !== null ? `RPE ${set.rpe}` : ""}
+                      {[
+                        set.flag && t.execute.setFlag[set.flag],
+                        set.rpe !== null && `RPE ${set.rpe}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </Text>
                   </View>
                 ))}
@@ -648,10 +668,7 @@ export default function WorkoutSummary({
             {t.progress.session.share}
           </Text>
         </Pressable>
-        <Pressable
-          onPress={onDone}
-          className="mt-2 py-3 active:opacity-70"
-        >
+        <Pressable onPress={onDone} className="mt-2 py-3 active:opacity-70">
           <Text className="text-center text-base font-semibold text-neutral-400">
             {t.common.done}
           </Text>

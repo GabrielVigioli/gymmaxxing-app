@@ -2,7 +2,6 @@ import { Modal, View, Text, Pressable } from "react-native";
 import {
   GestureHandlerRootView,
   GestureDetector,
-  PanGesture,
 } from "react-native-gesture-handler";
 import {
   NestedReorderableList,
@@ -10,7 +9,7 @@ import {
   reorderItems,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag, ReorderPanGesture } from "@/lib/reorder";
 import { Workout } from "@/types/workout";
 import { WorkoutExercise } from "@/types/workoutExercise";
 import { usePreferences } from "@/lib/preferences";
@@ -170,7 +169,7 @@ function DetailExerciseRow({
   exercise: WorkoutExercise;
   index: number;
   unitSystem: UnitSystem;
-  panGesture: PanGesture;
+  panGesture: ReorderPanGesture;
 }) {
   const { t } = useI18n();
   const longPress = useLongPressDrag(panGesture);

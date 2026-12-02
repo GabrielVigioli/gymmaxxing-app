@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Vibration,
+  AppState,
 } from "react-native";
 import { useEffect, useRef, useState } from "react";
 import { useKeepAwake } from "expo-keep-awake";
@@ -19,7 +20,6 @@ import {
 } from "@/lib/activeWorkout";
 import {
   ExerciseHistory,
-  PastSet,
   emptyHistory,
   loadExerciseHistory,
 } from "@/lib/exerciseHistory";
@@ -27,6 +27,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import {
   WorkoutSession,
   ExerciseSession,
+  SetFlag,
   SetLog,
 } from "@/types/workoutSession";
 import SetStepper from "@/components/execute/SetStepper";
@@ -43,13 +44,13 @@ import ConfirmDialog from "@/components/execute/ConfirmDialog";
 import WorkoutLoadIssue from "@/components/execute/WorkoutLoadIssue";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
-import {
-  beatenRecords,
-  recordSetIndexes,
-} from "@/utils/personalRecords";
+import LiveCoachLine from "@/components/coach/LiveCoachLine";
+import { beatenRecords, recordSetIndexes } from "@/utils/personalRecords";
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import SwapExerciseSheet from "@/components/execute/SwapExerciseSheet";
-import SetEffortPicker from "@/components/execute/SetEffortPicker";
+import SetEffortPicker, {
+  SetFlagPicker,
+} from "@/components/execute/SetEffortPicker";
 import { exercises as exerciseCatalog, isBodyweight } from "@/data/exercises";
 import type { ExerciseAdd } from "@/types/exerciseAdd";
 import { Ionicons } from "@expo/vector-icons";
@@ -59,15 +60,20 @@ import { refreshReminders, useWeeklyGoal } from "@/lib/weeklyGoal";
 import { createUuid, isUuid } from "@/utils/uuid";
 import {
   cancelRestEnd,
+  hideRestStatus,
+  Notifications,
+  REST_ACTIONS,
   scheduleRestEnd,
   setupRestNotifications,
+  showRestStatus,
 } from "@/lib/restNotification";
 import {
   UNKNOWN_REST_SECONDS,
   formatRest,
   getRestSeconds,
 } from "@/utils/restTime";
-import { suggestProgression } from "@/utils/progression";
+import { suggestFromHistory } from "@/utils/progression";
+import { formatCardDate } from "@/utils/formatSessionDate";
 import { suspiciousSession } from "@/utils/suspiciousSession";
 import {
   WorkoutContext,
@@ -104,7 +110,8 @@ const WARMUP_FRACTIONS = [0.5, 0.7, 0.85];
 // Carga do aquecimento n (0 = primeiro), arredondada de 2,5 em 2,5 na unidade do usuário
 const warmupLoad = (working: number, index: number, unitSystem: UnitSystem) => {
   if (working <= 0) return 0;
-  const fraction = WARMUP_FRACTIONS[Math.min(index, WARMUP_FRACTIONS.length - 1)];
+  const fraction =
+    WARMUP_FRACTIONS[Math.min(index, WARMUP_FRACTIONS.length - 1)];
   const display = toDisplayWeight(working * fraction, unitSystem);
   const rounded = Math.max(2.5, Math.round(display / 2.5) * 2.5);
   return fromDisplayWeight(rounded, unitSystem);
@@ -124,8 +131,8 @@ const getStartingValues = (
 ) => {
   const lastSetToday = exercise.sets[exercise.sets.length - 1];
   const lastTimeFirstSet = history.lastTime[exercise.name]?.sets[0];
-  const suggestion = suggestProgression(
-    history.lastTime[exercise.name]?.sets,
+  const suggestion = suggestFromHistory(
+    history.lastTime[exercise.name],
     exercise.targetReps,
     unitSystem,
   );
@@ -177,6 +184,8 @@ export default function ExecuteWorkoutScreen() {
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  // Mostra o aviso fixo do descanso atual (ouvinte do app em segundo plano)
+  const restStatusRef = useRef<(() => void) | null>(null);
   const [restTotal, setRestTotal] = useState(UNKNOWN_REST_SECONDS);
   const [finishDialogVisible, setFinishDialogVisible] = useState(false);
   const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
@@ -300,23 +309,6 @@ export default function ExecuteWorkoutScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  // Sessão anterior à última do exercício atual (só online), para a sugestão
-  // de descarga. Sem rede fica sem ela e a sugestão normal continua valendo
-  const currentName = session?.exercises[currentExerciseIndex]?.name;
-  const lastDate = currentName ? history.lastTime[currentName]?.date : undefined;
-  const [priorSets, setPriorSets] = useState<Record<string, PastSet[]>>({});
-  useEffect(() => {
-    if (!currentName || !lastDate) return;
-    let active = true;
-    loadExerciseHistory([currentName], lastDate).then((prior) => {
-      const sets = prior.lastTime[currentName]?.sets;
-      if (active && sets) setPriorSets((old) => ({ ...old, [currentName]: sets }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [currentName, lastDate]);
-
   useEffect(() => {
     const restingNow = restEndsAt !== null && now < restEndsAt;
 
@@ -329,13 +321,38 @@ export default function ExecuteWorkoutScreen() {
 
   useEffect(() => {
     setupRestNotifications();
+    // Botões +30s / Pular do aviso fixo do descanso
+    const response = Notifications?.addNotificationResponseReceivedListener(
+      ({ actionIdentifier }) => {
+        // Mesmo efeito de adjustRest(30); só usa setters, então não fica velho
+        if (actionIdentifier === REST_ACTIONS.add) {
+          setRestEndsAt((prev) => (prev ? prev + 30_000 : prev));
+          setRestTotal((prev) => prev + 30);
+        }
+        if (actionIdentifier === REST_ACTIONS.skip) setRestEndsAt(null);
+      },
+    );
+    // Aviso fixo só fora do app; ao voltar, a tela já mostra o descanso
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") hideRestStatus();
+      else if (restStatusRef.current) restStatusRef.current();
+    });
+    return () => {
+      response?.remove();
+      appState.remove();
+      hideRestStatus();
+    };
   }, []);
 
   // Aviso de fim do descanso para quando o app estiver em segundo plano.
   // Muda o descanso (ajuste, pular, fim do treino, sair da tela): cancela e
   // agenda de novo se ainda houver descanso
   useEffect(() => {
-    if (!restEndsAt || !session) return;
+    if (!restEndsAt || !session) {
+      restStatusRef.current = null;
+      hideRestStatus();
+      return;
+    }
 
     // Depois da última série a tela fica no exercício (para marcar o esforço):
     // o aviso já fala do próximo
@@ -352,9 +369,17 @@ export default function ExecuteWorkoutScreen() {
         )
       : t.execute.notification.nextSetGeneric;
     const pending = scheduleRestEnd((restEndsAt - Date.now()) / 1000, label);
+    restStatusRef.current = () => showRestStatus(restEndsAt, label);
+    // Ajuste pelo botão do aviso com o app fora: atualiza o aviso fixo
+    if (AppState.currentState !== "active") restStatusRef.current();
+    const hide = setTimeout(
+      hideRestStatus,
+      Math.max(0, restEndsAt - Date.now()),
+    );
 
     return () => {
       pending.then(cancelRestEnd);
+      clearTimeout(hide);
     };
   }, [restEndsAt]);
 
@@ -477,15 +502,20 @@ export default function ExecuteWorkoutScreen() {
   );
   // Volume inclui o aquecimento; contagem de séries e recordes não
   const totalVolume = session.exercises.reduce((acc, cur) => {
-    const exerciseVolume = [...(cur.warmups ?? []), ...cur.sets].reduce((setAcc, set) => {
-      return setAcc + set.weight * set.reps;
-    }, 0);
+    const exerciseVolume = [...(cur.warmups ?? []), ...cur.sets].reduce(
+      (setAcc, set) => {
+        return setAcc + set.weight * set.reps;
+      },
+      0,
+    );
 
     return acc + exerciseVolume;
   }, 0);
 
   // `start` vem do handler (Date.now lido no onPress), não daqui de dentro do render
   const startRest = (seconds: number, start: number) => {
+    // Toque curto confirma a série (vale para aquecimento e série de trabalho)
+    Vibration.vibrate(40);
     setNow(start);
     setRestTotal(seconds);
     setRestEndsAt(start + seconds * 1000);
@@ -558,7 +588,10 @@ export default function ExecuteWorkoutScreen() {
       // Sem séries de trabalho: desfaz o último aquecimento (volta a ser o passo atual)
       const lastWarmup = exercise.warmups?.[warmupsDone - 1];
       if (!lastWarmup) return;
-      updateCurrent((item) => ({ ...item, warmups: item.warmups?.slice(0, -1) }));
+      updateCurrent((item) => ({
+        ...item,
+        warmups: item.warmups?.slice(0, -1),
+      }));
       setWeight(lastWarmup.weight);
       setReps(lastWarmup.reps);
       setRestEndsAt(null);
@@ -584,6 +617,19 @@ export default function ExecuteWorkoutScreen() {
     updateCurrent((item) => ({
       ...item,
       sets: item.sets.map((set) => (set.id === setId ? { ...set, rpe } : set)),
+    }));
+
+  // Ajuda, roubo ou meias reps numa série já feita; null desmarca
+  const setSetFlag = (
+    setId: string,
+    flag: SetFlag | null,
+    flagReps: number | null,
+  ) =>
+    updateCurrent((item) => ({
+      ...item,
+      sets: item.sets.map((set) =>
+        set.id === setId ? { ...set, flag, flagReps } : set,
+      ),
     }));
 
   const setNotes = (notes: string) => {
@@ -695,7 +741,8 @@ export default function ExecuteWorkoutScreen() {
 
     setCurrentExerciseIndex(index);
     workingRef.current = start;
-    const pendingWarmup = (target.warmupSlots ?? 0) > (target.warmups?.length ?? 0);
+    const pendingWarmup =
+      (target.warmupSlots ?? 0) > (target.warmups?.length ?? 0);
     setWeight(
       pendingWarmup ?
         warmupLoad(start.weight, target.warmups?.length ?? 0, unitSystem)
@@ -792,7 +839,10 @@ export default function ExecuteWorkoutScreen() {
     // sozinho depois (flushPendingSaves). Só falha se nem isso der certo
     const queued =
       !saved &&
-      (await enqueuePendingSave(finishedSession, name ?? t.execute.defaultName));
+      (await enqueuePendingSave(
+        finishedSession,
+        name ?? t.execute.defaultName,
+      ));
 
     setSaving(false);
 
@@ -813,7 +863,11 @@ export default function ExecuteWorkoutScreen() {
   const personalRecords = session.exercises
     .map((item) => ({
       name: item.name,
-      records: beatenRecords(item.sets, history.best[item.name], isBodyweight(item.name)),
+      records: beatenRecords(
+        item.sets,
+        history.best[item.name],
+        isBodyweight(item.name),
+      ),
     }))
     .filter((item) => item.records.length > 0);
   const recordSets = recordSetIndexes(
@@ -824,11 +878,10 @@ export default function ExecuteWorkoutScreen() {
   const showRecordFlash = recordFlash !== null && now < recordFlash.until;
 
   const lastTimeForExercise = history.lastTime[exercise.name];
-  const suggestion = suggestProgression(
-    lastTimeForExercise?.sets,
+  const suggestion = suggestFromHistory(
+    lastTimeForExercise,
     exercise.targetReps,
     unitSystem,
-    priorSets[exercise.name],
   );
   const usingSuggestion =
     suggestion !== null &&
@@ -859,12 +912,16 @@ export default function ExecuteWorkoutScreen() {
         exercises={session.exercises}
         personalRecords={personalRecords}
         previous={workoutContext.previous}
-        week={computeWeekStats([
-          ...workoutContext.pastSessions,
-          { startedAt: session.startedAt, volume: totalVolume },
-        ], goal.perWeek)}
+        week={computeWeekStats(
+          [
+            ...workoutContext.pastSessions,
+            { startedAt: session.startedAt, volume: totalVolume },
+          ],
+          goal.perWeek,
+        )}
         goal={goal.perWeek}
         syncPending={syncPending}
+        sessionId={session.id}
         onDone={() => router.back()}
       />
     );
@@ -1007,6 +1064,26 @@ export default function ExecuteWorkoutScreen() {
             )}
           </Text>
         )}
+        {lastNote && (
+          <View className="mt-2 flex-row rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+            <Ionicons name="document-text-outline" size={14} color="#fbbf24" />
+            <View className="ml-2 flex-1">
+              <Text className="text-xs font-semibold text-amber-400">
+                {t.execute.notes.lastTime(
+                  formatCardDate(
+                    lastTimeForExercise?.notesDate ?? lastTimeForExercise!.date,
+                  ),
+                )}
+              </Text>
+              <Text
+                className="mt-0.5 text-sm text-neutral-200"
+                numberOfLines={4}
+              >
+                {lastNote}
+              </Text>
+            </View>
+          </View>
+        )}
 
         <View className="mt-4 mb-3 flex-row gap-2">
           {Array.from({ length: warmupSlots }).map((_, index) => {
@@ -1021,12 +1098,14 @@ export default function ExecuteWorkoutScreen() {
                   : isCurrent ?
                     "h-11 flex-1 items-center justify-center rounded-xl border-2 border-amber-500"
                   : "h-11 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-[#151515]"
+
                 }
               >
                 <Text
                   className={
                     done ? "text-xs font-bold text-amber-400"
-                    : isCurrent ? "font-bold text-amber-300"
+                    : isCurrent ?
+                      "font-bold text-amber-300"
                     : "font-semibold text-amber-500/60"
                   }
                 >
@@ -1034,22 +1113,25 @@ export default function ExecuteWorkoutScreen() {
                     done.weight > 0 ?
                       `${toDisplayWeight(done.weight, unitSystem)}×${done.reps}`
                     : t.execute.repsChip(done.reps)
-                  : done ? "✓"
+                  : done ?
+                    "✓"
                   : t.execute.warmup.short}
                 </Text>
               </View>
             );
           })}
-          {warmupSlots === 0 && exercise.sets.length === 0 && !isExerciseDone && (
-            <Pressable
-              onPress={addWarmupSlot}
-              accessibilityRole="button"
-              accessibilityLabel={t.execute.warmup.add}
-              className="h-11 w-11 items-center justify-center rounded-xl border border-dashed border-amber-500/50 active:opacity-70"
-            >
-              <Ionicons name="flame-outline" size={18} color="#fbbf24" />
-            </Pressable>
-          )}
+          {warmupSlots === 0 &&
+            exercise.sets.length === 0 &&
+            !isExerciseDone && (
+              <Pressable
+                onPress={addWarmupSlot}
+                accessibilityRole="button"
+                accessibilityLabel={t.execute.warmup.add}
+                className="h-11 w-11 items-center justify-center rounded-xl border border-dashed border-amber-500/50 active:opacity-70"
+              >
+                <Ionicons name="flame-outline" size={18} color="#fbbf24" />
+              </Pressable>
+            )}
           {Array.from({ length: exercise.targetSets }).map((_, index) => {
             const setNumber = index + 1;
             const isDone = setNumber < currentSetNumber;
@@ -1111,7 +1193,6 @@ export default function ExecuteWorkoutScreen() {
           </View>
         )}
 
-
         {/* Só antes da primeira série: depois disso a decisão já foi tomada */}
         {suggestion && exercise.sets.length === 0 && !warming && (
           <View className="mb-3 rounded-2xl border border-green-500/30 bg-green-500/10 px-4 py-3">
@@ -1152,6 +1233,19 @@ export default function ExecuteWorkoutScreen() {
           </View>
         )}
 
+        <LiveCoachLine
+          workoutName={name ?? t.execute.defaultName}
+          exercise={exercise}
+          suggestion={suggestion}
+          weight={weight}
+          reps={reps}
+          load={load}
+          onUse={(kg, count) => {
+            setWeight(kg);
+            setReps(count);
+          }}
+        />
+
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-4">
           <View className="mb-3 flex-row items-baseline justify-between">
             <Text
@@ -1179,12 +1273,14 @@ export default function ExecuteWorkoutScreen() {
                   {t.execute.warmup.drop}
                 </Text>
               </Pressable>
-            : currentSetNumber > exercise.targetSets ? null
+            : currentSetNumber > exercise.targetSets ?
+              null
             : <Text className="ml-3 flex-1 text-right text-xs text-neutral-500">
-              {lastTimeSet ?
-                t.execute.lastTime(load(lastTimeSet.weight), lastTimeSet.reps)
-              : t.execute.firstTime}
-            </Text>}
+                {lastTimeSet ?
+                  t.execute.lastTime(load(lastTimeSet.weight), lastTimeSet.reps)
+                : t.execute.firstTime}
+              </Text>
+            }
           </View>
 
           <View className="flex-row">
@@ -1306,6 +1402,14 @@ export default function ExecuteWorkoutScreen() {
                   rpe={set.rpe}
                   onChange={(rpe) => setSetRpe(set.id, rpe)}
                 />
+                <SetFlagPicker
+                  flag={set.flag}
+                  flagReps={set.flagReps}
+                  reps={set.reps}
+                  onChange={(flag, flagReps) =>
+                    setSetFlag(set.id, flag, flagReps)
+                  }
+                />
               </View>
             ))}
           </View>
@@ -1336,11 +1440,6 @@ export default function ExecuteWorkoutScreen() {
               </Text>
             </Pressable>
           }
-          {lastNote && (
-            <Text className="mt-2 text-xs text-neutral-500" numberOfLines={3}>
-              {t.execute.notes.lastTime(lastNote)}
-            </Text>
-          )}
         </View>
 
         {nextExercise && (
@@ -1369,7 +1468,11 @@ export default function ExecuteWorkoutScreen() {
             onSubtract={() => adjustRest(-REST_STEP_SECONDS)}
             onAdd={() => adjustRest(REST_STEP_SECONDS)}
             onSkip={() => setRestEndsAt(null)}
-            nextLabel={t.execute.rest.nextSet(currentSetNumber, load(weight), reps)}
+            nextLabel={t.execute.rest.nextSet(
+              currentSetNumber,
+              load(weight),
+              reps,
+            )}
           />
         : <>
             <Pressable

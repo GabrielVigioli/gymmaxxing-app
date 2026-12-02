@@ -51,7 +51,7 @@ describe("Friends", () => {
     signIn();
     rpcs({});
     mockTable("profiles", { data: { username: "ana_b" } });
-    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" });
+    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
     await render(<Friends />);
     // O primeiro é o do cabeçalho (o gerenciador de amigos repete o botão)
     await fireEvent.press((await screen.findAllByText(t.social.invite.button))[0]);

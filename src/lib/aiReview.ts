@@ -20,6 +20,7 @@ import type { CoachReview } from "../../supabase/functions/_shared/coach";
 
 export type {
   CoachReview,
+  RoutineTweak,
   PlanDay,
   PlanExercise,
 } from "../../supabase/functions/_shared/coach";

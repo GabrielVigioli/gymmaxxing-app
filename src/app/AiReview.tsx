@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import ReportAiButton from "@/components/coach/ReportAiButton";
 import { useI18n } from "@/i18n";
 import Markdown from "@/components/aiReview/Markdown";
 import PhotoPickerModal from "@/components/aiReview/PhotoPickerModal";
@@ -87,11 +88,9 @@ function ReviewChat({ reviewId }: { reviewId: string }) {
   };
 
   const errorText =
-    error === "rate_limited"
-      ? t.aiReview.errors.failed
-      : error
-        ? t.aiReview.errors[error]
-        : null;
+    error === "rate_limited" ? t.aiReview.errors.failed
+    : error ? t.aiReview.errors[error]
+    : null;
 
   return (
     <View className="mt-5 border-t border-neutral-800 pt-4">
@@ -99,28 +98,26 @@ function ReviewChat({ reviewId }: { reviewId: string }) {
         {t.aiReview.chat.title}
       </Text>
 
-      {messages === null ? (
+      {messages === null ?
         <ActivityIndicator className="mt-4" size="small" color="#22c55e" />
-      ) : messages === false ? (
+      : messages === false ?
         <Text className="mt-3 text-sm text-red-400">
           {t.aiReview.chat.loadFailed}
         </Text>
-      ) : (
-        messages.map((message) =>
-          message.role === "user" ? (
+      : messages.map((message) =>
+          message.role === "user" ?
             <View
               key={message.id}
               className="mt-4 max-w-[85%] self-end rounded-2xl border border-green-600/40 bg-green-600/15 px-4 py-3"
             >
               <Text className="text-base text-white">{message.content}</Text>
             </View>
-          ) : (
-            <View key={message.id} className="mt-2">
+          : <View key={message.id} className="mt-2">
               <Markdown content={message.content} />
-            </View>
-          ),
+              <ReportAiButton kind="chat" content={message.content} />
+            </View>,
         )
-      )}
+      }
 
       {asking && (
         <>
@@ -264,9 +261,9 @@ export default function AiReviewScreen() {
     setReporting(kind);
     try {
       const result =
-        kind === "share"
-          ? await shareClaudeReport(language, t.aiReview.report, photos, days)
-          : await copyClaudeReport(language, t.aiReview.report, days);
+        kind === "share" ?
+          await shareClaudeReport(language, t.aiReview.report, photos, days)
+        : await copyClaudeReport(language, t.aiReview.report, days);
       if (result === "no_data") {
         setReportMessage({ text: t.aiReview.errors.no_data, ok: false });
       } else if (result === "copied") {
@@ -313,13 +310,12 @@ export default function AiReviewScreen() {
     ]);
 
   const errorText =
-    error?.kind === "rate_limited"
-      ? t.aiReview.errors.rate_limited(
-          error.retryAt ? formatDateTime(error.retryAt) : "",
-        )
-      : error
-        ? t.aiReview.errors[error.kind]
-        : null;
+    error?.kind === "rate_limited" ?
+      t.aiReview.errors.rate_limited(
+        error.retryAt ? formatDateTime(error.retryAt) : "",
+      )
+    : error ? t.aiReview.errors[error.kind]
+    : null;
 
   return (
     <View className="flex-1 bg-[#0A0A0A] pt-16">
@@ -391,53 +387,6 @@ export default function AiReviewScreen() {
           </View>
         </View>
 
-        {/* Padrão e grátis: o usuário manda o relatório ao Claude pelo próprio plano */}
-        <View className="mt-4 rounded-3xl border border-green-600/40 bg-[#151515] p-5">
-          <Text className="text-lg font-bold text-white">
-            {t.aiReview.ownPlanTitle}
-          </Text>
-          <Text className="mt-1 text-sm leading-5 text-neutral-400">
-            {t.aiReview.ownPlanText}
-          </Text>
-          <Pressable
-            onPress={() => start("share")}
-            disabled={reporting !== null}
-            className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl ${reporting ? "bg-neutral-800" : "bg-green-600 active:opacity-80"}`}
-          >
-            {reporting === "share" ? (
-              <ActivityIndicator size="small" color="#22c55e" />
-            ) : (
-              <Ionicons name="share-outline" size={18} color="white" />
-            )}
-            <Text className="text-base font-bold text-white">
-              {reporting === "share"
-                ? t.aiReview.preparing
-                : t.aiReview.shareReport}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => runReport("copy")}
-            disabled={reporting !== null}
-            className="mt-2 h-11 flex-row items-center justify-center gap-2 rounded-2xl active:bg-neutral-800"
-          >
-            {reporting === "copy" ? (
-              <ActivityIndicator size="small" color="#a3a3a3" />
-            ) : (
-              <Ionicons name="copy-outline" size={16} color="#a3a3a3" />
-            )}
-            <Text className="text-sm font-semibold text-neutral-300">
-              {t.aiReview.copyReport}
-            </Text>
-          </Pressable>
-          {reportMessage && (
-            <View
-              className={`mt-3 rounded-2xl border px-4 py-3 ${reportMessage.ok ? "border-green-600/40 bg-green-600/10" : "border-red-600/40 bg-red-600/10"}`}
-            >
-              <Text className="text-sm text-white">{reportMessage.text}</Text>
-            </View>
-          )}
-        </View>
-
         {/* Análise no app (Edge Function, paga pelo app): opção premium no futuro */}
         {inAppEnabled && (
           <View className="mt-4 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
@@ -453,11 +402,9 @@ export default function AiReviewScreen() {
               disabled={generating}
               className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl border border-neutral-700 ${generating ? "bg-neutral-800" : "bg-neutral-900 active:opacity-80"}`}
             >
-              {generating ? (
+              {generating ?
                 <ActivityIndicator size="small" color="#22c55e" />
-              ) : (
-                <Ionicons name="sparkles" size={18} color="white" />
-              )}
+              : <Ionicons name="sparkles" size={18} color="white" />}
               <Text className="text-base font-bold text-white">
                 {generating ? t.aiReview.generating : t.aiReview.generate}
               </Text>
@@ -481,11 +428,11 @@ export default function AiReviewScreen() {
           </Text>
         )}
 
-        {loading ? (
+        {loading ?
           <View className="items-center py-10">
             <ActivityIndicator size="small" color="#22c55e" />
           </View>
-        ) : loadFailed && reviews.length === 0 ? (
+        : loadFailed && reviews.length === 0 ?
           <Pressable
             onPress={() => {
               setLoading(true);
@@ -500,14 +447,13 @@ export default function AiReviewScreen() {
               {t.common.loadFailedTap}
             </Text>
           </Pressable>
-        ) : reviews.length === 0 ? (
+        : reviews.length === 0 ?
           inAppEnabled && (
             <Text className="text-sm text-neutral-500">
               {t.aiReview.historyEmpty}
             </Text>
           )
-        ) : (
-          reviews.map((review) => {
+        : reviews.map((review, index) => {
             const open = review.id === openId;
             return (
               <View
@@ -542,21 +488,74 @@ export default function AiReviewScreen() {
                 </Pressable>
                 {open && (
                   <View className="border-t border-neutral-800 px-5 pb-5 pt-1">
-                    {review.structured ? (
-                      <StructuredReview review={review.structured} />
-                    ) : (
-                      <Markdown content={review.content} />
-                    )}
+                    {review.structured ?
+                      <StructuredReview
+                        review={review.structured}
+                        previousScore={reviews[index + 1]?.structured?.score}
+                      />
+                    : <Markdown content={review.content} />}
                     <Text className="mt-4 text-xs text-neutral-500">
                       {t.aiReview.disclaimer}
                     </Text>
+                    <View className="mt-2">
+                      <ReportAiButton
+                        kind="review"
+                        content={
+                          review.structured ?
+                            JSON.stringify(review.structured)
+                          : review.content
+                        }
+                      />
+                    </View>
                     <ReviewChat reviewId={review.id} />
                   </View>
                 )}
               </View>
             );
           })
-        )}
+        }
+        {/* Padrão e grátis: o usuário manda o relatório ao Claude pelo próprio plano */}
+        <View className="mt-8 rounded-3xl border border-neutral-800 bg-[#151515] p-5">
+          <Text className="text-lg font-bold text-white">
+            {t.aiReview.ownPlanTitle}
+          </Text>
+          <Text className="mt-1 text-sm leading-5 text-neutral-400">
+            {t.aiReview.ownPlanText}
+          </Text>
+          <Pressable
+            onPress={() => start("share")}
+            disabled={reporting !== null}
+            className={`mt-5 h-14 flex-row items-center justify-center gap-2 rounded-2xl ${reporting ? "bg-neutral-800" : "bg-green-600 active:opacity-80"}`}
+          >
+            {reporting === "share" ?
+              <ActivityIndicator size="small" color="#22c55e" />
+            : <Ionicons name="share-outline" size={18} color="white" />}
+            <Text className="text-base font-bold text-white">
+              {reporting === "share" ?
+                t.aiReview.preparing
+              : t.aiReview.shareReport}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => runReport("copy")}
+            disabled={reporting !== null}
+            className="mt-2 h-11 flex-row items-center justify-center gap-2 rounded-2xl active:bg-neutral-800"
+          >
+            {reporting === "copy" ?
+              <ActivityIndicator size="small" color="#a3a3a3" />
+            : <Ionicons name="copy-outline" size={16} color="#a3a3a3" />}
+            <Text className="text-sm font-semibold text-neutral-300">
+              {t.aiReview.copyReport}
+            </Text>
+          </Pressable>
+          {reportMessage && (
+            <View
+              className={`mt-3 rounded-2xl border px-4 py-3 ${reportMessage.ok ? "border-green-600/40 bg-green-600/10" : "border-red-600/40 bg-red-600/10"}`}
+            >
+              <Text className="text-sm text-white">{reportMessage.text}</Text>
+            </View>
+          )}
+        </View>
       </ScrollView>
       {picking && (
         <PhotoPickerModal

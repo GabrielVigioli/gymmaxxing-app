@@ -89,14 +89,14 @@ export async function writePdf(html: string, name: string) {
   const { base64 } = await Print.printToFileAsync({ html, base64: true });
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
-  file.write(base64 ?? "", { encoding: "base64" });
+  file.writeSync(base64 ?? "", { encoding: "base64" });
   return file;
 }
 
 function writeCsv(name: string, content: string) {
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
-  file.write(content);
+  file.writeSync(content);
   return share(file, "text/csv", "public.comma-separated-values-text");
 }
 

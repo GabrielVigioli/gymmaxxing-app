@@ -307,7 +307,7 @@ export default function AddExerciseModal({
                     </Text>
                     {createButton}
                   </View>
-                : null
+                : undefined
               }
             />
 

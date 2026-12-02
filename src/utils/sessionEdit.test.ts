@@ -1,4 +1,4 @@
-import { EditExercise, toEditSet, toUpdatePayload } from "@/utils/sessionEdit";
+import { EditExercise, EditSet, toEditSet, toUpdatePayload } from "@/utils/sessionEdit";
 import { lbsToKg } from "@/utils/units";
 
 const exercise = (sets: EditExercise["sets"], notes = ""): EditExercise => ({
@@ -34,9 +34,9 @@ describe("toUpdatePayload", () => {
       target_weight: 80,
       notes: "furo 4",
       sets: [
-        { set_number: 1, weight: 40, reps: 10, rpe: null, completed_at: "2026-11-18T10:00:00Z", is_warmup: true },
-        { set_number: 1, weight: 80, reps: 8, rpe: 8, completed_at: "2026-11-18T10:00:00Z", is_warmup: false },
-        { set_number: 2, weight: 82.5, reps: 6, rpe: 8, completed_at: "2026-11-18T10:00:00Z", is_warmup: false },
+        { set_number: 1, weight: 40, reps: 10, rpe: null, completed_at: "2026-11-18T10:00:00Z", is_warmup: true, flag: null, flag_reps: null },
+        { set_number: 1, weight: 80, reps: 8, rpe: 8, completed_at: "2026-11-18T10:00:00Z", is_warmup: false, flag: null, flag_reps: null },
+        { set_number: 2, weight: 82.5, reps: 6, rpe: 8, completed_at: "2026-11-18T10:00:00Z", is_warmup: false, flag: null, flag_reps: null },
       ],
     });
   });
@@ -51,6 +51,20 @@ describe("toUpdatePayload", () => {
     expect(payload.sets.map((set) => [set.set_number, set.weight])).toEqual([
       [1, 80],
       [2, 70],
+    ]);
+  });
+
+  test("marca da série (ajuda, roubo, meia rep) vai e volta; aquecimento nunca leva", () => {
+    const flagged = toEditSet(
+      { id: "a", weight: 80, reps: 8, rpe: 9, flag: "partial", completedAt: null, isWarmup: false },
+      "metric",
+    );
+    expect(flagged.flag).toBe("partial");
+    const warmup = { ...saved("w", 40, 10, true), flag: "assisted" as const };
+    const [payload] = toUpdatePayload([exercise([flagged, warmup])], "metric");
+    expect(payload.sets.map((set) => [set.is_warmup, set.flag])).toEqual([
+      [true, null],
+      [false, "partial"],
     ]);
   });
 
@@ -80,6 +94,8 @@ describe("toUpdatePayload", () => {
       weight,
       reps: "5",
       rpe: null,
+      flag: null,
+      flagReps: null,
       completedAt: null,
       savedKg: null,
       initialWeight: "",
@@ -120,5 +136,25 @@ describe("toEditSet", () => {
       "metric",
     );
     expect(payload.sets[0].weight).toBe(0);
+  });
+
+  test("flag_reps só vai com marca e abaixo das reps (senão é a série toda)", () => {
+    const flaggedSet = (reps: string, flagReps: number | null): EditSet => ({
+      key: reps,
+      isWarmup: false,
+      weight: "60",
+      reps,
+      rpe: null,
+      flag: "assisted",
+      flagReps,
+      completedAt: null,
+      savedKg: null,
+      initialWeight: "",
+    });
+    const [payload] = toUpdatePayload(
+      [exercise([flaggedSet("10", 2), flaggedSet("2", 3), flaggedSet("8", null)], "")],
+      "metric",
+    );
+    expect(payload.sets.map((set) => set.flag_reps)).toEqual([2, null, null]);
   });
 });

@@ -9,8 +9,8 @@ import {
   reorderItems,
 } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { GestureDetector, PanGesture } from "react-native-gesture-handler";
-import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
+import { GestureDetector } from "react-native-gesture-handler";
+import { WithReorderPan, useLongPressDrag, ReorderPanGesture } from "@/lib/reorder";
 import {
   fetchWorkoutsCached,
   saveExerciseOrder,
@@ -320,7 +320,7 @@ function WorkoutListCard({
   onDelete,
 }: {
   workout: Workout;
-  panGesture: PanGesture;
+  panGesture: ReorderPanGesture;
   onOpen: () => void;
   onDelete: () => void;
 }) {

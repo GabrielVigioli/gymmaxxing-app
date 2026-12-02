@@ -1,5 +1,6 @@
 import {
   normalizeReview,
+  normalizeSessionReview,
   reviewMarkdown,
   trainingStats,
   type StatSession,
@@ -118,5 +119,46 @@ describe("normalizeReview", () => {
     expect(md).toContain("**Nota: 7/10**");
     expect(md).toContain("1. **T** D");
     expect(md).toContain("- Agachamento: 3 x 5, 220 lb, RPE 8");
+  });
+});
+
+describe("normalizeSessionReview", () => {
+  test("campos fora do formato viram valores seguros e exercício sem nome some", () => {
+    expect(
+      normalizeSessionReview({
+        verdict: "amazing",
+        headline: " Supino subiu 2,5 kg ",
+        exercises: [
+          { name: "Bench Press", call: "up", nextKg: 82.5, nextReps: 8, tip: "" },
+          { name: "", call: "up", nextKg: 10, nextReps: 8, tip: "" },
+          { name: "Squat", call: "jump", nextKg: -5, nextReps: 7.6, tip: 3 },
+        ],
+      }),
+    ).toEqual({
+      verdict: "ok",
+      headline: "Supino subiu 2,5 kg",
+      exercises: [
+        { name: "Bench Press", call: "up", nextKg: 82.5, nextReps: 8, tip: "" },
+        { name: "Squat", call: "hold", nextKg: 0, nextReps: 8, tip: "" },
+      ],
+      focus: "",
+    });
+  });
+});
+
+describe("normalizeReview tweaks", () => {
+  it("mantém só ajustes completos e aceita análise antiga sem tweaks", () => {
+    const review = normalizeReview({
+      tweaks: [
+        { workout: "A", exercise: "Bench Press", change: "sets", sets: 4, why: "x" },
+        { workout: "A", exercise: "Squat", change: "swap", newExercise: "" },
+        { workout: "B", exercise: "Row", change: "load", loadKg: 62.55 },
+      ],
+    });
+    expect(review.tweaks.map((t) => [t.exercise, t.change, t.sets, t.loadKg])).toEqual([
+      ["Bench Press", "sets", 4, 0],
+      ["Row", "load", 0, 62.6],
+    ]);
+    expect(normalizeReview({}).tweaks).toEqual([]);
   });
 });

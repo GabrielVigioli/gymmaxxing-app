@@ -17,7 +17,7 @@ Requires `.env` with `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLIS
 
 ## Stack
 
-Expo SDK 57 / React Native 0.86 / React 19, expo-router (file-based, in `src/app`), NativeWind v4 + Tailwind 3 (`className`, global styles in `src/global.css`), Supabase (auth + Postgres). Dark theme only (`DarkTheme` in root layout).
+Expo SDK 58 / React Native 0.88 / React 19, expo-router (file-based, in `src/app`), NativeWind v4 + Tailwind 3 (`className`, global styles in `src/global.css`), Supabase (auth + Postgres). Dark theme only (`DarkTheme` in root layout).
 
 ## Architecture
 

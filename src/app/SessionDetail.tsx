@@ -31,7 +31,9 @@ import {
 import { isBodyweight } from "@/data/exercises";
 import { loadExerciseHistory } from "@/lib/exerciseHistory";
 import { updateWorkoutSession } from "@/lib/saveWorkoutSession";
-import SetEffortPicker from "@/components/execute/SetEffortPicker";
+import SetEffortPicker, { SetFlagPicker } from "@/components/execute/SetEffortPicker";
+import { SetFlag } from "@/types/workoutSession";
+import SessionCoachCard from "@/components/coach/SessionCoachCard";
 import { cleanDecimal } from "@/components/progress/BodyWeightCard";
 import {
   EditExercise,
@@ -54,6 +56,8 @@ type DetailSet = {
   weight: number;
   reps: number;
   rpe: number | null;
+  flag: SetFlag | null;
+  flagReps: number | null;
   completedAt: string;
 };
 
@@ -135,6 +139,8 @@ function EditExerciseCard({
           weight: last?.weight ?? "",
           reps: last?.reps ?? "",
           rpe: null,
+          flag: null,
+          flagReps: null,
           completedAt: null,
           savedKg: null,
           initialWeight: "",
@@ -219,10 +225,18 @@ function EditExerciseCard({
               </Pressable>
             </View>
             {!set.isWarmup && (
-              <SetEffortPicker
-                rpe={set.rpe}
-                onChange={(rpe) => updateSet(set.key, { rpe })}
-              />
+              <>
+                <SetEffortPicker
+                  rpe={set.rpe}
+                  onChange={(rpe) => updateSet(set.key, { rpe })}
+                />
+                <SetFlagPicker
+                  flag={set.flag}
+                  flagReps={set.flagReps}
+                  reps={Number(set.reps) || 0}
+                  onChange={(flag, flagReps) => updateSet(set.key, { flag, flagReps })}
+                />
+              </>
             )}
           </View>
         );
@@ -374,6 +388,8 @@ export default function SessionDetailScreen() {
           weight: set.weight,
           reps: set.reps,
           rpe: set.rpe,
+          flag: set.flag as SetFlag | null,
+          flagReps: set.flag_reps ?? null,
           completedAt: set.completed_at,
         });
         const ordered = [...exercise.session_sets].sort(
@@ -534,6 +550,10 @@ export default function SessionDetailScreen() {
           />
         ))}
 
+        {!editing && sessionId && (
+          <SessionCoachCard sessionId={sessionId} className="mb-3" />
+        )}
+
         {!editing && detail.exercises.map((exercise) => (
           <View
             key={exercise.id}
@@ -619,7 +639,12 @@ export default function SessionDetailScreen() {
                   × {set.reps}
                 </Text>
                 <Text className="flex-1 text-right text-sm text-neutral-500">
-                  {set.rpe !== null ? `RPE ${set.rpe}` : ""}
+                  {[
+                    set.flag && t.execute.setFlag[set.flag],
+                    set.rpe !== null && `RPE ${set.rpe}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </Text>
               </View>
             ))}

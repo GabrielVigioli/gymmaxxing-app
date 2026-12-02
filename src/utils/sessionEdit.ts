@@ -1,4 +1,5 @@
 import { isBodyweight } from "@/data/exercises";
+import { SetFlag } from "@/types/workoutSession";
 import { UnitSystem, fromDisplayWeight, toDisplayWeight } from "@/utils/units";
 
 // Estado da edição de um treino já feito. Carga e reps ficam como texto do
@@ -9,6 +10,9 @@ export type EditSet = {
   weight: string;
   reps: string;
   rpe: number | null;
+  flag: SetFlag | null;
+  // Últimas reps com a marca; nulo = a série toda
+  flagReps: number | null;
   // Nulo em série criada na edição: o banco usa o fim do treino
   completedAt: string | null;
   // kg salvo e o texto que ele gerou: se o campo não mudou, o kg original
@@ -45,6 +49,8 @@ export type SessionExercisePayload = {
     rpe: number | null;
     completed_at: string | null;
     is_warmup: boolean;
+    flag: SetFlag | null;
+    flag_reps: number | null;
   }[];
 };
 
@@ -55,6 +61,8 @@ export const toEditSet = (
     weight: number;
     reps: number;
     rpe: number | null;
+    flag?: SetFlag | null;
+    flagReps?: number | null;
     completedAt: string | null;
     isWarmup: boolean;
   },
@@ -68,6 +76,8 @@ export const toEditSet = (
     weight,
     reps: String(set.reps),
     rpe: set.isWarmup ? null : set.rpe,
+    flag: set.isWarmup ? null : (set.flag ?? null),
+    flagReps: set.isWarmup || !set.flag ? null : (set.flagReps ?? null),
     completedAt: set.completedAt,
     savedKg: set.weight,
     initialWeight: weight,
@@ -104,6 +114,12 @@ export const toUpdatePayload = (
       rpe: set.isWarmup ? null : set.rpe,
       completed_at: set.completedAt,
       is_warmup: set.isWarmup,
+      flag: set.isWarmup ? null : set.flag,
+      // Reps editadas para menos que a contagem: vira a série toda (nulo)
+      flag_reps:
+        set.isWarmup || !set.flag || set.flagReps === null ? null
+        : set.flagReps < Number(set.reps) ? set.flagReps
+        : null,
     });
 
     return {

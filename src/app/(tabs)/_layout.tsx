@@ -21,7 +21,7 @@ const tabIcon = (active: IconName, inactive: IconName) => {
     size: number;
   }) {
     return (
-      <Ionicons name={focused ? active : inactive} size={size} color={color} />
+      <Ionicons name={focused ? active : inactive} size={size} color={color as string} />
     );
   }
   return TabIcon;
