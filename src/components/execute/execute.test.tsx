@@ -272,6 +272,7 @@ describe("WorkoutSummary", () => {
     personalRecords: [],
     previous: null,
     week: { workoutsThisWeek: 2, streak: 1, bestStreak: 3, totalVolume: 5000 },
+    sessionId: "s1",
     onDone: jest.fn(),
     ...over,
   });

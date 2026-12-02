@@ -3,11 +3,10 @@ import { Modal, View, Text, Pressable, ScrollView } from "react-native";
 import {
   GestureHandlerRootView,
   GestureDetector,
-  PanGesture,
 } from "react-native-gesture-handler";
 import ReorderableList, { reorderItems } from "react-native-reorderable-list";
 import { Ionicons } from "@expo/vector-icons";
-import { WithReorderPan, useLongPressDrag } from "@/lib/reorder";
+import { WithReorderPan, useLongPressDrag, ReorderPanGesture } from "@/lib/reorder";
 import { ExerciseSession } from "@/types/workoutSession";
 import type { ExerciseAdd } from "@/types/exerciseAdd";
 import AddExerciseSearch, {
@@ -175,7 +174,7 @@ function ExerciseListRow({
 }: {
   exercise: ExerciseSession;
   isCurrent: boolean;
-  panGesture: PanGesture;
+  panGesture: ReorderPanGesture;
   onPress: () => void;
 }) {
   const { t } = useI18n();

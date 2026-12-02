@@ -55,3 +55,6 @@ supabase/.temp/
 # notas de agentes (locais)
 .claude/
 docs/superpowers/
+
+# Serena (MCP) local config
+.serena/

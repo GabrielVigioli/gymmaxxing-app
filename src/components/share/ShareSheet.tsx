@@ -5,6 +5,7 @@ import {
   Pressable,
   Text,
   View,
+  ViewInstance,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -37,7 +38,7 @@ export default function ShareSheet({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<ViewInstance>(null);
   const mounted = useRef(true);
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);

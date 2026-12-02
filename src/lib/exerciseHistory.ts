@@ -5,19 +5,32 @@ import { readCache, writeCache } from "@/lib/cache";
 import { getCurrentUser } from "@/lib/currentUser";
 import { mergeHistory, pickHistory } from "@/utils/historyCache";
 import { Workout } from "@/types/workout";
+import { SetFlag } from "@/types/workoutSession";
 
 export type PastSet = {
   setNumber: number;
   weight: number;
   reps: number;
   rpe: number | null;
+  // Cache antigo não tem
+  flag?: SetFlag | null;
+  // Últimas reps com a marca; nulo = a série toda
+  flagReps?: number | null;
 };
 
 export type ExerciseHistory = {
-  // notes = nota que a pessoa deixou no exercício naquele treino
+  // notes = última nota não vazia do exercício (pode ser de um treino mais
+  // antigo, ou de um em que ele foi pulado), com a data em notesDate.
+  // prior = séries do treino anterior ao último, para a descarga
   lastTime: Record<
     string,
-    { date: string; sets: PastSet[]; notes: string | null }
+    {
+      date: string;
+      sets: PastSet[];
+      notes: string | null;
+      notesDate?: string;
+      prior?: PastSet[];
+    }
   >;
   // Recordes de cada exercício (carga, 1RM estimado e volume)
   best: Record<string, ExerciseBests>;
@@ -39,7 +52,7 @@ export async function loadExerciseHistory(
   let query = supabase
     .from("workout_sessions")
     .select(
-      "started_at, session_exercises!inner(name, notes, session_sets(set_number, weight, reps, rpe))",
+      "started_at, session_exercises!inner(name, notes, session_sets(set_number, weight, reps, rpe, flag, flag_reps))",
     )
     .in("session_exercises.name", exerciseNames)
     .eq("session_exercises.session_sets.is_warmup", false);
@@ -56,9 +69,14 @@ export async function loadExerciseHistory(
 
   const lastTime: ExerciseHistory["lastTime"] = {};
   const best: ExerciseHistory["best"] = {};
+  const lastNote: Record<string, { text: string; date: string }> = {};
 
   data.forEach((session) => {
     session.session_exercises.forEach((exercise) => {
+      const note = exercise.notes?.trim();
+      if (note && !lastNote[exercise.name]) {
+        lastNote[exercise.name] = { text: note, date: session.started_at };
+      }
       if (exercise.session_sets.length === 0) return;
 
       const sets = [...exercise.session_sets]
@@ -68,20 +86,29 @@ export async function loadExerciseHistory(
           weight: set.weight,
           reps: set.reps,
           rpe: set.rpe,
+          flag: set.flag as SetFlag | null,
+          flagReps: set.flag_reps,
         }));
 
-      if (!lastTime[exercise.name]) {
-        lastTime[exercise.name] = {
-          date: session.started_at,
-          sets,
-          notes: exercise.notes,
-        };
+      const last = lastTime[exercise.name];
+      if (!last) {
+        lastTime[exercise.name] = { date: session.started_at, sets, notes: null };
+      } else if (!last.prior && session.started_at !== last.date) {
+        last.prior = sets;
       }
 
       const previous = best[exercise.name];
       const bests = bestsOf(sets, isBodyweight(exercise.name));
       best[exercise.name] = previous ? mergeBests(previous, bests) : bests;
     });
+  });
+
+  Object.entries(lastNote).forEach(([name, note]) => {
+    const entry = lastTime[name];
+    if (entry) {
+      entry.notes = note.text;
+      entry.notesDate = note.date;
+    }
   });
 
   const result = { lastTime, best };

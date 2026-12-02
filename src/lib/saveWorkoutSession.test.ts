@@ -64,6 +64,14 @@ test("aquecimentos vão primeiro, marcados e sem rpe", async () => {
   ]);
 });
 
+test("marca da série vai junto; ausente (rascunho antigo) vira null", async () => {
+  const flagged = session();
+  flagged.exercises[0].sets[0].flag = "cheat";
+  await saveWorkoutSession(flagged, "Push");
+  const sets = payload().p_exercises[0].sets;
+  expect(sets.map((s: any) => s.flag)).toEqual([undefined, "cheat", null]);
+});
+
 test("exercício sem aquecimento (rascunho antigo) envia só as séries", async () => {
   const old = session();
   delete old.exercises[0].warmups;

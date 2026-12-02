@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_reports: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          kind: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_chat_usage: {
         Row: {
           count: number
@@ -596,9 +620,46 @@ export type Database = {
           },
         ]
       }
+      session_reviews: {
+        Row: {
+          created_at: string
+          language: string | null
+          model: string | null
+          review: Json | null
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          language?: string | null
+          model?: string | null
+          review?: Json | null
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          language?: string | null
+          model?: string | null
+          review?: Json | null
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_reviews_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "workout_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_sets: {
         Row: {
           completed_at: string
+          flag: string | null
+          flag_reps: number | null
           id: string
           is_warmup: boolean
           reps: number
@@ -610,6 +671,8 @@ export type Database = {
         }
         Insert: {
           completed_at: string
+          flag?: string | null
+          flag_reps?: number | null
           id?: string
           is_warmup?: boolean
           reps: number
@@ -621,6 +684,8 @@ export type Database = {
         }
         Update: {
           completed_at?: string
+          flag?: string | null
+          flag_reps?: number | null
           id?: string
           is_warmup?: boolean
           reps?: number

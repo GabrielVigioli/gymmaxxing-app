@@ -7,10 +7,16 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.119.1/cors";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import {
   languageName,
+  LIVE_TIP_SCHEMA,
+  liveTipPrompt,
+  normalizeLiveTip,
   normalizeReview,
+  normalizeSessionReview,
   REVIEW_SCHEMA,
   reviewMarkdown,
   reviewTaskPrompt,
+  SESSION_REVIEW_SCHEMA,
+  sessionReviewPrompt,
   SYSTEM_PROMPT,
   trainingStats,
 } from "../_shared/coach.ts";
@@ -56,8 +62,28 @@ const CHAT_MAX_TOKENS = 16000;
 // Mensagens anteriores reenviadas no chat (as mais recentes): o custo por pergunta não cresce sem fim
 const CHAT_HISTORY_LIMIT = 20;
 
+// Coach pós-treino: modelo rápido, resposta curta. Teto por dia além de 1 por treino
+const SESSION_MODEL = "claude-sonnet-5-5";
+const SESSION_MAX_TOKENS = 8000;
+const SESSION_DAILY_LIMIT = 6;
+// Avaliação reservada há mais que isso sem resposta (função caiu no meio): pode tentar de novo
+const SESSION_STALE_MS = 3 * 60 * 1000;
+// Treinos anteriores do mesmo treino enviados para comparar
+const SESSION_HISTORY = 3;
+const SESSION_SELECT =
+  "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, notes, position, target_sets, target_reps, target_weight, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))";
+
+// Coach durante o treino: modelo mais rápido, uma linha por série. Limite por dia
+// no mesmo contador do chat (ai_chat_usage, modelo "live")
+const LIVE_MODEL = "claude-haiku-5-5";
+const LIVE_MAX_TOKENS = 1000;
+const LIVE_DAILY_LIMIT = 80;
+const LIVE_MAX_SETS = 20;
+
 // Quem pode usar a IA dentro do app: ids separados por vírgula no secret AI_ALLOWED_USERS,
-// ou "*" para todos. Vazio ou não configurado = ninguém: se o secret faltar no deploy,
+// ou "*" para todos.
+// ponytail: lista fixa de ids; quando houver plano pago, trocar aiEnabledFor por
+// uma consulta à assinatura do usuário (único ponto que decide o acesso). Vazio ou não configurado = ninguém: se o secret faltar no deploy,
 // nenhuma conta gasta a chave da Anthropic. Os outros usuários continuam com o
 // relatório em PDF, que vai para a conta Claude deles.
 const allowedUsers = () =>
@@ -104,7 +130,7 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
   const since = days ? new Date(Date.now() - days * DAY_MS).toISOString() : new Date(0).toISOString();
   const since180 = day(new Date(Date.now() - 180 * DAY_MS).toISOString(), tzOffset);
 
-  const [profile, sessions, weights, measurements, cardio, records] = await Promise.all([
+  const [profile, sessions, weights, measurements, cardio, records, verdicts, routines] = await Promise.all([
     db
       .from("profiles")
       .select("sex, birth_year, height_cm, weight_kg, weekly_goal, unit_system, training_goals, experience, equipment, injuries")
@@ -139,8 +165,23 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
       .limit(MAX_SESSIONS),
     // Melhor série por exercício, calculada no banco
     db.rpc("ai_best_sets", { p_user_id: userId }),
+    // O que o coach de cada treino já disse no período
+    db
+      .from("session_reviews")
+      .select("created_at, review")
+      .eq("user_id", userId)
+      .gte("created_at", since)
+      .not("review", "is", null)
+      .order("created_at")
+      .limit(MAX_SESSIONS),
+    // Rotinas atuais: base dos ajustes pequenos (tweaks)
+    db
+      .from("workouts")
+      .select("name, workout_exercises(name, target_sets, target_reps, target_weight, position)")
+      .eq("user_id", userId)
+      .order("position"),
   ]);
-  for (const result of [profile, sessions, weights, measurements, cardio, records]) {
+  for (const result of [profile, sessions, weights, measurements, cardio, records, verdicts, routines]) {
     if (result.error) throw result.error;
   }
 
@@ -223,6 +264,19 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
     ),
     bodyWeightKgLast180Days: (weights.data ?? []).map((row) => `${row.measured_on}: ${row.weight_kg}`),
     bodyMeasurementsCm: (measurements.data ?? []).map(dropNulls),
+    currentRoutines: (routines.data ?? []).map((routine) => ({
+      name: routine.name ?? "",
+      exercises: [...routine.workout_exercises]
+        .sort((a, b) => a.position - b.position)
+        .map(
+          (e) =>
+            `${e.name}: ${e.target_sets} x ${e.target_reps}${e.target_weight ? ` @${e.target_weight}kg` : ""}`,
+        ),
+    })),
+    sessionCoachVerdicts: (verdicts.data ?? []).map((row) => {
+      const review = normalizeSessionReview(row.review);
+      return `${day(row.created_at, tzOffset)}: ${review.verdict}, ${review.headline} Focus: ${review.focus}`;
+    }),
   };
 }
 
@@ -452,6 +506,345 @@ async function chat(
   }
 }
 
+type SessionRow = {
+  id: string;
+  workout_id: string | null;
+  workout_name: string;
+  started_at: string;
+  finished_at: string;
+  session_exercises: {
+    name: string;
+    muscle_group: string;
+    notes: string | null;
+    position: number;
+    target_sets: number;
+    target_reps: number;
+    target_weight: number | null;
+    session_sets: {
+      set_number: number;
+      weight: number;
+      reps: number;
+      rpe: number | null;
+      is_warmup: boolean;
+      flag: string | null;
+      flag_reps: number | null;
+    }[];
+  }[];
+};
+type SessionSetRow = SessionRow["session_exercises"][number]["session_sets"][number];
+
+// "80kg x 8+2 assisted @9": mesma notação explicada em sessionReviewPrompt
+const sessionSetLine = (set: SessionSetRow) => {
+  const flagReps = set.flag && set.flag_reps && set.flag_reps < set.reps ? set.flag_reps : 0;
+  const reps =
+    !set.flag ? `${set.reps}`
+    : flagReps ? `${set.reps - flagReps}+${flagReps} ${set.flag}`
+    : `${set.reps} ${set.flag}`;
+  return `${set.is_warmup ? "W " : ""}${set.weight}kg x ${reps}${set.rpe ? ` @${set.rpe}` : ""}`;
+};
+
+const sessionSummary = (session: SessionRow, tzOffset: number) => ({
+  date: day(session.started_at, tzOffset),
+  minutes: Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000),
+  exercises: [...session.session_exercises]
+    .sort((a, b) => a.position - b.position)
+    .map((exercise) =>
+      dropNulls({
+        name: exercise.name,
+        muscle: exercise.muscle_group,
+        target: `${exercise.target_sets} x ${exercise.target_reps}${exercise.target_weight ? ` @ ${exercise.target_weight}kg` : ""}`,
+        notes: exercise.notes || null,
+        // Aquecimento primeiro, depois as séries de trabalho
+        sets: [...exercise.session_sets]
+          .sort((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
+          .map(sessionSetLine),
+      }),
+    ),
+});
+
+// Avaliação curta de um treino. Uma por treino (session_reviews.session_id é a
+// chave): a linha é reservada antes de chamar o modelo e apagada se der erro
+async function sessionReview(
+  db: SupabaseClient,
+  apiKey: string,
+  userId: string,
+  sessionId: unknown,
+  language: string,
+  tzOffset: number,
+) {
+  if (typeof sessionId !== "string" || !UUID.test(sessionId)) {
+    return json({ error: "bad_request" }, 400);
+  }
+
+  // O treino tem que ser do usuário (a chave de serviço ignora RLS)
+  const { data: session, error: sessionError } = await db
+    .from("workout_sessions")
+    .select(SESSION_SELECT)
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle<SessionRow>();
+  if (sessionError) throw sessionError;
+  // Treino ainda na fila do aparelho (sem rede) também cai aqui
+  if (!session) return json({ error: "not_found" }, 404);
+
+  const { data: existing, error: existingError } = await db
+    .from("session_reviews")
+    .select("review, created_at")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (existingError) throw existingError;
+  if (existing?.review) return json({ review: existing.review });
+  if (existing) {
+    if (Date.now() - Date.parse(existing.created_at) < SESSION_STALE_MS) {
+      return json({ error: "in_progress" }, 409);
+    }
+    await db.from("session_reviews").delete().eq("session_id", sessionId).is("review", null);
+  }
+
+  const { count, error: countError } = await db
+    .from("session_reviews")
+    .select("session_id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", new Date(Date.now() - DAY_MS).toISOString());
+  if (countError) throw countError;
+  if ((count ?? 0) >= SESSION_DAILY_LIMIT) return json({ error: "rate_limited" }, 429);
+
+  // Reserva o treino: outro toque ao mesmo tempo bate na chave e não paga de novo
+  const { error: claimError } = await db
+    .from("session_reviews")
+    .insert({ session_id: sessionId, user_id: userId, language });
+  if (claimError?.code === "23505") return json({ error: "in_progress" }, 409);
+  if (claimError) throw claimError;
+
+  let saved = false;
+  try {
+    const sameWorkout = db
+      .from("workout_sessions")
+      .select(SESSION_SELECT)
+      .eq("user_id", userId)
+      .lt("started_at", session.started_at)
+      .order("started_at", { ascending: false })
+      .limit(SESSION_HISTORY);
+    const [before, profile] = await Promise.all([
+      session.workout_id ?
+        sameWorkout.eq("workout_id", session.workout_id)
+      : sameWorkout.eq("workout_name", session.workout_name),
+      db
+        .from("profiles")
+        .select("sex, weight_kg, unit_system, training_goals, experience, equipment, injuries")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
+    if (before.error) throw before.error;
+    if (profile.error) throw profile.error;
+
+    const p = profile.data;
+    const input = {
+      profile:
+        p ?
+          dropNulls({
+            sex: p.sex,
+            weightKg: p.weight_kg,
+            preferredUnits: p.unit_system,
+            trainingGoals: p.training_goals,
+            experience: p.experience,
+            equipment: p.equipment,
+            injuries: p.injuries?.trim() || null,
+          })
+        : {},
+      workout: session.workout_name,
+      today: sessionSummary(session, tzOffset),
+      before: ((before.data ?? []) as SessionRow[]).map((row) => sessionSummary(row, tzOffset)),
+    };
+
+    const client = new Anthropic({ apiKey, maxRetries: 1 });
+    const message = await client.beta.messages
+      .stream({
+        model: SESSION_MODEL,
+        max_tokens: SESSION_MAX_TOKENS,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        thinking: { type: "adaptive" },
+        output_config: { effort: "low", format: { type: "json_schema", schema: SESSION_REVIEW_SCHEMA } },
+        system: SYSTEM_PROMPT,
+        messages: [
+          {
+            role: "user",
+            content: `Lifter data (JSON):\n${JSON.stringify(input)}\n\n${sessionReviewPrompt(language)}`,
+          },
+        ],
+      })
+      .finalMessage();
+
+    const text = message.content
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("")
+      .trim();
+    let review;
+    try {
+      review = normalizeSessionReview(JSON.parse(text));
+    } catch {
+      // Só metadados: o texto pode ter dados de saúde do usuário
+      console.error("Avaliação fora do formato:", message.stop_reason, `${text.length} caracteres`);
+      return json({ error: "ai_failed" }, 502);
+    }
+    if (message.stop_reason === "refusal" || !review.headline) {
+      return json({ error: "ai_failed" }, 502);
+    }
+
+    const { error: saveError } = await db
+      .from("session_reviews")
+      .update({ review, model: message.model })
+      .eq("session_id", sessionId);
+    // Já foi paga: devolve mesmo se não salvou
+    if (saveError) console.error("Erro ao salvar avaliação:", saveError);
+    else saved = true;
+    return json({ review });
+  } finally {
+    // Sem avaliação salva: libera o treino para tentar de novo
+    if (!saved) {
+      const { error } = await db
+        .from("session_reviews")
+        .delete()
+        .eq("session_id", sessionId)
+        .is("review", null);
+      if (error) console.error("Erro ao liberar a avaliação:", error);
+    }
+  }
+}
+
+type LiveBody = {
+  workoutName?: unknown;
+  exercise?: { name?: unknown; targetSets?: unknown; targetReps?: unknown; targetKg?: unknown };
+  today?: unknown;
+  appSuggestion?: { kg?: unknown; reps?: unknown } | null;
+};
+
+// Uma dica para a próxima série. Não guarda nada: o app mantém a resposta na memória
+async function liveTip(
+  db: SupabaseClient,
+  apiKey: string,
+  userId: string,
+  body: LiveBody,
+  language: string,
+) {
+  const exercise = body.exercise ?? {};
+  const name = typeof exercise.name === "string" ? exercise.name.slice(0, 80) : "";
+  const today =
+    Array.isArray(body.today) ?
+      body.today
+        .filter((line): line is string => typeof line === "string" && line.length <= 60)
+        .slice(0, LIVE_MAX_SETS)
+    : [];
+  const int = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
+  const kg = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  if (!name) return json({ error: "bad_request" }, 400);
+
+  const { data: claimed, error: claimError } = await db.rpc("claim_ai_chat_slot", {
+    p_user_id: userId,
+    p_model: "live",
+    p_limit: LIVE_DAILY_LIMIT,
+  });
+  if (claimError) throw claimError;
+  if (!claimed) return json({ error: "rate_limited" }, 429);
+
+  let paid = false;
+  try {
+    const [history, profile] = await Promise.all([
+      // Últimos treinos com o exercício (mesma consulta do histórico do app)
+      db
+        .from("workout_sessions")
+        .select("started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))")
+        .eq("user_id", userId)
+        .eq("session_exercises.name", name)
+        .order("started_at", { ascending: false })
+        .limit(3),
+      db
+        .from("profiles")
+        .select("unit_system, training_goals, experience, injuries")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
+    if (history.error) throw history.error;
+    if (profile.error) throw profile.error;
+
+    const p = profile.data;
+    const suggestion = body.appSuggestion;
+    const input = {
+      profile:
+        p ?
+          dropNulls({
+            preferredUnits: p.unit_system,
+            trainingGoals: p.training_goals,
+            experience: p.experience,
+            injuries: p.injuries?.trim() || null,
+          })
+        : {},
+      workout: typeof body.workoutName === "string" ? body.workoutName.slice(0, 80) : null,
+      exercise: dropNulls({
+        name,
+        target: `${int(exercise.targetSets)} x ${int(exercise.targetReps)}`,
+        targetKg: kg(exercise.targetKg),
+      }),
+      appSuggestion:
+        suggestion && kg(suggestion.kg) !== null ?
+          `${kg(suggestion.kg)}kg x ${int(suggestion.reps)}`
+        : null,
+      today,
+      history: (history.data ?? []).map(
+        (row: { started_at: string; session_exercises: { session_sets: SessionSetRow[] }[] }) => ({
+          date: row.started_at.slice(0, 10),
+          sets: row.session_exercises
+            .flatMap((exercise) => exercise.session_sets)
+            .sort((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
+            .map(sessionSetLine),
+        }),
+      ),
+    };
+
+    const client = new Anthropic({ apiKey, maxRetries: 1 });
+    const message = await client.beta.messages.create({
+      model: LIVE_MODEL,
+      max_tokens: LIVE_MAX_TOKENS,
+      output_config: { format: { type: "json_schema", schema: LIVE_TIP_SCHEMA } },
+      system: SYSTEM_PROMPT,
+      messages: [
+        {
+          role: "user",
+          content: `Lifter data (JSON):\n${JSON.stringify(input)}\n\n${liveTipPrompt(language)}`,
+        },
+      ],
+    });
+    paid = true;
+
+    const text = message.content
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("")
+      .trim();
+    let tip;
+    try {
+      tip = normalizeLiveTip(JSON.parse(text));
+    } catch {
+      console.error("Dica fora do formato:", message.stop_reason, `${text.length} caracteres`);
+      return json({ error: "ai_failed" }, 502);
+    }
+    if (!tip.line) return json({ error: "ai_failed" }, 502);
+    return json({ tip });
+  } catch (error) {
+    // Falhou antes de receber a resposta (nada pago): devolve a vaga
+    if (!paid) {
+      const { error: releaseError } = await db.rpc("release_ai_chat_slot", {
+        p_user_id: userId,
+        p_model: "live",
+      });
+      if (releaseError) console.error("Erro ao liberar a dica:", releaseError);
+    }
+    throw error;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -483,7 +876,8 @@ Deno.serve(async (req) => {
     question?: unknown;
     model?: unknown;
     exerciseNames?: unknown;
-  } = {};
+    sessionId?: unknown;
+  } & LiveBody = {};
   try {
     body = await req.json();
   } catch {
@@ -512,8 +906,27 @@ Deno.serve(async (req) => {
     typeof body.tzOffset === "number" && Math.abs(body.tzOffset) <= 840 ? body.tzOffset : 0;
 
   // O app pergunta antes de mostrar a análise no app; sem permissão, mostra só o PDF
-  if (body.action === "status") return json({ enabled: aiEnabledFor(user.id) });
+  // sessionCoach: esta versão entende action "session" (app novo não chama a função antiga)
+  if (body.action === "status") {
+    return json({ enabled: aiEnabledFor(user.id), sessionCoach: true });
+  }
   if (!aiEnabledFor(user.id)) return json({ error: "ai_not_enabled" }, 403);
+
+  if (body.action === "live") {
+    try {
+      return await liveTip(db, apiKey, user.id, body, language);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
+  if (body.action === "session") {
+    try {
+      return await sessionReview(db, apiKey, user.id, body.sessionId, language, tzOffset);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
 
   if (body.action === "chat") {
     try {

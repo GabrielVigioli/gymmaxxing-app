@@ -6,6 +6,8 @@ type WorkoutCardProps = {
   workout: Workout;
   lastDoneLabel: string;
   readiness?: number;
+  // "Ainda cansados: Peito 55%": só quando algum músculo do treino não recuperou
+  tiredLabel?: string;
   onStart: () => void;
 };
 
@@ -13,6 +15,7 @@ export default function WorkoutCard({
   workout,
   lastDoneLabel,
   readiness,
+  tiredLabel,
   onStart,
 }: WorkoutCardProps) {
   const { t } = useI18n();
@@ -39,6 +42,9 @@ export default function WorkoutCard({
             >
               {t.home.workoutCard.recovered(readiness)}
             </Text>
+          )}
+          {tiredLabel && (
+            <Text className="mt-1 text-xs text-amber-300">{tiredLabel}</Text>
           )}
         </View>
 

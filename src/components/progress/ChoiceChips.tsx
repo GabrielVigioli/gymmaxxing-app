@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ScrollView, Pressable, Text } from "react-native";
+import { ScrollView, ScrollViewInstance, Pressable, Text } from "react-native";
 
 type ChoiceChipsProps = {
   items: { key: string; label: string; count?: number }[];
@@ -14,7 +14,7 @@ export default function ChoiceChips({
   selected,
   onSelect,
 }: ChoiceChipsProps) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const offsets = useRef<Record<string, number>>({});
 
   // Escolhido pela busca pode estar fora da tela: rola até ele

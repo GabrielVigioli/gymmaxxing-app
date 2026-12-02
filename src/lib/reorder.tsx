@@ -1,5 +1,9 @@
 import { ReactNode, useMemo } from "react";
-import { Gesture, PanGesture } from "react-native-gesture-handler";
+import {
+  Gesture,
+  LegacyPanGesture,
+  PanGesture,
+} from "react-native-gesture-handler";
 import { useReorderableDrag } from "react-native-reorderable-list";
 
 // Quanto tempo segurar um item para começar a arrastar
@@ -10,13 +14,22 @@ export const DRAG_DELAY_MS = 250;
 // animação, o Reanimated reclama e ignora a mudança.
 // No Android o gesto de arrastar disputava com a rolagem e a tela travava.
 // Ativando só depois do toque longo, deslizar o dedo volta a apenas rolar.
+// ponytail: o react-native-reorderable-list tipa panGesture com o PanGesture
+// novo do gesture-handler 3, mas em runtime usa a API legada (Gesture.Pan()).
+// O tipo cobre os dois até a biblioteca acompanhar o gesture-handler 3.
+export type ReorderPanGesture = LegacyPanGesture & PanGesture;
+
 export const useReorderPanGesture = () =>
-  useMemo(() => Gesture.Pan().activateAfterLongPress(DRAG_DELAY_MS), []);
+  useMemo(
+    () =>
+      Gesture.Pan().activateAfterLongPress(DRAG_DELAY_MS) as ReorderPanGesture,
+    [],
+  );
 
 // Toque longo nativo que inicia o arraste. Com o onLongPress do Pressable o
 // tempo corria no JS e às vezes o arraste da lista ativava antes, cancelando
 // o toque; aqui os dois contam no mesmo lugar e rodam juntos.
-export const useLongPressDrag = (panGesture: PanGesture) => {
+export const useLongPressDrag = (panGesture: ReorderPanGesture) => {
   const drag = useReorderableDrag();
 
   return useMemo(
@@ -35,7 +48,7 @@ export const useLongPressDrag = (panGesture: PanGesture) => {
 export function WithReorderPan({
   children,
 }: {
-  children: (panGesture: PanGesture) => ReactNode;
+  children: (panGesture: ReorderPanGesture) => ReactNode;
 }) {
   const panGesture = useReorderPanGesture();
   return <>{children(panGesture)}</>;

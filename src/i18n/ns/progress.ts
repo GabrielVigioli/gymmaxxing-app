@@ -60,8 +60,8 @@ const en = {
   bodyLinks: {
     photos: "Progress photos",
     photosHint: "See how your shape changes, side by side",
-    aiReview: "AI review",
-    aiReviewHint: "A read on your training and body, with next steps",
+    aiReview: "Coach",
+    aiReviewHint: "Score, top 3 changes and chat. Or export for Claude",
   },
   history: "History",
   prCount: (count: number) => `${count} ${count === 1 ? "PR" : "PRs"}`,
@@ -322,8 +322,8 @@ const pt: typeof en = {
   bodyLinks: {
     photos: "Fotos de progresso",
     photosHint: "Veja seu shape mudar, lado a lado",
-    aiReview: "Análise por IA",
-    aiReviewHint: "Uma leitura do seu treino e corpo, com próximos passos",
+    aiReview: "Coach",
+    aiReviewHint: "Nota, 3 mudanças e chat. Ou exporte para o Claude",
   },
   history: "Histórico",
   prCount: (count: number) => `${count} ${count === 1 ? "PR" : "PRs"}`,

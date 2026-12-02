@@ -10,11 +10,14 @@ const isExpoGoAndroid =
   Platform.OS === "android" &&
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-export const Notifications: NotificationsModule | null = isExpoGoAndroid
-  ? null
-  : require("expo-notifications");
+export const Notifications: NotificationsModule | null =
+  isExpoGoAndroid ? null : require("expo-notifications");
 
 const CHANNEL_ID = "rest-timer";
+// Aviso fixo "descansando" com os botões +30s e Pular (só com o app em segundo plano)
+const STATUS_ID = "rest-status";
+const CATEGORY_ID = "rest";
+export const REST_ACTIONS = { add: "rest-add30", skip: "rest-skip" } as const;
 
 let setupDone = false;
 let permissionAsked = false;
@@ -27,10 +30,11 @@ export function setupRestNotifications() {
 
   Notifications.setNotificationHandler({
     handleNotification: async (notification) => {
-      const social = typeof notification.request.content.data?.url === "string";
+      const data = notification.request.content.data;
+      const social = typeof data?.url === "string";
       return {
         shouldShowBanner: social,
-        shouldShowList: social,
+        shouldShowList: social || data?.restStatus === true,
         shouldPlaySound: false,
         shouldSetBadge: false,
       };
@@ -44,6 +48,52 @@ export function setupRestNotifications() {
       vibrationPattern: [0, 400, 200, 400],
     }).catch((error) => console.log("Erro ao criar canal:", error));
   }
+
+  // Botões sem abrir o app: o treino em andamento ouve a resposta e ajusta o descanso
+  Notifications.setNotificationCategoryAsync(CATEGORY_ID, [
+    {
+      identifier: REST_ACTIONS.add,
+      buttonTitle: tr().stats.notification.add30,
+      options: { opensAppToForeground: false },
+    },
+    {
+      identifier: REST_ACTIONS.skip,
+      buttonTitle: tr().stats.notification.skip,
+      options: { opensAppToForeground: false },
+    },
+  ]).catch((error) => console.log("Erro ao criar botões do descanso:", error));
+}
+
+const clock = (at: number) => {
+  const date = new Date(at);
+  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+};
+
+// ponytail: mostra a hora do fim, não uma contagem regressiva; contagem ao vivo
+// precisa de cronômetro nativo (setUsesChronometer), que o expo-notifications não expõe
+export async function showRestStatus(endsAt: number, nextLabel: string) {
+  try {
+    if (!Notifications || endsAt <= Date.now()) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: STATUS_ID,
+      content: {
+        title: tr().stats.notification.restUntil(clock(endsAt)),
+        body: nextLabel,
+        sticky: true,
+        sound: false,
+        categoryIdentifier: CATEGORY_ID,
+        data: { restStatus: true },
+      },
+      trigger: { channelId: CHANNEL_ID },
+    });
+  } catch (error) {
+    console.log("Erro ao mostrar o descanso:", error);
+  }
+}
+
+export function hideRestStatus() {
+  Notifications?.dismissNotificationAsync(STATUS_ID).catch(() => {});
 }
 
 // Pede a permissão uma vez, no primeiro descanso
