@@ -1,7 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { WorkoutSession } from "@/types/workoutSession";
+import type { LiveTip } from "../../supabase/functions/_shared/coach";
 
 const STORAGE_KEY = "active-workout";
+// Dica e chat do coach por exercício do treino em andamento
+const LIVE_COACH_KEY = "active-workout-coach";
+
+export type LiveCoachMessage = { role: "user" | "assistant"; content: string };
+export type LiveCoachEntry = {
+  tip?: LiveTip;
+  // Assinatura das séries quando a dica foi pedida
+  tipKey?: string;
+  chat?: LiveCoachMessage[];
+};
+// Por id do exercício no treino (ExerciseSession.id)
+export type LiveCoachState = Record<string, LiveCoachEntry>;
 
 export type ActiveWorkout = {
   session: WorkoutSession;
@@ -31,9 +44,28 @@ export async function loadActiveWorkout(): Promise<ActiveWorkout | null> {
   }
 }
 
+// Guardado com o id do treino: estado de outro treino não aparece neste
+export async function loadLiveCoach(sessionId: string): Promise<LiveCoachState> {
+  try {
+    const raw = await AsyncStorage.getItem(LIVE_COACH_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    return saved?.sessionId === sessionId ? saved.exercises : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveLiveCoach(sessionId: string, exercises: LiveCoachState) {
+  try {
+    await AsyncStorage.setItem(LIVE_COACH_KEY, JSON.stringify({ sessionId, exercises }));
+  } catch (error) {
+    console.log("Erro ao salvar o coach do treino:", error);
+  }
+}
+
 export async function clearActiveWorkout() {
   try {
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await AsyncStorage.multiRemove([STORAGE_KEY, LIVE_COACH_KEY]);
   } catch (error) {
     console.log("Erro ao limpar treino em andamento:", error);
   }

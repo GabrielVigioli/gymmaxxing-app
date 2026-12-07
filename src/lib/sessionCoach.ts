@@ -20,6 +20,9 @@ export type SessionCoachError =
 // Liberado por conta no servidor (AI_ALLOWED_USERS). Guardado na memória: a
 // resposta só muda com deploy, e o card não deve piscar a cada tela
 let enabled: Promise<boolean> | null = null;
+// Chat no treino: função antiga não entende "live_chat" e cairia na análise completa
+let liveChat = false;
+export const liveChatEnabled = () => liveChat;
 export const coachEnabled = () =>
   (enabled ??= (async () => {
     try {
@@ -28,6 +31,7 @@ export const coachEnabled = () =>
       });
       // sessionCoach: só a função nova entende "session"; a antiga cairia na
       // análise completa do período, bem mais cara
+      liveChat = !error && data?.liveChat === true;
       return !error && data?.enabled === true && data?.sessionCoach === true;
     } catch {
       return false;
@@ -74,35 +78,44 @@ export async function requestSessionReview(
   return { error: "failed" };
 }
 
-// Dica do coach durante o treino. Guardada na memória pela "assinatura" das
-// séries: a mesma situação não paga de novo ao voltar para o exercício
+// Coach durante o treino: só quando a pessoa pede. A resposta fica guardada no
+// aparelho com o treino em andamento (saveLiveCoach em activeWorkout.ts)
 export type { LiveTip };
-const liveTips = new Map<string, Promise<LiveTip | null>>();
+export type LiveInput = {
+  workoutName: string;
+  exercise: { name: string; targetSets: number; targetReps: number; targetKg: number | null };
+  today: string[];
+  notes: string;
+  appSuggestion: { kg: number; reps: number } | null;
+};
 
-export function requestLiveTip(
-  key: string,
-  input: {
-    workoutName: string;
-    exercise: { name: string; targetSets: number; targetReps: number; targetKg: number | null };
-    today: string[];
-    appSuggestion: { kg: number; reps: number } | null;
-  },
-): Promise<LiveTip | null> {
-  const cached = liveTips.get(key);
-  if (cached) return cached;
-  const pending = supabase.functions
-    .invoke("ai-review", {
+export async function requestLiveTip(input: LiveInput): Promise<LiveTip | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke("ai-review", {
       body: { action: "live", language: getLanguage(), ...input },
-    })
-    .then(({ data, error }) =>
-      !error && data?.tip ? normalizeLiveTip(data.tip) : null,
-    )
-    .catch(() => null)
-    .then((tip) => {
-      // Erro não fica guardado: o próximo pedido tenta de novo
-      if (!tip) liveTips.delete(key);
-      return tip;
     });
-  liveTips.set(key, pending);
-  return pending;
+    return !error && data?.tip ? normalizeLiveTip(data.tip) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Pergunta no chat do exercício; chat = conversa até aqui (pares pergunta/resposta)
+export async function askLiveCoach(
+  input: LiveInput,
+  chat: { role: "user" | "assistant"; content: string }[],
+  question: string,
+): Promise<{ answer: string } | { error: "rate_limited" | "failed" }> {
+  try {
+    const { data, error } = await supabase.functions.invoke("ai-review", {
+      body: { action: "live_chat", language: getLanguage(), ...input, chat, question },
+    });
+    if (!error && typeof data?.answer === "string" && data.answer) return { answer: data.answer };
+    if (error instanceof FunctionsHttpError && (error.context as Response).status === 429) {
+      return { error: "rate_limited" };
+    }
+  } catch {
+    // Sem rede: cai em "failed"
+  }
+  return { error: "failed" };
 }
