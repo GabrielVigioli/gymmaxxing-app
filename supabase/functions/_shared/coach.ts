@@ -14,7 +14,7 @@ Be complete, honest and specific. Point to real exercises, numbers and dates fro
 How to read the data:
 - All loads are in kg. A set is written "80kg x 8 @9": weight x reps, then RPE when logged. "W" marks a warm-up set; warm-ups are excluded from records, stats and weekly set counts.
 - For bodyweight exercises the weight is only the added load (0kg = body weight alone).
-- profile: trainingGoals (one or more of strength, hypertrophy, fat_loss, general; when there are several, balance the plan between them), experience (beginner, intermediate or advanced), equipment (full_gym, home_gym or bodyweight), injuries (the lifter's own words) and weeklyWorkoutGoal (training days per week they aim for). When a field is missing, assume general goal and full gym, and say what you assumed.
+- profile: trainingGoals (one or more of strength, hypertrophy, fat_loss, general; when there are several, balance the plan between them), experience (beginner, intermediate or advanced), equipment (full_gym, home_gym or bodyweight), injuries (the lifter's own words) and weeklyWorkoutGoal (training days per week they aim for). When a field is missing, assume general goal and full gym, and say what you assumed. profile may also have sex, age, heightCm and weightKg (current body weight): use them to judge loads against body weight, sex and age, and remember that on bodyweight exercises the real load is weightKg plus the added kg.
 - trainingStats is computed by the app; trust these numbers instead of recounting the raw sets. exerciseTrends compares, for each exercise done at least twice in the period, the first, last and best session by estimated 1RM (Epley, up to 12 reps; metric "reps" means bodyweight-only sets, compared by best reps). changePct is last vs first. stalled means no new best for 21 days or more across at least 2 later sessions. adherence counts workouts per week (Monday start) against weeklyWorkoutGoal; the current week is excluded because it is not over.
 - workingSetsPerMuscleByWeek counts working sets by each exercise's primary muscle only, per week starting on Monday (lifter's local time). The current week may be incomplete.
 - personalRecords holds the all-time best set per exercise by estimated 1RM and the most reps in a set.
@@ -373,6 +373,7 @@ export const SESSION_CALLS = ["up", "hold", "down", "fix"] as const;
 
 export const SESSION_REVIEW_SCHEMA = obj({
   verdict: { type: "string", enum: [...SESSION_VERDICTS] },
+  score: { type: "integer" },
   headline: text,
   exercises: {
     type: "array",
@@ -389,6 +390,8 @@ export const SESSION_REVIEW_SCHEMA = obj({
 
 export type SessionReview = {
   verdict: (typeof SESSION_VERDICTS)[number];
+  // Nota de 0 a 10 contra os treinos anteriores; avaliações antigas não têm
+  score: number | null;
   headline: string;
   exercises: {
     name: string;
@@ -404,6 +407,7 @@ export const sessionReviewPrompt = (language: string) => `Review the workout in 
 
 The lifter reads this in about 10 seconds between sets or right after training. Be short and concrete, no filler, no greetings.
 - verdict: how this session served their goals compared with "before": great, good, ok or off.
+- score: 0 to 10 for this session compared with "before", weighing everything: load and reps against before, target sets and reps completed, rep quality (assisted, cheat and partial reps are worth less than clean reps), RPE, and the lifter's notes (pain, sleep, energy, form). 5 = about the same as before; 8+ = clear progress with clean reps; 3 or less = clearly worse or most of the workout skipped. With no "before", judge against the targets. Be honest, and keep it consistent with verdict.
 - headline: one sentence, at most 70 characters, the main takeaway with a number when possible.
 - exercises: one entry per exercise in "today", same order, name exactly as written in the data.
   call: up = add load next time, hold = keep the load, down = reduce it, fix = clean up help, cheating, partials or form before adding load.
@@ -411,7 +415,7 @@ The lifter reads this in about 10 seconds between sets or right after training. 
   tip: at most 60 characters, or empty when there is nothing useful to add.
 - focus: the single most useful action for the next session, at most 90 characters.
 
-Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 more with help (assisted), cheating (cheat) or partial range (partial); "x 10 assisted" without "+" means the whole set. "W" marks a warm-up set. target is the planned sets x reps (and load) for the exercise.
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 more with help (assisted), cheating (cheat) or partial range (partial); "x 10 assisted" without "+" means the whole set. "W" marks a warm-up set. target is the planned sets x reps (and load) for the exercise. notes are the lifter's own words about the exercise that day.
 
 Write every text field in ${languageName(language)}. Exercise names stay in English, as written in the data.`;
 
@@ -426,6 +430,10 @@ export const normalizeSessionReview = (raw: unknown): SessionReview => {
       SESSION_VERDICTS.includes(r.verdict as SessionReview["verdict"]) ?
         (r.verdict as SessionReview["verdict"])
       : "ok",
+    score:
+      typeof r.score === "number" && Number.isFinite(r.score) ?
+        Math.round(Math.min(10, Math.max(0, r.score)))
+      : null,
     headline: str(r.headline),
     exercises: (Array.isArray(r.exercises) ? r.exercises : []).flatMap((item) => {
       const e = (item ?? {}) as Record<string, unknown>;
@@ -471,11 +479,22 @@ They read this between sets in 3 seconds: one short line, no greetings, no fille
 - call: up = heavier than the last set (or than last time, before the first set), hold = same, down = lighter, fix = same load but clean up help, cheating or partials.
 - appSuggestion is the app's own double-progression pick from last time. Start from it; move away only with a reason from the data, and say it in line.
 - If a set today was near failure (RPE 9-10), short of the target reps, or flagged, adjust the next set instead of pushing on.
+- Read history: the reps, RPE and flags of past sessions show how clean the load really was, and notes are the lifter's own words (pain, form, machine settings). Use them when they matter, e.g. repeat a cue or avoid a load that hurt.
+- When notes (today's note) is not empty, line must show that you read it: name a concrete detail from the note, in the lifter's own words, and tie the advice to it (note "left shoulder sore" -> "Left shoulder sore: hold 60 kg, slow on the way down"). line may then reach 120 characters. Never invent a note that is not there.
 - Load steps: 2.5 kg (1 kg under 20 kg); when preferredUnits is "imperial", steps of 5 lb converted to kg.
 
-Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 with help (assisted), cheating (cheat) or partial range (partial); without "+" the whole set. history lists the last sessions of this exercise, newest first.
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 with help (assisted), cheating (cheat) or partial range (partial); without "+" the whole set. history lists the last sessions of this exercise, newest first, with the lifter's notes. notes is today's note.
 
 Write line in ${languageName(language)}.`;
+
+// Chat curto sobre o exercício do momento, durante o treino
+export const liveChatPrompt = (language: string) => `${SYSTEM_PROMPT}
+
+The lifter is in the middle of a workout, on the exercise in the data below, and asks you questions about it (technique, load, pain, swaps, rest). Answer the question asked, directly, in at most about 80 words: they read it between sets. Use their data when it helps (today's sets, today's note, past sessions with their reps, RPE, flags and notes). No headings, no greetings; plain sentences or a few "-" bullets.
+
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 with help (assisted), cheating (cheat) or partial range (partial); without "+" the whole set. "W" marks a warm-up set. history lists the last sessions of this exercise, newest first.
+
+Write in ${languageName(language)}.`;
 
 export const normalizeLiveTip = (raw: unknown): LiveTip => {
   const r = (raw ?? {}) as Record<string, unknown>;

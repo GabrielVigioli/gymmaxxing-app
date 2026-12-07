@@ -106,6 +106,22 @@ export default function SessionCoachCard({
         )}
       </View>
 
+      {state.kind === "done" && state.review.score !== null && (
+        <View className="mt-3 flex-row items-baseline">
+          <Text
+            className="text-4xl font-bold text-white"
+            style={{ fontVariant: ["tabular-nums"] }}
+            accessibilityLabel={`${text.score} ${state.review.score}/10`}
+          >
+            {state.review.score}
+          </Text>
+          <Text className="ml-1 text-base font-semibold text-neutral-500">/10</Text>
+          <Text className="ml-3 text-xs uppercase tracking-wide text-neutral-500">
+            {text.score}
+          </Text>
+        </View>
+      )}
+
       {state.kind === "loading" && (
         <View className="mt-3 flex-row items-center">
           <ActivityIndicator size="small" color="#22c55e" />
