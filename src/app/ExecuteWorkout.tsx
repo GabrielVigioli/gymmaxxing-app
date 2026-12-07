@@ -45,6 +45,7 @@ import WorkoutLoadIssue from "@/components/execute/WorkoutLoadIssue";
 import FinishWorkoutSheet from "@/components/execute/FinishWorkoutSheet";
 import WorkoutSummary from "@/components/execute/WorkoutSummary";
 import LiveCoachLine from "@/components/coach/LiveCoachLine";
+import { useKeyboardVisible } from "@/components/workout/useKeyboardVisible";
 import { beatenRecords, recordSetIndexes } from "@/utils/personalRecords";
 import ExerciseListSheet from "@/components/execute/ExerciseListSheet";
 import SwapExerciseSheet from "@/components/execute/SwapExerciseSheet";
@@ -177,6 +178,7 @@ export default function ExecuteWorkoutScreen() {
   const wasResting = useRef(false);
   const [session, setSession] = useState<WorkoutSession | null>(null);
   const { unitSystem } = usePreferences();
+  const keyboardVisible = useKeyboardVisible();
   const [weight, setWeight] = useState<number>(0);
   const [reps, setReps] = useState<number>(0);
   // Exercício com o campo de nota aberto (com nota escrita fica sempre aberto)
@@ -1233,19 +1235,6 @@ export default function ExecuteWorkoutScreen() {
           </View>
         )}
 
-        <LiveCoachLine
-          workoutName={name ?? t.execute.defaultName}
-          exercise={exercise}
-          suggestion={suggestion}
-          weight={weight}
-          reps={reps}
-          load={load}
-          onUse={(kg, count) => {
-            setWeight(kg);
-            setReps(count);
-          }}
-        />
-
         <View className="rounded-3xl border border-neutral-800 bg-[#151515] p-4">
           <View className="mb-3 flex-row items-baseline justify-between">
             <Text
@@ -1332,6 +1321,21 @@ export default function ExecuteWorkoutScreen() {
             ))}
           </View>
         </View>
+
+        {/* Abaixo de carga e reps: abrir a dica ou o chat não empurra os controles */}
+        <LiveCoachLine
+          sessionId={session.id}
+          workoutName={name ?? t.execute.defaultName}
+          exercise={exercise}
+          suggestion={suggestion}
+          weight={weight}
+          reps={reps}
+          load={load}
+          onUse={(kg, count) => {
+            setWeight(kg);
+            setReps(count);
+          }}
+        />
 
         {(exercise.sets.length > 0 || warmupsDone > 0) && (
           <View className="mt-6">
@@ -1459,7 +1463,10 @@ export default function ExecuteWorkoutScreen() {
         )}
       </ScrollView>
 
-      <View className="border-t border-neutral-900 bg-[#0A0A0A] px-5 pb-8 pt-3">
+      {/* Escrevendo (chat do coach, nota): os botões saem; o descanso fica */}
+      <View
+        className={`border-t border-neutral-900 bg-[#0A0A0A] px-5 pb-8 pt-3 ${keyboardVisible && !(isResting && !isExerciseDone) ? "hidden" : ""}`}
+      >
         {isResting && !isExerciseDone ?
           <RestTimer
             height={ACTION_HEIGHT + SKIP_HEIGHT}

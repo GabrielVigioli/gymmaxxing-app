@@ -128,7 +128,17 @@ const en = {
       rate_limited: "Daily coach limit reached. Try again tomorrow.",
       failed: "Couldn't get the review. Check your connection.",
     },
-    live: { thinking: "Coach is thinking...", ask: "Ask the coach" },
+    score: "Score",
+    live: {
+      thinking: "Coach is thinking...",
+      ask: "Ask the coach",
+      hide: "Hide chat",
+      chatHint: "Ask anything about this exercise: technique, load, pain, swaps.",
+      placeholder: "Ask about this exercise...",
+      send: "Send",
+      failed: "Couldn't reach the coach. Check your connection.",
+      limit: "Daily coach limit reached. Try again tomorrow.",
+    },
   },
 };
 
@@ -259,7 +269,17 @@ const pt: typeof en = {
       rate_limited: "Limite diário do coach atingido. Tente amanhã.",
       failed: "Não deu para avaliar. Confira sua conexão.",
     },
-    live: { thinking: "O coach está pensando...", ask: "Perguntar ao coach" },
+    score: "Nota",
+    live: {
+      thinking: "O coach está pensando...",
+      ask: "Perguntar ao coach",
+      hide: "Esconder chat",
+      chatHint: "Pergunte qualquer coisa sobre este exercício: técnica, carga, dor, trocas.",
+      placeholder: "Pergunte sobre este exercício...",
+      send: "Enviar",
+      failed: "Não deu para falar com o coach. Confira sua conexão.",
+      limit: "Limite diário do coach atingido. Tente amanhã.",
+    },
   },
 };
 

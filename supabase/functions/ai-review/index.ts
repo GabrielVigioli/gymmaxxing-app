@@ -7,6 +7,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.119.1/cors";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import {
   languageName,
+  liveChatPrompt,
   LIVE_TIP_SCHEMA,
   liveTipPrompt,
   normalizeLiveTip,
@@ -79,6 +80,15 @@ const LIVE_MODEL = "claude-haiku-5-5";
 const LIVE_MAX_TOKENS = 1000;
 const LIVE_DAILY_LIMIT = 80;
 const LIVE_MAX_SETS = 20;
+// Treinos anteriores do exercício enviados (com notas, reps e marcas)
+const LIVE_HISTORY = 5;
+// Chat do exercício no treino: perguntas livres, modelo médio. Conversa fica no
+// aparelho; o app reenvia as últimas mensagens
+const LIVE_CHAT_MODEL = "claude-sonnet-5-5";
+const LIVE_CHAT_MAX_TOKENS = 4000;
+const LIVE_CHAT_DAILY_LIMIT = 30;
+const LIVE_CHAT_HISTORY = 12;
+const LIVE_QUESTION_CHARS = 500;
 
 // Quem pode usar a IA dentro do app: ids separados por vírgula no secret AI_ALLOWED_USERS,
 // ou "*" para todos.
@@ -275,7 +285,8 @@ async function buildInput(db: SupabaseClient, userId: string, tzOffset: number, 
     })),
     sessionCoachVerdicts: (verdicts.data ?? []).map((row) => {
       const review = normalizeSessionReview(row.review);
-      return `${day(row.created_at, tzOffset)}: ${review.verdict}, ${review.headline} Focus: ${review.focus}`;
+      const score = review.score === null ? "" : ` ${review.score}/10`;
+      return `${day(row.created_at, tzOffset)}: ${review.verdict}${score}, ${review.headline} Focus: ${review.focus}`;
     }),
   };
 }
@@ -631,7 +642,7 @@ async function sessionReview(
       : sameWorkout.eq("workout_name", session.workout_name),
       db
         .from("profiles")
-        .select("sex, weight_kg, unit_system, training_goals, experience, equipment, injuries")
+        .select("sex, birth_year, height_cm, weight_kg, unit_system, training_goals, experience, equipment, injuries")
         .eq("user_id", userId)
         .maybeSingle(),
     ]);
@@ -644,6 +655,8 @@ async function sessionReview(
         p ?
           dropNulls({
             sex: p.sex,
+            age: p.birth_year ? new Date().getUTCFullYear() - p.birth_year : null,
+            heightCm: p.height_cm,
             weightKg: p.weight_kg,
             preferredUnits: p.unit_system,
             trainingGoals: p.training_goals,
@@ -717,16 +730,23 @@ type LiveBody = {
   workoutName?: unknown;
   exercise?: { name?: unknown; targetSets?: unknown; targetReps?: unknown; targetKg?: unknown };
   today?: unknown;
+  // Nota de hoje do exercício
+  notes?: unknown;
   appSuggestion?: { kg?: unknown; reps?: unknown } | null;
+  // Só no chat: conversa até aqui e a pergunta nova
+  chat?: unknown;
+  question?: unknown;
 };
 
-// Uma dica para a próxima série. Não guarda nada: o app mantém a resposta na memória
-async function liveTip(
+// Coach do exercício no treino: uma dica para a próxima série ("live") ou uma
+// resposta no chat ("live_chat"). Não guarda nada: o app guarda no aparelho
+async function liveCoach(
   db: SupabaseClient,
   apiKey: string,
   userId: string,
   body: LiveBody,
   language: string,
+  isChat: boolean,
 ) {
   const exercise = body.exercise ?? {};
   const name = typeof exercise.name === "string" ? exercise.name.slice(0, 80) : "";
@@ -740,12 +760,27 @@ async function liveTip(
     typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
   const kg = (value: unknown) =>
     typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-  if (!name) return json({ error: "bad_request" }, 400);
+  const question = typeof body.question === "string" ? body.question.trim() : "";
+  if (!name || (isChat && (!question || question.length > LIVE_QUESTION_CHARS))) {
+    return json({ error: "bad_request" }, 400);
+  }
+  // Pares pergunta/resposta anteriores; a API exige começar pelo usuário
+  const chat = (Array.isArray(body.chat) ? body.chat : [])
+    .filter(
+      (m): m is { role: "user" | "assistant"; content: string } =>
+        (m?.role === "user" || m?.role === "assistant") &&
+        typeof m.content === "string" &&
+        m.content.length > 0 &&
+        m.content.length <= 2000,
+    )
+    .slice(-LIVE_CHAT_HISTORY);
+  if (chat[0]?.role === "assistant") chat.shift();
+  const slot = isChat ? "live_chat" : "live";
 
   const { data: claimed, error: claimError } = await db.rpc("claim_ai_chat_slot", {
     p_user_id: userId,
-    p_model: "live",
-    p_limit: LIVE_DAILY_LIMIT,
+    p_model: slot,
+    p_limit: isChat ? LIVE_CHAT_DAILY_LIMIT : LIVE_DAILY_LIMIT,
   });
   if (claimError) throw claimError;
   if (!claimed) return json({ error: "rate_limited" }, 429);
@@ -756,14 +791,14 @@ async function liveTip(
       // Últimos treinos com o exercício (mesma consulta do histórico do app)
       db
         .from("workout_sessions")
-        .select("started_at, session_exercises!inner(name, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))")
+        .select("started_at, session_exercises!inner(name, notes, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))")
         .eq("user_id", userId)
         .eq("session_exercises.name", name)
         .order("started_at", { ascending: false })
-        .limit(3),
+        .limit(LIVE_HISTORY),
       db
         .from("profiles")
-        .select("unit_system, training_goals, experience, injuries")
+        .select("sex, birth_year, height_cm, weight_kg, unit_system, training_goals, experience, equipment, injuries")
         .eq("user_id", userId)
         .maybeSingle(),
     ]);
@@ -776,9 +811,14 @@ async function liveTip(
       profile:
         p ?
           dropNulls({
+            sex: p.sex,
+            age: p.birth_year ? new Date().getUTCFullYear() - p.birth_year : null,
+            heightCm: p.height_cm,
+            weightKg: p.weight_kg,
             preferredUnits: p.unit_system,
             trainingGoals: p.training_goals,
             experience: p.experience,
+            equipment: p.equipment,
             injuries: p.injuries?.trim() || null,
           })
         : {},
@@ -793,18 +833,40 @@ async function liveTip(
           `${kg(suggestion.kg)}kg x ${int(suggestion.reps)}`
         : null,
       today,
+      notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 500) : null,
       history: (history.data ?? []).map(
-        (row: { started_at: string; session_exercises: { session_sets: SessionSetRow[] }[] }) => ({
-          date: row.started_at.slice(0, 10),
-          sets: row.session_exercises
-            .flatMap((exercise) => exercise.session_sets)
-            .sort((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
-            .map(sessionSetLine),
-        }),
+        (row: { started_at: string; session_exercises: { notes: string | null; session_sets: SessionSetRow[] }[] }) =>
+          dropNulls({
+            date: row.started_at.slice(0, 10),
+            notes: row.session_exercises.map((exercise) => exercise.notes?.trim().slice(0, 300)).filter(Boolean).join(" / ") || null,
+            sets: row.session_exercises
+              .flatMap((exercise) => exercise.session_sets)
+              .sort((a, b) => Number(b.is_warmup) - Number(a.is_warmup) || a.set_number - b.set_number)
+              .map(sessionSetLine),
+          }),
       ),
     };
 
     const client = new Anthropic({ apiKey, maxRetries: 1 });
+
+    if (isChat) {
+      const message = await client.beta.messages.create({
+        model: LIVE_CHAT_MODEL,
+        max_tokens: LIVE_CHAT_MAX_TOKENS,
+        thinking: { type: "adaptive" },
+        output_config: { effort: "low" },
+        system: `${liveChatPrompt(language)}\n\nLifter data (JSON):\n${JSON.stringify(input)}`,
+        messages: [...chat, { role: "user" as const, content: question }],
+      });
+      paid = true;
+      const answer = message.content
+        .flatMap((block) => (block.type === "text" ? [block.text] : []))
+        .join("")
+        .trim();
+      if (message.stop_reason === "refusal" || !answer) return json({ error: "ai_failed" }, 502);
+      return json({ answer });
+    }
+
     const message = await client.beta.messages.create({
       model: LIVE_MODEL,
       max_tokens: LIVE_MAX_TOKENS,
@@ -837,7 +899,7 @@ async function liveTip(
     if (!paid) {
       const { error: releaseError } = await db.rpc("release_ai_chat_slot", {
         p_user_id: userId,
-        p_model: "live",
+        p_model: slot,
       });
       if (releaseError) console.error("Erro ao liberar a dica:", releaseError);
     }
@@ -908,13 +970,13 @@ Deno.serve(async (req) => {
   // O app pergunta antes de mostrar a análise no app; sem permissão, mostra só o PDF
   // sessionCoach: esta versão entende action "session" (app novo não chama a função antiga)
   if (body.action === "status") {
-    return json({ enabled: aiEnabledFor(user.id), sessionCoach: true });
+    return json({ enabled: aiEnabledFor(user.id), sessionCoach: true, liveChat: true });
   }
   if (!aiEnabledFor(user.id)) return json({ error: "ai_not_enabled" }, 403);
 
-  if (body.action === "live") {
+  if (body.action === "live" || body.action === "live_chat") {
     try {
-      return await liveTip(db, apiKey, user.id, body, language);
+      return await liveCoach(db, apiKey, user.id, body, language, body.action === "live_chat");
     } catch (error) {
       return errorResponse(error);
     }

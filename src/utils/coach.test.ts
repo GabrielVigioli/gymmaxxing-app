@@ -123,6 +123,12 @@ describe("normalizeReview", () => {
 });
 
 describe("normalizeSessionReview", () => {
+  test("nota fica entre 0 e 10, inteira", () => {
+    expect(normalizeSessionReview({ score: 7.6 }).score).toBe(8);
+    expect(normalizeSessionReview({ score: 14 }).score).toBe(10);
+    expect(normalizeSessionReview({ score: -2 }).score).toBe(0);
+  });
+
   test("campos fora do formato viram valores seguros e exercício sem nome some", () => {
     expect(
       normalizeSessionReview({
@@ -136,6 +142,7 @@ describe("normalizeSessionReview", () => {
       }),
     ).toEqual({
       verdict: "ok",
+      score: null,
       headline: "Supino subiu 2,5 kg",
       exercises: [
         { name: "Bench Press", call: "up", nextKg: 82.5, nextReps: 8, tip: "" },
