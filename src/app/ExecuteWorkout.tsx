@@ -56,6 +56,8 @@ import { exercises as exerciseCatalog, isBodyweight } from "@/data/exercises";
 import type { ExerciseAdd } from "@/types/exerciseAdd";
 import { Ionicons } from "@expo/vector-icons";
 import { saveWorkoutSession } from "@/lib/saveWorkoutSession";
+import { saveWorkoutTemplate } from "@/lib/saveWorkoutTemplate";
+import { toTemplateExercises } from "@/utils/workoutBuilder";
 import { enqueuePendingSave } from "@/lib/pendingSaves";
 import { refreshReminders, useWeeklyGoal } from "@/lib/weeklyGoal";
 import { createUuid, isUuid } from "@/utils/uuid";
@@ -161,19 +163,26 @@ export default function ExecuteWorkoutScreen() {
   const [swapVisible, setSwapVisible] = useState(false);
   // Carga e reps de trabalho do exercício atual enquanto a tela mostra um aquecimento
   const workingRef = useRef<{ weight: number; reps: number } | null>(null);
-  const [exerciseListVisible, setExerciseListVisible] = useState(false);
+  // "add" abre direto na busca (treino livre adicionando o próximo exercício)
+  const [exerciseListVisible, setExerciseListVisible] = useState<
+    false | "list" | "add"
+  >(false);
   const { workoutId, resume } = useLocalSearchParams<{
-    workoutId: string;
+    workoutId?: string;
     resume?: string;
   }>();
+  // Treino livre: sem treino montado, os exercícios entram na hora
+  const free = !workoutId;
+  const [saveTemplate, setSaveTemplate] = useState(false);
+  const [templateFailed, setTemplateFailed] = useState(false);
+  // Treino criado a partir do treino livre: reenviar não cria outro
+  const templateIdRef = useRef<string | null>(null);
   const [history, setHistory] = useState<ExerciseHistory>(emptyHistory);
   const [workoutContext, setWorkoutContext] =
     useState<WorkoutContext>(emptyWorkoutContext);
 
   useEffect(() => {
-    if (workoutId) {
-      loadWorkoutContext(workoutId).then(setWorkoutContext);
-    }
+    loadWorkoutContext(workoutId || null).then(setWorkoutContext);
   }, [workoutId]);
   const wasResting = useRef(false);
   const [session, setSession] = useState<WorkoutSession | null>(null);
@@ -217,7 +226,11 @@ export default function ExecuteWorkoutScreen() {
     const saved = skipActiveCheck ? null : await loadActiveWorkout();
     if (!mounted.current) return;
 
-    if (resume === "1" && saved && saved.session.workoutId === workoutId) {
+    if (
+      resume === "1" &&
+      saved &&
+      saved.session.workoutId === (workoutId || null)
+    ) {
       const loadedHistory = await loadExerciseHistory(
         saved.session.exercises.map((exercise) => exercise.name),
       );
@@ -238,6 +251,17 @@ export default function ExecuteWorkoutScreen() {
     // sobrescrever sem perguntar
     if (saved) {
       setPendingActive(saved);
+      return;
+    }
+
+    if (!workoutId) {
+      setName(t.execute.free.name);
+      setSession({
+        id: createUuid(),
+        workoutId: null,
+        startedAt: new Date().toISOString(),
+        exercises: [],
+      });
       return;
     }
 
@@ -467,10 +491,139 @@ export default function ExecuteWorkoutScreen() {
             setPendingActive(null);
             router.replace({
               pathname: "/ExecuteWorkout",
-              params: { workoutId: active.session.workoutId, resume: "1" },
+              // Treino livre não tem id: vai sem o parâmetro
+              params:
+                active.session.workoutId ?
+                  { workoutId: active.session.workoutId, resume: "1" }
+                : { resume: "1" },
             });
           }}
         />
+      </View>
+    );
+  }
+
+  // Exercício novo só neste treino (o plano não muda): entra logo depois do
+  // atual e vira o atual, com carga sugerida pelo histórico. Vai ao banco sem
+  // workout_exercise_id
+  const addExercise = async (picked: ExerciseAdd) => {
+    const own = await loadExerciseHistory([picked.name]);
+    if (!mounted.current) return;
+
+    const added: ExerciseSession = {
+      id: createUuid(),
+      exerciseId: "",
+      name: picked.name,
+      muscleGroup: picked.muscleGroup,
+      targetSets: ADDED_SETS,
+      targetReps: own.lastTime[picked.name]?.sets[0]?.reps ?? ADDED_REPS,
+      sets: [],
+    };
+    const merged = {
+      lastTime: { ...history.lastTime, ...own.lastTime },
+      best: { ...history.best, ...own.best },
+    };
+    // Treino livre vazio: o primeiro entra na posição 0
+    const index = session.exercises.length === 0 ? 0 : currentExerciseIndex + 1;
+    setHistory(merged);
+    setSession((prev) =>
+      prev ?
+        {
+          ...prev,
+          exercises: [
+            ...prev.exercises.slice(0, index),
+            added,
+            ...prev.exercises.slice(index),
+          ],
+        }
+      : prev,
+    );
+    const start = getStartingValues(added, merged, unitSystem);
+    workingRef.current = start;
+    setCurrentExerciseIndex(index);
+    setWeight(start.weight);
+    setReps(start.reps);
+  };
+
+  const discardDialog = (
+    <ConfirmDialog
+      visible={discardDialogVisible}
+      title={t.execute.discard.title}
+      message={t.execute.discard.message}
+      confirmLabel={t.execute.discard.confirm}
+      cancelLabel={t.execute.discard.cancel}
+      destructive
+      onConfirm={async () => {
+        await clearActiveWorkout();
+        setDiscardDialogVisible(false);
+        router.back();
+      }}
+      onCancel={() => setDiscardDialogVisible(false)}
+    />
+  );
+
+  // Treino livre ainda sem exercício: só dá para adicionar o primeiro ou sair
+  if (session.exercises.length === 0) {
+    return (
+      <View className="flex-1 bg-[#0A0A0A] px-5 pt-16">
+        <View className="flex-row items-center justify-between">
+          <Pressable
+            onPress={() => setDiscardDialogVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t.execute.discard.confirm}
+            className="h-10 w-10 items-center justify-center rounded-full bg-neutral-800 active:opacity-70"
+          >
+            <Text className="text-base font-bold text-white">✕</Text>
+          </Pressable>
+          <View className="items-center">
+            <Text className="text-sm text-neutral-400">{name}</Text>
+            <Text
+              className="text-lg font-bold text-white"
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
+              {formatTime(
+                Math.max(
+                  0,
+                  Math.floor((now - new Date(session.startedAt).getTime()) / 1000),
+                ),
+              )}
+            </Text>
+          </View>
+          <View className="h-10 w-10" />
+        </View>
+
+        <View className="flex-1 items-center justify-center pb-24">
+          <View className="mb-5 h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
+            <Ionicons name="flash" size={28} color="#22c55e" />
+          </View>
+          <Text className="text-center text-2xl font-bold text-white">
+            {t.execute.free.emptyTitle}
+          </Text>
+          <Text className="mt-2 max-w-[300px] text-center text-base leading-6 text-neutral-400">
+            {t.execute.free.emptyHint}
+          </Text>
+          <Pressable
+            onPress={() => setExerciseListVisible("add")}
+            className="mt-8 w-full flex-row items-center justify-center rounded-2xl bg-green-500 py-4 active:opacity-80"
+          >
+            <Ionicons name="add" size={22} color="#ffffff" />
+            <Text className="ml-1 text-lg font-bold text-white">
+              {t.execute.free.addFirst}
+            </Text>
+          </Pressable>
+        </View>
+
+        <ExerciseListSheet
+          visible={exerciseListVisible !== false}
+          addOnly
+          exercises={session.exercises}
+          currentIndex={0}
+          onSelect={() => {}}
+          onReorder={() => {}}
+          onAdd={addExercise}
+          onClose={() => setExerciseListVisible(false)}
+        />
+        {discardDialog}
       </View>
     );
   }
@@ -639,47 +792,6 @@ export default function ExecuteWorkoutScreen() {
     updateCurrent((item) => ({ ...item, notes }));
   };
 
-  // Exercício novo só neste treino (o plano não muda): entra logo depois do
-  // atual e vira o atual, com carga sugerida pelo histórico. Vai ao banco sem
-  // workout_exercise_id
-  const addExercise = async (picked: ExerciseAdd) => {
-    const own = await loadExerciseHistory([picked.name]);
-    if (!mounted.current) return;
-
-    const added: ExerciseSession = {
-      id: createUuid(),
-      exerciseId: "",
-      name: picked.name,
-      muscleGroup: picked.muscleGroup,
-      targetSets: ADDED_SETS,
-      targetReps: own.lastTime[picked.name]?.sets[0]?.reps ?? ADDED_REPS,
-      sets: [],
-    };
-    const merged = {
-      lastTime: { ...history.lastTime, ...own.lastTime },
-      best: { ...history.best, ...own.best },
-    };
-    const index = currentExerciseIndex + 1;
-    setHistory(merged);
-    setSession((prev) =>
-      prev ?
-        {
-          ...prev,
-          exercises: [
-            ...prev.exercises.slice(0, index),
-            added,
-            ...prev.exercises.slice(index),
-          ],
-        }
-      : prev,
-    );
-    const start = getStartingValues(added, merged, unitSystem);
-    workingRef.current = start;
-    setCurrentExerciseIndex(index);
-    setWeight(start.weight);
-    setReps(start.reps);
-  };
-
   // Troca o exercício atual por outro do mesmo músculo, só neste treino (o plano
   // não muda). Só vale antes da primeira série, para não misturar séries de dois exercícios
   const swapExercise = async (next: ExerciseAdd) => {
@@ -811,8 +923,9 @@ export default function ExecuteWorkoutScreen() {
     const isWorkoutDone = isLastSet && !nextExercise;
 
     // Na última série fica no exercício para marcar o esforço; o botão vira
-    // "Próximo exercício" e o descanso aparece depois de avançar
-    if (!isWorkoutDone) {
+    // "Próximo exercício" e o descanso aparece depois de avançar. Treino livre
+    // nunca está no fim: o descanso já corre enquanto escolhe o próximo
+    if (!isWorkoutDone || free) {
       startRest(getRestSeconds(exercise), at);
     }
   };
@@ -820,31 +933,46 @@ export default function ExecuteWorkoutScreen() {
   const finishWorkout = async () => {
     if (saving) return;
 
+    const workoutName = name?.trim() || t.execute.defaultName;
+    const id = isUuid(session.id) ? session.id : createUuid();
+    // Guarda o id antes de enviar: se falhar, tentar de novo usa o mesmo
+    setSession({ ...session, id });
+    setSaving(true);
+    setSaveFailed(false);
+    setTemplateFailed(false);
+
+    // ponytail: resposta perdida depois do commit duplica o treino no retry;
+    // id gerado no cliente + RPC idempotente se isso aparecer
+    // Treino livre que vira treino salvo: cria antes, para a sessão já ficar
+    // ligada a ele. Precisa de internet; sem ela a pessoa desmarca e conclui
+    if (free && saveTemplate && !templateIdRef.current) {
+      templateIdRef.current = await saveWorkoutTemplate(
+        null,
+        workoutName,
+        toTemplateExercises(session.exercises),
+      );
+      if (!templateIdRef.current) {
+        setSaving(false);
+        setTemplateFailed(true);
+        return;
+      }
+    }
+
     const finishedSession = {
       ...session,
       // Treinos em andamento de antes desta versão não têm UUID
-      id: isUuid(session.id) ? session.id : createUuid(),
+      id,
+      workoutId: free ? templateIdRef.current : session.workoutId,
       finishedAt: new Date().toISOString(),
     };
 
-    // Guarda o id antes de enviar: se falhar, tentar de novo usa o mesmo
-    setSession({ ...session, id: finishedSession.id });
-    setSaving(true);
-    setSaveFailed(false);
-
-    const saved = await saveWorkoutSession(
-      finishedSession,
-      name ?? t.execute.defaultName,
-    );
+    const saved = await saveWorkoutSession(finishedSession, workoutName);
 
     // Sem rede: guarda o treino pronto no aparelho e segue; ele é enviado
     // sozinho depois (flushPendingSaves). Só falha se nem isso der certo
     const queued =
       !saved &&
-      (await enqueuePendingSave(
-        finishedSession,
-        name ?? t.execute.defaultName,
-      ));
+      (await enqueuePendingSave(finishedSession, workoutName));
 
     setSaving(false);
 
@@ -1000,7 +1128,7 @@ export default function ExecuteWorkoutScreen() {
             )}
           </Text>
           <Pressable
-            onPress={() => setExerciseListVisible(true)}
+            onPress={() => setExerciseListVisible("list")}
             hitSlop={8}
             className="flex-row items-center py-1 active:opacity-70"
           >
@@ -1446,6 +1574,19 @@ export default function ExecuteWorkoutScreen() {
           }
         </View>
 
+        {free && !nextExercise && (
+          <Pressable
+            onPress={() => setExerciseListVisible("add")}
+            accessibilityRole="button"
+            className="mt-6 flex-row items-center justify-center rounded-2xl border border-dashed border-green-500/50 px-4 py-4 active:opacity-70"
+          >
+            <Ionicons name="add" size={18} color="#22c55e" />
+            <Text className="ml-1 text-base font-semibold text-green-500">
+              {t.execute.free.addNext}
+            </Text>
+          </Pressable>
+        )}
+
         {nextExercise && (
           <View className="mt-6 flex-row items-center justify-between rounded-2xl border border-dashed border-neutral-800 px-4 py-4">
             <View className="flex-1 pr-3">
@@ -1486,13 +1627,16 @@ export default function ExecuteWorkoutScreen() {
               className="items-center justify-center rounded-2xl bg-green-500 active:opacity-80"
               style={{ height: ACTION_HEIGHT }}
               onPress={() => {
-                if (isAllDone) setFinishDialogVisible(true);
+                if (isAllDone && free) setExerciseListVisible("add");
+                else if (isAllDone) setFinishDialogVisible(true);
                 else if (isExerciseDone) goToNextExercise();
                 else handleCompleteSet(Date.now());
               }}
             >
               <Text className="text-center text-lg font-bold text-white">
-                {isAllDone ?
+                {isAllDone && free ?
+                  t.execute.free.addNext
+                : isAllDone ?
                   t.execute.finishWorkout
                 : isExerciseDone ?
                   t.execute.nextExercise
@@ -1510,12 +1654,18 @@ export default function ExecuteWorkoutScreen() {
             </Pressable>
 
             <Pressable
-              onPress={goToNextExercise}
+              onPress={
+                free && !nextExercise ?
+                  () => setFinishDialogVisible(true)
+                : goToNextExercise
+              }
               className="items-center justify-center active:opacity-70"
               style={{ height: SKIP_HEIGHT }}
             >
               <Text className="text-center text-base font-semibold text-neutral-500">
-                {t.execute.skipExercise}
+                {free && !nextExercise ?
+                  t.execute.finishWorkout
+                : t.execute.skipExercise}
               </Text>
             </Pressable>
           </>
@@ -1523,7 +1673,8 @@ export default function ExecuteWorkoutScreen() {
       </View>
 
       <ExerciseListSheet
-        visible={exerciseListVisible}
+        visible={exerciseListVisible !== false}
+        addOnly={exerciseListVisible === "add"}
         exercises={session.exercises}
         currentIndex={currentExerciseIndex}
         onSelect={goToExercise}
@@ -1555,7 +1706,26 @@ export default function ExecuteWorkoutScreen() {
         totalVolume={totalVolume}
         remainingSets={remainingSets}
         saving={saving}
-        saveFailed={saveFailed}
+        saveFailed={saveFailed || templateFailed}
+        failedMessage={templateFailed ? t.execute.free.templateFailed : undefined}
+        feeling={session.feeling ?? null}
+        onFeeling={(feeling) =>
+          setSession((prev) => (prev ? { ...prev, feeling } : prev))
+        }
+        notes={session.notes ?? ""}
+        onNotes={(notes) =>
+          setSession((prev) => (prev ? { ...prev, notes } : prev))
+        }
+        free={
+          free ?
+            {
+              name: name ?? "",
+              onName: setName,
+              saveTemplate,
+              onSaveTemplate: setSaveTemplate,
+            }
+          : null
+        }
         suspicion={suspiciousSession(
           elapsedSeconds,
           session.exercises,
@@ -1571,24 +1741,12 @@ export default function ExecuteWorkoutScreen() {
         onKeepGoing={() => {
           if (saving) return;
           setSaveFailed(false);
+          setTemplateFailed(false);
           setFinishDialogVisible(false);
         }}
       />
 
-      <ConfirmDialog
-        visible={discardDialogVisible}
-        title={t.execute.discard.title}
-        message={t.execute.discard.message}
-        confirmLabel={t.execute.discard.confirm}
-        cancelLabel={t.execute.discard.cancel}
-        destructive
-        onConfirm={async () => {
-          await clearActiveWorkout();
-          setDiscardDialogVisible(false);
-          router.back();
-        }}
-        onCancel={() => setDiscardDialogVisible(false)}
-      />
+      {discardDialog}
     </KeyboardAvoidingView>
   );
 }

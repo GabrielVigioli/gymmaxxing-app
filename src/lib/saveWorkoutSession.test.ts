@@ -97,6 +97,21 @@ test("nota é aparada; vazia ou ausente vira null", async () => {
   expect(payload().p_exercises[0]).toMatchObject({ notes: null, target_weight: null });
 });
 
+test("sentimento e nota do treino vão só quando preenchidos", async () => {
+  await saveWorkoutSession(session(), "Push");
+  expect(payload()).not.toHaveProperty("p_feeling");
+  expect(payload()).not.toHaveProperty("p_notes");
+
+  supabase.rpc.mockClear();
+  await saveWorkoutSession(session({ feeling: 2, notes: "  dormi 4h  " }), "Push");
+  expect(payload()).toMatchObject({ p_feeling: 2, p_notes: "dormi 4h" });
+});
+
+test("treino livre vai com p_workout_id nulo", async () => {
+  await saveWorkoutSession(session({ workoutId: null }), "Treino livre");
+  expect(payload().p_workout_id).toBeNull();
+});
+
 test("exercício adicionado no meio do treino mantém workout_exercise_id vazio", async () => {
   const added = session();
   added.exercises[0].exerciseId = "";

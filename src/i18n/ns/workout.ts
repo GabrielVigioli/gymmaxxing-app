@@ -10,6 +10,11 @@ const en = {
   create: "+ Create Workout",
   getPlan: "✨ Ready programs and plans",
   yourWorkouts: "Your Workouts",
+  free: {
+    title: "Free workout",
+    hint: "Start now and add exercises as you go",
+    start: "Start",
+  },
   dragHint: "Hold and drag a workout to change the order.",
   createAnother: "+ Create Another Workout",
   getPlanLink: "✨ Pick a ready program or get a plan",
@@ -114,6 +119,11 @@ const pt: typeof en = {
   create: "+ Criar treino",
   getPlan: "✨ Programas e planos prontos",
   yourWorkouts: "Seus treinos",
+  free: {
+    title: "Treino livre",
+    hint: "Comece agora e adicione os exercícios na hora",
+    start: "Começar",
+  },
   dragHint: "Segure e arraste um treino para mudar a ordem.",
   createAnother: "+ Criar outro treino",
   getPlanLink: "✨ Programas prontos ou um plano para você",
