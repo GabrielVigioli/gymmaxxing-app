@@ -42,6 +42,70 @@ begin
   perform set_config('test.a_exercise', (select id::text from public.session_exercises), true);
 end $$;
 
+-- Sentimento e nota do treino: gravados quando válidos, nulos quando não.
+-- Desfeito no fim (o resto do arquivo conta uma sessão só)
+do $$
+begin
+  begin
+    perform public.save_workout_session('dddddddd-0000-0000-0000-000000000004', null, 'Livre',
+      now() - interval '1 hour', now(), '[]', 2::smallint, '  dormi 4h  ');
+    if (select feeling from public.workout_sessions where id = 'dddddddd-0000-0000-0000-000000000004') <> 2
+      or (select notes from public.workout_sessions where id = 'dddddddd-0000-0000-0000-000000000004') <> 'dormi 4h' then
+      raise exception 'feeling/notes not saved';
+    end if;
+    perform public.save_workout_session('eeeeeeee-0000-0000-0000-000000000005', null, 'Livre',
+      now() - interval '1 hour', now(), '[]', 9::smallint, '   ');
+    if exists (select 1 from public.workout_sessions where id = 'eeeeeeee-0000-0000-0000-000000000005'
+      and (feeling is not null or notes is not null)) then
+      raise exception 'invalid feeling or blank notes were saved';
+    end if;
+    raise exception 'feeling_test_done';
+  exception when raise_exception then
+    if sqlerrm <> 'feeling_test_done' then raise; end if;
+  end;
+end $$;
+
+-- Meta de carga acompanha a pessoa: sobe para a maior carga com todas as reps
+-- limpas; reps a menos, série com ajuda ou meia rep não contam; nunca desce.
+-- Desfeito no fim (o resto do arquivo conta uma sessão só)
+do $$
+declare
+  v_payload jsonb;
+begin
+  begin
+    insert into public.workouts (id, name, user_id)
+    values ('ffffffff-0000-0000-0000-000000000006', 'Peito', 'aaaaaaaa-0000-0000-0000-000000000001');
+    insert into public.workout_exercises (id, workout_id, name, muscle_group, target_sets, target_reps, target_weight)
+    values ('ffffffff-0000-0000-0000-000000000007', 'ffffffff-0000-0000-0000-000000000006',
+      'Bench Press', 'Chest', 3, 10, 20);
+
+    v_payload := '[{"workout_exercise_id":"ffffffff-0000-0000-0000-000000000007","name":"Bench Press",
+      "muscle_group":"Chest","target_sets":3,"target_reps":10,"target_weight":20,
+      "sets":[{"completed_at":"2026-11-19T10:00:00Z","set_number":1,"weight":50,"reps":10,"is_warmup":true},
+              {"completed_at":"2026-11-19T10:00:00Z","set_number":1,"weight":30,"reps":10},
+              {"completed_at":"2026-11-19T10:00:00Z","set_number":2,"weight":35,"reps":8},
+              {"completed_at":"2026-11-19T10:00:00Z","set_number":3,"weight":40,"reps":10,"flag":"assisted"},
+              {"completed_at":"2026-11-19T10:00:00Z","set_number":4,"weight":37.5,"reps":10,"flag":"partial","flag_reps":2}]}]';
+    perform public.save_workout_session('ffffffff-0000-0000-0000-000000000008', 'ffffffff-0000-0000-0000-000000000006',
+      'Peito', now() - interval '1 hour', now(), v_payload);
+    if (select target_weight from public.workout_exercises where id = 'ffffffff-0000-0000-0000-000000000007') <> 30 then
+      raise exception 'target weight did not follow the clean working sets';
+    end if;
+
+    v_payload := '[{"workout_exercise_id":"ffffffff-0000-0000-0000-000000000007","name":"Bench Press",
+      "muscle_group":"Chest","target_sets":3,"target_reps":10,"target_weight":30,
+      "sets":[{"completed_at":"2026-11-19T10:00:00Z","set_number":1,"weight":25,"reps":10}]}]';
+    perform public.save_workout_session('ffffffff-0000-0000-0000-000000000009', 'ffffffff-0000-0000-0000-000000000006',
+      'Peito', now() - interval '30 minutes', now(), v_payload);
+    if (select target_weight from public.workout_exercises where id = 'ffffffff-0000-0000-0000-000000000007') <> 30 then
+      raise exception 'a lighter day lowered the target weight';
+    end if;
+    raise exception 'target_test_done';
+  exception when raise_exception then
+    if sqlerrm <> 'target_test_done' then raise; end if;
+  end;
+end $$;
+
 -- Payload inválido não deixa sessão pela metade (transação única)
 do $$
 begin

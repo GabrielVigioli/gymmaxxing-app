@@ -36,8 +36,13 @@ export type ExerciseSession = {
 
 export type WorkoutSession = {
   id: string;
-  workoutId: string;
+  // Nulo = treino livre, começado sem um treino montado
+  workoutId: string | null;
   startedAt: string;
   finishedAt?: string;
   exercises: ExerciseSession[];
+  // Como a pessoa estava no dia (1 = péssimo .. 5 = ótimo) e nota geral do
+  // treino; o coach pós-treino usa os dois. Rascunhos antigos não têm
+  feeling?: number | null;
+  notes?: string;
 };

@@ -755,8 +755,10 @@ export type Database = {
       workout_sessions: {
         Row: {
           created_at: string
+          feeling: number | null
           finished_at: string
           id: string
+          notes: string | null
           started_at: string
           user_id: string
           workout_id: string | null
@@ -764,8 +766,10 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          feeling?: number | null
           finished_at: string
           id?: string
+          notes?: string | null
           started_at: string
           user_id?: string
           workout_id?: string | null
@@ -773,8 +777,10 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          feeling?: number | null
           finished_at?: string
           id?: string
+          notes?: string | null
           started_at?: string
           user_id?: string
           workout_id?: string | null
@@ -923,10 +929,12 @@ export type Database = {
       save_workout_session: {
         Args: {
           p_exercises: Json
+          p_feeling?: number | null
           p_finished_at: string
+          p_notes?: string | null
           p_session_id: string
           p_started_at: string
-          p_workout_id: string
+          p_workout_id: string | null
           p_workout_name: string
         }
         Returns: string

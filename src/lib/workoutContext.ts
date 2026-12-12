@@ -62,8 +62,9 @@ async function fetchSessions(): Promise<ContextSession[]> {
 
 // Com cache: sem internet o resumo ainda compara com o último treino e conta
 // a semana certa, em vez de dizer "seu primeiro treino"
+// workoutId nulo (treino livre): sem "último treino igual", mas conta a semana
 export async function loadWorkoutContext(
-  workoutId: string,
+  workoutId: string | null,
 ): Promise<WorkoutContext> {
   let sessions: ContextSession[];
   try {
@@ -75,7 +76,10 @@ export async function loadWorkoutContext(
     return emptyWorkoutContext;
   }
 
-  const last = sessions.find((session) => session.workoutId === workoutId);
+  const last =
+    workoutId ?
+      sessions.find((session) => session.workoutId === workoutId)
+    : undefined;
 
   return {
     previous:

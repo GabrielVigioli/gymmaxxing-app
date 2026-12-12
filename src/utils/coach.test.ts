@@ -149,6 +149,7 @@ describe("normalizeSessionReview", () => {
         { name: "Squat", call: "hold", nextKg: 0, nextReps: 8, tip: "" },
       ],
       focus: "",
+      report: "",
     });
   });
 });

@@ -205,6 +205,17 @@ export default function SessionCoachCard({
             </View>
           )}
 
+          {state.review.report !== "" && (
+            <View className="mt-3 border-t border-neutral-800 pt-3">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                {text.report}
+              </Text>
+              <Text className="mt-1.5 text-sm leading-relaxed text-neutral-200">
+                {state.review.report}
+              </Text>
+            </View>
+          )}
+
           <View className="mt-3">
             <ReportAiButton kind="session" content={JSON.stringify(state.review)} />
           </View>

@@ -192,6 +192,29 @@ export default function WorkoutScreen() {
 
         {offline && <OfflineHint />}
 
+        <Pressable
+          onPress={() => router.push("/ExecuteWorkout")}
+          accessibilityRole="button"
+          className="mb-3 flex-row items-center rounded-3xl border border-neutral-800 bg-[#151515] p-4 active:opacity-80"
+        >
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-green-500/15">
+            <Ionicons name="flash" size={24} color="#22c55e" />
+          </View>
+          <View className="ml-4 flex-1">
+            <Text className="text-base font-bold text-white">
+              {t.workout.free.title}
+            </Text>
+            <Text className="mt-0.5 text-sm text-neutral-400">
+              {t.workout.free.hint}
+            </Text>
+          </View>
+          <View className="rounded-full bg-green-500 px-4 py-2">
+            <Text className="text-sm font-bold text-white">
+              {t.workout.free.start}
+            </Text>
+          </View>
+        </Pressable>
+
         <StartCardioCard />
 
         {loading ?

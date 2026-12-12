@@ -48,6 +48,10 @@ describe("FinishWorkoutSheet", () => {
     remainingSets: 0,
     saving: false,
     saveFailed: false,
+    feeling: null,
+    onFeeling: jest.fn(),
+    notes: "",
+    onNotes: jest.fn(),
     onFinish: jest.fn(),
     onKeepGoing: jest.fn(),
     onDiscard: jest.fn(),
@@ -72,6 +76,37 @@ describe("FinishWorkoutSheet", () => {
     await render(<FinishWorkoutSheet {...props({ saveFailed: true })} />);
     expect(screen.getByText(t.execute.finishSheet.saveFailed)).toBeOnTheScreen();
     expect(screen.getByText(t.common.tryAgain)).toBeOnTheScreen();
+  });
+
+  test("sentimento do dia: toca marca, toca de novo desmarca", async () => {
+    const p = props();
+    const { rerender } = await render(<FinishWorkoutSheet {...p} />);
+    const tired = t.execute.finishSheet.feeling.labels[2];
+    await fireEvent.press(screen.getByLabelText(tired));
+    expect(p.onFeeling).toHaveBeenLastCalledWith(2);
+    await rerender(<FinishWorkoutSheet {...p} feeling={2} />);
+    await fireEvent.press(screen.getByLabelText(tired));
+    expect(p.onFeeling).toHaveBeenLastCalledWith(null);
+  });
+
+  test("treino livre pede nome e opção de salvar como treino", async () => {
+    const free = {
+      name: "Pernas",
+      onName: jest.fn(),
+      saveTemplate: false,
+      onSaveTemplate: jest.fn(),
+    };
+    await render(<FinishWorkoutSheet {...props({ free })} />);
+    expect(screen.getByDisplayValue("Pernas")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(t.execute.finishSheet.free.saveTemplate));
+    expect(free.onSaveTemplate).toHaveBeenCalledWith(true);
+  });
+
+  test("treino montado não mostra nome nem salvar como treino", async () => {
+    await render(<FinishWorkoutSheet {...props()} />);
+    expect(
+      screen.queryByText(t.execute.finishSheet.free.saveTemplate),
+    ).not.toBeOnTheScreen();
   });
 
   test("salvando não deixa tocar de novo em terminar", async () => {

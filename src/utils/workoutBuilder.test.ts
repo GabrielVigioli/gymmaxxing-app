@@ -5,6 +5,7 @@ import {
   findByName,
   primaryMuscles,
   suggestWorkoutName,
+  toTemplateExercises,
   toTemplatePayload,
 } from "@/utils/workoutBuilder";
 
@@ -88,4 +89,35 @@ describe("toTemplatePayload", () => {
       { id: "b", name: "Push Up", muscle_group: "Chest", target_sets: 2, target_reps: 15, target_weight: null, rest_seconds: null },
     ]);
   });
+});
+
+test("treino livre vira treino com as séries e reps do dia, sem carga", () => {
+  const set = (reps: number) => ({
+    id: String(reps),
+    setNumber: 1,
+    weight: 40,
+    reps,
+    rpe: null,
+    completedAt: "2026-12-11T10:00:00.000Z",
+  });
+  const base = { exerciseId: "", muscleGroup: "Legs", targetSets: 3, targetReps: 10 };
+  const result = toTemplateExercises([
+    { ...base, id: "a", name: "Squat", sets: [set(8), set(7)], restSeconds: 120 },
+    { ...base, id: "b", name: "Leg Press", sets: [] },
+  ]);
+  // Exercício adicionado e não feito fica de fora
+  expect(result).toHaveLength(1);
+  expect(result[0]).toMatchObject({
+    name: "Squat",
+    muscleGroup: "Legs",
+    targetSets: 2,
+    targetReps: 8,
+    restSeconds: 120,
+  });
+  expect(result[0].targetWeight).toBeUndefined();
+
+  // Nada feito: guarda todos com a meta planejada
+  expect(
+    toTemplateExercises([{ ...base, id: "b", name: "Leg Press", sets: [] }]),
+  ).toMatchObject([{ name: "Leg Press", targetSets: 3, targetReps: 10 }]);
 });
