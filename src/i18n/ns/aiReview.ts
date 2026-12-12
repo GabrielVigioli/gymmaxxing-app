@@ -120,6 +120,7 @@ const en = {
     ask: "Review with coach",
     retry: "Try again",
     next: "Next time",
+    report: "How it went",
     verdict: { great: "Great session", good: "Good session", ok: "OK session", off: "Off day" },
     calls: { up: "Go heavier", hold: "Same load", down: "Go lighter", fix: "Clean it up" },
     errors: {
@@ -261,6 +262,7 @@ const pt: typeof en = {
     ask: "Avaliar com o coach",
     retry: "Tentar de novo",
     next: "Próxima vez",
+    report: "Como foi o treino",
     verdict: { great: "Treino ótimo", good: "Bom treino", ok: "Treino ok", off: "Dia ruim" },
     calls: { up: "Suba a carga", hold: "Mesma carga", down: "Baixe a carga", fix: "Limpe a execução" },
     errors: {

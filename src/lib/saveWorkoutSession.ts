@@ -14,6 +14,10 @@ export async function saveWorkoutSession(
     p_workout_name: workoutName,
     p_started_at: session.startedAt,
     p_finished_at: session.finishedAt ?? new Date().toISOString(),
+    // Só manda quando preenchidos: com o banco ainda sem a migration de
+    // feeling/notes, treinos sem eles continuam salvando
+    ...(session.feeling ? { p_feeling: session.feeling } : {}),
+    ...(session.notes?.trim() ? { p_notes: session.notes.trim() } : {}),
     p_exercises: session.exercises.map((exercise) => ({
       // "" (exercício adicionado no meio do treino) vira nulo no banco
       workout_exercise_id: exercise.exerciseId,

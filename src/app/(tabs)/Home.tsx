@@ -348,10 +348,14 @@ export default function HomeScreen() {
                 onPress={() =>
                   router.push({
                     pathname: "/ExecuteWorkout",
-                    params: {
-                      workoutId: activeWorkout.session.workoutId,
-                      resume: "1",
-                    },
+                    // Treino livre não tem id: vai sem o parâmetro
+                    params:
+                      activeWorkout.session.workoutId ?
+                        {
+                          workoutId: activeWorkout.session.workoutId,
+                          resume: "1",
+                        }
+                      : { resume: "1" },
                   })
                 }
                 className="flex-1 rounded-2xl bg-green-500 py-3 active:opacity-80"

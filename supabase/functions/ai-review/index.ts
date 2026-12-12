@@ -72,7 +72,7 @@ const SESSION_STALE_MS = 3 * 60 * 1000;
 // Treinos anteriores do mesmo treino enviados para comparar
 const SESSION_HISTORY = 3;
 const SESSION_SELECT =
-  "id, workout_id, workout_name, started_at, finished_at, session_exercises(name, muscle_group, notes, position, target_sets, target_reps, target_weight, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))";
+  "id, workout_id, workout_name, started_at, finished_at, feeling, notes, session_exercises(name, muscle_group, notes, position, target_sets, target_reps, target_weight, session_sets(set_number, weight, reps, rpe, is_warmup, flag, flag_reps))";
 
 // Coach durante o treino: modelo mais rápido, uma linha por série. Limite por dia
 // no mesmo contador do chat (ai_chat_usage, modelo "live")
@@ -523,6 +523,8 @@ type SessionRow = {
   workout_name: string;
   started_at: string;
   finished_at: string;
+  feeling: number | null;
+  notes: string | null;
   session_exercises: {
     name: string;
     muscle_group: string;
@@ -554,9 +556,16 @@ const sessionSetLine = (set: SessionSetRow) => {
   return `${set.is_warmup ? "W " : ""}${set.weight}kg x ${reps}${set.rpe ? ` @${set.rpe}` : ""}`;
 };
 
+const FEELINGS = ["", "awful", "tired", "normal", "good", "great"];
+
 const sessionSummary = (session: SessionRow, tzOffset: number) => ({
   date: day(session.started_at, tzOffset),
   minutes: Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000),
+  // Como a pessoa disse que estava no dia e a nota geral (sono, energia, dor...)
+  ...dropNulls({
+    feeling: FEELINGS[session.feeling ?? 0] || null,
+    dayNotes: session.notes?.trim().slice(0, 1000) || null,
+  }),
   exercises: [...session.session_exercises]
     .sort((a, b) => a.position - b.position)
     .map((exercise) =>

@@ -23,6 +23,8 @@ type ExerciseListSheetProps = {
   onReorder: (exercises: ExerciseSession[]) => void;
   // Exercício novo só para este treino (o plano não muda)
   onAdd: (exercise: ExerciseAdd) => void;
+  // Abre direto na busca (treino livre adicionando o próximo exercício)
+  addOnly?: boolean;
   onClose: () => void;
 };
 
@@ -33,11 +35,14 @@ export default function ExerciseListSheet({
   onSelect,
   onReorder,
   onAdd,
+  addOnly = false,
   onClose,
 }: ExerciseListSheetProps) {
   const { t } = useI18n();
   // Modo busca dentro da própria folha, para não abrir um Modal sobre outro
-  const [adding, setAdding] = useState(false);
+  const [addingState, setAdding] = useState(false);
+  // Lista vazia (treino livre começando) não tem o que mostrar: vai à busca
+  const adding = addingState || addOnly || exercises.length === 0;
   const [search, setSearch] = useState("");
 
   const close = () => {

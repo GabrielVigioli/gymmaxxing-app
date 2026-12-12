@@ -1,6 +1,8 @@
 import { exerciseLabel, foldText, muscleLabel, tr } from "@/i18n";
 import type { Equipment, ExerciseAdd } from "@/types/exerciseAdd";
 import type { WorkoutExercise } from "@/types/workoutExercise";
+import type { ExerciseSession } from "@/types/workoutSession";
+import { createUuid } from "@/utils/uuid";
 
 export type ExerciseFilters = {
   query: string;
@@ -67,3 +69,19 @@ export const toTemplatePayload = (exercises: WorkoutExercise[]) =>
     target_weight: exercise.targetWeight ?? null,
     rest_seconds: exercise.restSeconds ?? null,
   }));
+
+// Treino livre salvo como treino: os exercícios feitos, com as séries e reps
+// do dia como meta. Sem carga: a sugestão vem do histórico
+export const toTemplateExercises = (
+  exercises: ExerciseSession[],
+): WorkoutExercise[] => {
+  const done = exercises.filter((exercise) => exercise.sets.length > 0);
+  return (done.length > 0 ? done : exercises).map((exercise) => ({
+    id: createUuid(),
+    name: exercise.name,
+    muscleGroup: exercise.muscleGroup,
+    targetSets: exercise.sets.length || exercise.targetSets,
+    targetReps: exercise.sets[0]?.reps ?? exercise.targetReps,
+    restSeconds: exercise.restSeconds,
+  }));
+};

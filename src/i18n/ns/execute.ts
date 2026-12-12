@@ -6,6 +6,15 @@ const en = {
   loadFailed: "Couldn't load the workout",
   noExercises: "This workout has no exercises",
   noExercisesHint: "Add exercises to the workout before starting it.",
+  free: {
+    name: "Free workout",
+    emptyTitle: "What are you training today?",
+    emptyHint: "Add exercises as you go. At the end you can name it and save it as a workout.",
+    addFirst: "Add first exercise",
+    addNext: "Add next exercise",
+    templateFailed:
+      "Couldn't save it as a workout. Check your connection, or untick the box to just finish.",
+  },
   pending: {
     title: "Workout in progress",
     message: (name: string | undefined) =>
@@ -143,6 +152,17 @@ const en = {
       discard: "Discard workout",
     },
     keepTraining: "Keep training",
+    feeling: {
+      title: "How did you feel today?",
+      labels: ["", "Awful", "Tired", "Normal", "Good", "Great"],
+      notesLabel: "Workout notes",
+      notesPlaceholder: "Sleep, energy, pain, stress... (optional, the coach reads it)",
+    },
+    free: {
+      nameLabel: "Workout name",
+      saveTemplate: "Save as a workout",
+      saveTemplateHint: "It shows up in your workouts to repeat next time.",
+    },
   },
   summary: {
     complete: (name: string) => `${name} complete`,
@@ -199,6 +219,15 @@ const pt: typeof en = {
   loadFailed: "Não foi possível carregar o treino",
   noExercises: "Este treino não tem exercícios",
   noExercisesHint: "Adicione exercícios ao treino para poder iniciá-lo.",
+  free: {
+    name: "Treino livre",
+    emptyTitle: "O que você vai treinar hoje?",
+    emptyHint: "Adicione os exercícios na hora. No final você dá um nome e salva como treino, se quiser.",
+    addFirst: "Adicionar primeiro exercício",
+    addNext: "Adicionar próximo exercício",
+    templateFailed:
+      "Não foi possível salvar como treino. Confira sua conexão, ou desmarque a opção para só concluir.",
+  },
   pending: {
     title: "Treino em andamento",
     message: (name: string | undefined) =>
@@ -339,6 +368,17 @@ const pt: typeof en = {
       discard: "Descartar treino",
     },
     keepTraining: "Continuar treinando",
+    feeling: {
+      title: "Como você estava hoje?",
+      labels: ["", "Péssimo", "Cansado", "Normal", "Bem", "Ótimo"],
+      notesLabel: "Notas do treino",
+      notesPlaceholder: "Sono, energia, dor, estresse... (opcional, o coach lê)",
+    },
+    free: {
+      nameLabel: "Nome do treino",
+      saveTemplate: "Salvar como treino",
+      saveTemplateHint: "Aparece nos seus treinos para repetir da próxima vez.",
+    },
   },
   summary: {
     complete: (name: string) => `${name} concluído`,

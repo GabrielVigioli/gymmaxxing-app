@@ -367,7 +367,8 @@ export const trainingStats = (sessions: StatSession[], weeklyGoal: number | null
   };
 };
 
-// Avaliação de um treino só (coach pós-treino): curta, para ler em 10 segundos
+// Avaliação de um treino só (coach pós-treino): nota e cartões curtos, mais um
+// relatório no fim que conversa com as notas e o sentimento do dia
 export const SESSION_VERDICTS = ["great", "good", "ok", "off"] as const;
 export const SESSION_CALLS = ["up", "hold", "down", "fix"] as const;
 
@@ -386,6 +387,7 @@ export const SESSION_REVIEW_SCHEMA = obj({
     }),
   },
   focus: text,
+  report: text,
 });
 
 export type SessionReview = {
@@ -401,21 +403,26 @@ export type SessionReview = {
     tip: string;
   }[];
   focus: string;
+  // Relatório em texto corrido; avaliações antigas não têm (string vazia)
+  report: string;
 };
 
 export const sessionReviewPrompt = (language: string) => `Review the workout in "today" for this lifter, against their goals and the recent sessions of the same workout in "before". Answer with JSON that matches the schema.
 
-The lifter reads this in about 10 seconds between sets or right after training. Be short and concrete, no filler, no greetings.
-- verdict: how this session served their goals compared with "before": great, good, ok or off.
-- score: 0 to 10 for this session compared with "before", weighing everything: load and reps against before, target sets and reps completed, rep quality (assisted, cheat and partial reps are worth less than clean reps), RPE, and the lifter's notes (pain, sleep, energy, form). 5 = about the same as before; 8+ = clear progress with clean reps; 3 or less = clearly worse or most of the workout skipped. With no "before", judge against the targets. Be honest, and keep it consistent with verdict.
-- headline: one sentence, at most 70 characters, the main takeaway with a number when possible.
+The lifter reads this right after training. The score, headline, exercise cards and focus are short and concrete. The report at the end is where you talk to them like a coach who watched the session: warm, direct and specific, never generic praise or a list of numbers.
+Judge the session as a coach who was there, not as a calculator. The numbers say what happened; feeling, dayNotes and the exercise notes say what the day allowed. A lifter who slept 4 hours, is sick, stressed, sore or hurt and still pushed hard (high RPE, sets completed) had a strong session even if the numbers are below "before". Holding the line on a bad day is a win; do not punish lower numbers that the day explains. The other way round, a great feeling with easy sets (low RPE) and no progress is not a great session.
+
+- verdict: how well the lifter used what the day allowed, toward their goals: great, good, ok or off.
+- score: 0 to 10 for the effort and quality given today's conditions. Weigh load and reps against "before", target sets and reps completed, rep quality (assisted, cheat and partial reps are worth less than clean reps) and RPE, then adjust for feeling, dayNotes and exercise notes (sleep, energy, pain, stress, illness, time). 5 = about what was expected for the day; 8+ = clear progress, or a hard, clean session on a rough day; 3 or less = gave up early or skipped most of the workout without a reason. With no "before", judge against the targets. With no feeling or notes, judge by the numbers and RPE. Be honest, and keep it consistent with verdict.
+- headline: one sentence, at most 70 characters, the main takeaway with a number when possible. When the day's conditions changed the score, say so (for example: strong effort on little sleep).
 - exercises: one entry per exercise in "today", same order, name exactly as written in the data.
   call: up = add load next time, hold = keep the load, down = reduce it, fix = clean up help, cheating, partials or form before adding load.
   nextKg and nextReps: the target for every working set next time, in kg (0 = body weight alone). Use the app's double progression: add load only when every working set reached the target reps cleanly at RPE 8 or less. Load steps: 2.5 kg (1 kg under 20 kg); when preferredUnits is "imperial", steps of 5 lb converted to kg.
-  tip: at most 60 characters, or empty when there is nothing useful to add.
+  tip: at most 60 characters, or empty when there is nothing useful to add. When the exercise has notes, answer them (for example, pain, a machine setting, grip).
 - focus: the single most useful action for the next session, at most 90 characters.
+- report: 3 to 5 sentences, at most 600 characters, plain text with no lists or markdown. Say how the session went and why it got this score. Bring in what the lifter told you: feeling, dayNotes and the exercise notes, quoting or naming them (for example "you said you slept badly" or "the shoulder you mentioned on the bench"). Point out the best moment of the session and the one thing that held it back. When there are no notes and no feeling, base it on the sets and RPE and say nothing about missing notes. Do not repeat the headline or the focus word for word.
 
-Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 more with help (assisted), cheating (cheat) or partial range (partial); "x 10 assisted" without "+" means the whole set. "W" marks a warm-up set. target is the planned sets x reps (and load) for the exercise. notes are the lifter's own words about the exercise that day.
+Set notation: "80kg x 8 @9" is weight x reps at RPE 9. "80kg x 8+2 assisted" means 8 clean reps, then 2 more with help (assisted), cheating (cheat) or partial range (partial); "x 10 assisted" without "+" means the whole set. "W" marks a warm-up set. target is the planned sets x reps (and load) for the exercise. notes are the lifter's own words about the exercise that day. feeling is how the lifter said they felt that day (awful, tired, normal, good or great) and dayNotes are their own words about the whole session; both are missing when they left them blank.
 
 Write every text field in ${languageName(language)}. Exercise names stay in English, as written in the data.`;
 
@@ -453,6 +460,7 @@ export const normalizeSessionReview = (raw: unknown): SessionReview => {
       ];
     }),
     focus: str(r.focus),
+    report: str(r.report),
   };
 };
 
